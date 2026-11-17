@@ -29,6 +29,7 @@ import {
   isVideoFilename,
   normalizePath,
 } from '../../../../utils/image';
+import { findNextInPreviousOrder } from '../../../../utils/librarySort';
 
 export interface CompareViewerProps {
   displayedImages: LibraryImage[];
@@ -411,9 +412,10 @@ export const CompareViewer = React.memo(function CompareViewer({
   );
 
   // Auto-advance on Reject (X) when autoAdvance is enabled
-  const prevFocusedRejectRef = useRef<{ path: string; flag: number | null | undefined }>({
+  const prevFocusedRejectRef = useRef<{ path: string; flag: number | null | undefined; list: LibraryImage[] }>({
     path: '',
     flag: undefined,
+    list: [],
   });
   useEffect(() => {
     if (!focusedSlot) return;
@@ -428,17 +430,21 @@ export const CompareViewer = React.memo(function CompareViewer({
       displayedImages.length > slotPaths.length &&
       !(comparePinFirst && focusedSlotIndex === 0)
     ) {
-      cycleSlot(focusedSlotIndex, 1);
+      // The reject may already have re-sorted the list, so continue from the order before it
+      setSlotPaths((slots) => {
+        const others = new Set(slots.filter((_, idx) => idx !== focusedSlotIndex));
+        const nextPath = findNextInPreviousOrder(prev.list, displayedImages, curPath, others);
+        return nextPath ? slots.map((p, idx) => (idx === focusedSlotIndex ? nextPath : p)) : slots;
+      });
     }
-    prevFocusedRejectRef.current = { path: curPath, flag: curFlag };
+    prevFocusedRejectRef.current = { path: curPath, flag: curFlag, list: displayedImages };
   }, [
     focusedSlot,
     autoAdvance,
-    displayedImages.length,
+    displayedImages,
     slotPaths.length,
     comparePinFirst,
     focusedSlotIndex,
-    cycleSlot,
   ]);
 
   // Swap focused slot (or slot 1) with slot 0
