@@ -32,6 +32,9 @@
       "fullscreenSlideshow": "Toggle Full Window & Slideshow",
       "playPauseSlideshow": "Play / Pause Slideshow (in Full Window)",
       "selectAll": "Select All Images",
+      "toggleInSelection": "Add / Remove from Selection",
+      "selectRange": "Select Range",
+      "addRangeToSelection": "Add Range to Selection",
       "deselectOrAllPhotos": "Entire Archive / Deselect",
       "import": "Import View",
       "library": "Library View",
@@ -58,6 +61,7 @@
       "quit": "Quit Application",
       "histogram": "Live Histogram"
     },
-    "footer": "RapidReady Help & Shortcuts"
+    "footer": "RapidReady Help & Shortcuts",
+    "click": "Click"
   }
 }
