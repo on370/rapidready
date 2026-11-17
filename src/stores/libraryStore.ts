@@ -45,7 +45,7 @@ function resolveRestoredFolderPath(
 
 function restoreInitialViewModeIfNeeded(
   hasImages: boolean,
-  preferredViewMode: 'grid' | 'loupe' | 'fullscreen' | null
+  preferredViewMode: 'grid' | 'calendar' | 'loupe' | 'fullscreen' | null
 ) {
   if (hasRestoredInitialViewMode) return;
   hasRestoredInitialViewMode = true;
@@ -228,8 +228,8 @@ interface LibraryStore {
   ) => void;
   updateImageCullings: (items: Array<{ path: string; culling: CullingState }>) => void;
   
-  viewMode: 'grid' | 'loupe' | 'compare' | 'fullscreen';
-  setViewMode: (mode: 'grid' | 'loupe' | 'compare' | 'fullscreen') => void;
+  viewMode: 'grid' | 'calendar' | 'loupe' | 'compare' | 'fullscreen';
+  setViewMode: (mode: 'grid' | 'calendar' | 'loupe' | 'compare' | 'fullscreen') => void;
   
   filterMode: string;
   setFilterMode: (mode: string) => void;

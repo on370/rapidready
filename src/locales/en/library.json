@@ -66,6 +66,8 @@
     "viewLoupeTooltip": "Loupe View (E)",
     "viewCompare": "Compare",
     "viewCompareTooltip": "Compare View (C)",
+    "viewCalendar": "Calendar",
+    "viewCalendarTooltip": "Calendar View (M)",
     "viewFullWindow": "Full Window",
     "viewFullWindowTooltip": "Full Window & Slideshow (F)",
     "viewFullscreen": "Full Window",
@@ -745,5 +747,12 @@
       "culling": "Culling",
       "rotation": "Rotation"
     }
+  },
+  "calendar": {
+    "noDates": "None of these photos have a capture date.",
+    "undated_one": "1 photo without a date is not shown.",
+    "undated_other": "{{count}} photos without a date are not shown.",
+    "dayTooltip_one": "1 photo · click to show in grid, double-click to open",
+    "dayTooltip_other": "{{count}} photos · click to show in grid, double-click to open"
   }
 }

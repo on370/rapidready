@@ -47,8 +47,8 @@ export function HelpGeneral() {
         </DocListItem>
         <DocListItem label={isEn ? 'Remember Last Library View (Default: OFF):' : 'Letzte Bibliotheksansicht merken (Standard: AUS):'}>
           {isEn
-            ? 'Restores the last used view mode (Grid, Loupe, or Full-Window) on startup — intentionally using the borderless in-app Full-Window rather than OS fullscreen, with automatic fallback to Grid if the archive is empty or offline.'
-            : 'Stellt nach einem Neustart die zuletzt genutzte Ansicht (Raster, Lupe oder Vollbildfenster) wieder her — bewusst als randloses In-App-Vollbildfenster (kein OS-Fullscreen) und mit automatischem Fallback auf das Raster, falls das Archiv leer oder offline ist.'}
+            ? 'Restores the last used view mode (Grid, Calendar, Loupe, or Full-Window) on startup — intentionally using the borderless in-app Full-Window rather than OS fullscreen, with automatic fallback to Grid if the archive is empty or offline.'
+            : 'Stellt nach einem Neustart die zuletzt genutzte Ansicht (Raster, Kalender, Lupe oder Vollbildfenster) wieder her — bewusst als randloses In-App-Vollbildfenster (kein OS-Fullscreen) und mit automatischem Fallback auf das Raster, falls das Archiv leer oder offline ist.'}
         </DocListItem>
       </DocList>
 

@@ -14,8 +14,8 @@ interface UseLibraryShortcutsProps {
   activeImageIndex: number;
   displayedImages: LibraryImage[];
   numColumns?: number;
-  viewMode: 'grid' | 'loupe' | 'compare' | 'fullscreen';
-  setViewMode: (mode: 'grid' | 'loupe' | 'compare' | 'fullscreen') => void;
+  viewMode: 'grid' | 'calendar' | 'loupe' | 'compare' | 'fullscreen';
+  setViewMode: (mode: 'grid' | 'calendar' | 'loupe' | 'compare' | 'fullscreen') => void;
   setActiveImageIndex: (index: number) => void;
   setSelectedPaths: (paths: Set<string>) => void;
   selectAll: (displayedImages: LibraryImage[]) => void;
@@ -347,6 +347,12 @@ export function useLibraryShortcuts({
             setViewMode('grid');
             e.preventDefault();
             break;
+          case 'm':
+          case 'M':
+            if (e.metaKey || e.ctrlKey || e.altKey) break; // keep Cmd+M (minimize) working
+            setViewMode('calendar');
+            e.preventDefault();
+            break;
           case 'Escape':
             e.preventDefault();
             if (viewMode === 'fullscreen') {
@@ -354,7 +360,7 @@ export function useLibraryShortcuts({
             } else if (viewMode === 'compare') {
               const prev = useLibraryUIStore.getState().previousViewMode;
               setViewMode(prev && prev !== 'compare' ? prev : 'grid');
-            } else if (viewMode === 'loupe') {
+            } else if (viewMode === 'loupe' || viewMode === 'calendar') {
               setViewMode('grid');
             } else {
               // In grid view: deselect any selected collection, last import, or folder

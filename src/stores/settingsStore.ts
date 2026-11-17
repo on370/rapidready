@@ -71,7 +71,7 @@ interface SettingsState {
   lastActiveFolder: { rootPath: string; folderPath: string } | null;
   lastActiveImagePath: { rootPath: string; path: string } | null;
   rememberLastViewMode: boolean;
-  lastLibraryViewMode: 'grid' | 'loupe' | 'fullscreen';
+  lastLibraryViewMode: 'grid' | 'calendar' | 'loupe' | 'fullscreen';
   lastLibraryPath: string | null;
   gpsMapProvider: 'google' | 'osm';
   locations: ArchiveLocation[];
@@ -117,7 +117,7 @@ interface SettingsState {
   setLastActiveFolder: (val: { rootPath: string; folderPath: string } | null) => void;
   setLastActiveImagePath: (val: { rootPath: string; path: string } | null) => void;
   setRememberLastViewMode: (val: boolean) => void;
-  setLastLibraryViewMode: (val: 'grid' | 'loupe' | 'fullscreen') => void;
+  setLastLibraryViewMode: (val: 'grid' | 'calendar' | 'loupe' | 'fullscreen') => void;
   setLastLibraryPath: (val: string | null) => void;
   setGpsMapProvider: (val: 'google' | 'osm') => void;
   setShortcutPreset: (val: 'lightroom' | 'darktable') => void;

@@ -41,7 +41,7 @@
     },
     "rememberLastViewMode": {
       "title": "Remember last library view",
-      "desc": "Restore the last used view mode (Grid, Loupe, or Full-Window) on startup."
+      "desc": "Restore the last used view mode (Grid, Calendar, Loupe, or Full-Window) on startup."
     },
     "shortcutPreset": {
       "title": "Keyboard Shortcut Preset",
