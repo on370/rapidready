@@ -185,6 +185,31 @@ export function HelpRawDevelopers() {
           : 'Mit RapidRAW bleiben Farblabels (color:<name>) bidirektional synchron, und Bewertungen werden nur bei aktiver Änderung durch den Nutzer als explizit (rating_is_explicit) markiert.'}
       </DocParagraph>
 
+      <SubHeading
+        title={
+          isEn
+            ? 'Send the Current List to RapidRAW (Experimental)'
+            : 'Aktuelle Liste an RapidRAW senden (experimentell)'
+        }
+      />
+      <DocParagraph>
+        {isEn
+          ? 'With RapidRAW as your editor you can turn on "Send the current list to RapidRAW" in Settings under the RAW developer choice. Opening a photo then hands RapidRAW the whole list as the grid shows it right now, after search, filters, stacking and sorting, so its filmstrip and ←/→ follow the same order. RAW+JPG stacks are sent as the RAW file; videos are skipped.'
+          : 'Ist RapidRAW als Entwickler eingestellt, kannst Du in den Einstellungen bei der Wahl des RAW-Entwicklers „Aktuelle Liste an RapidRAW senden“ aktivieren. Beim Öffnen eines Fotos bekommt RapidRAW dann die komplette Liste so, wie das Raster sie gerade zeigt – nach Suche, Filtern, Stapeln und Sortierung –, sodass Filmstreifen und ←/→ derselben Reihenfolge folgen. RAW+JPG-Stapel werden als RAW-Datei übergeben, Videos werden ausgelassen.'}
+      </DocParagraph>
+      <DocList>
+        <DocListItem label={isEn ? 'Selection only:' : 'Nur die Auswahl:'}>
+          {isEn
+            ? 'If several photos are selected, only the selection is sent (in grid order), with the focused photo opened first. Handy for: select your picks, open them, then select all in RapidRAW and use its export panel.'
+            : 'Sind mehrere Fotos ausgewählt, wird nur die Auswahl gesendet (in Raster-Reihenfolge); das fokussierte Foto wird zuerst geöffnet. Praktisch z. B. so: Picks auswählen, öffnen, in RapidRAW alles auswählen und dort über das Export-Panel exportieren.'}
+        </DocListItem>
+        <DocListItem label={isEn ? 'Requirement:' : 'Voraussetzung:'}>
+          {isEn
+            ? 'This needs a RapidRAW version that understands list hand-off. If RapidRAW cannot be found, RapidReady falls back to opening just the single photo.'
+            : 'Dafür ist eine RapidRAW-Version nötig, die die Listen-Übergabe versteht. Wird RapidRAW nicht gefunden, öffnet RapidReady wie bisher nur das einzelne Foto.'}
+        </DocListItem>
+      </DocList>
+
       <InfoBox
         title={
           isEn
