@@ -208,6 +208,11 @@ export function HelpRawDevelopers() {
             ? 'This needs a RapidRAW version that understands list hand-off. If RapidRAW cannot be found, RapidReady falls back to opening just the single photo.'
             : 'Dafür ist eine RapidRAW-Version nötig, die die Listen-Übergabe versteht. Wird RapidRAW nicht gefunden, öffnet RapidReady wie bisher nur das einzelne Foto.'}
         </DocListItem>
+        <DocListItem label={isEn ? 'Custom location:' : 'Eigener Speicherort:'}>
+          {isEn
+            ? 'A RapidRAW installed somewhere else (for example a development build) works too: choose "Custom…" as the RAW developer and select its RapidRAW executable. The toggle then appears there as well.'
+            : 'Ein RapidRAW an einem anderen Ort (z. B. ein Entwicklungs-Build) funktioniert ebenfalls: Wähle „Eigene App…“ als RAW-Entwickler und dort die RapidRAW-Programmdatei aus. Der Schalter erscheint dann auch dort.'}
+        </DocListItem>
       </DocList>
 
       <InfoBox
