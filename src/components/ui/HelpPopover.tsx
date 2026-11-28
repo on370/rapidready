@@ -55,7 +55,7 @@ export function HelpPopover({ viewMode }: HelpPopoverProps) {
                 </div>
                 <div className="flex justify-between items-center text-xs">
                   <span className="text-txt-secondary">{t('tooltip.panImage')}</span>
-                  <span className="font-mono bg-app-deepest border border-app-border px-1.5 py-0.5 rounded text-txt-primary">Drag</span>
+                  <span className="font-mono bg-app-deepest border border-app-border px-1.5 py-0.5 rounded text-txt-primary">{t('tooltip.panKey', 'Drag')}</span>
                 </div>
                 <div className="flex justify-between items-center text-xs">
                   <span className="text-txt-secondary">{t('tooltip.rateImage')}</span>
@@ -90,11 +90,11 @@ export function HelpPopover({ viewMode }: HelpPopoverProps) {
                 </div>
                 <div className="flex justify-between items-center text-xs">
                   <span className="text-txt-secondary">{t('shortcuts.actions.next')}</span>
-                  <span className="font-mono bg-app-deepest border border-app-border px-1.5 py-0.5 rounded text-txt-primary">→ / J / Space</span>
+                  <span className="font-mono bg-app-deepest border border-app-border px-1.5 py-0.5 rounded text-txt-primary">→ / J / {t('tooltip.spaceKey', 'Space')}</span>
                 </div>
                 <div className="flex justify-between items-center text-xs">
                   <span className="text-txt-secondary">{t('shortcuts.actions.prev')}</span>
-                  <span className="font-mono bg-app-deepest border border-app-border px-1.5 py-0.5 rounded text-txt-primary">← / K / ⇧Space</span>
+                  <span className="font-mono bg-app-deepest border border-app-border px-1.5 py-0.5 rounded text-txt-primary">← / K / ⇧{t('tooltip.spaceKey', 'Space')}</span>
                 </div>
                 <div className="flex justify-between items-center text-xs">
                   <span className="text-txt-secondary">{t('shortcuts.actions.prevNextFolder', isEn ? 'Prev / Next Folder' : 'Vorheriger / Nächster Ordner')}</span>

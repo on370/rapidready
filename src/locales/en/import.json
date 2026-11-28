@@ -33,7 +33,8 @@
     "pairStats": "{{total}} photos ({{pairs}} pairs)",
     "baseLabel": "Base:",
     "cancel": "Cancel",
-    "cancelTooltip": "Cancel import and reset source selection"
+    "cancelTooltip": "Cancel import and reset source selection",
+    "pairSummary": "{{photos}} Photos ({{files}} files · {{pairs}} pairs)"
   },
   "destination": {
     "title": "Destination",
@@ -80,7 +81,11 @@
     "newAlbumLabel": "New album name:",
     "newAlbumPlaceholder": "e.g. Vacation 2026",
     "moreOptions": "More Settings",
-    "scrollDownHint": "Scroll down for more settings"
+    "scrollDownHint": "Scroll down for more settings",
+    "collectionNoExisting": "Existing Album (none available)",
+    "collectionNewOption": "+ Create New Album...",
+    "photosCount": "Photos",
+    "customProfile": "Custom"
   },
   "preview": {
     "fileInspector": "File Inspector",
@@ -134,7 +139,25 @@
     "warningDate": "Capture Date",
     "warningTitle": "Title",
     "warningEditorial": "Shoot metadata active",
-    "disableOverrides": "Disable Overrides"
+    "disableOverrides": "Disable Overrides",
+    "plannedStructure": "Planned Import Structure",
+    "selectedOfTotal": "{{selected}} of {{total}} files",
+    "totalSize": "Total Size",
+    "directory": "Directory",
+    "dateSources": "Date Sources",
+    "detectedDate": "Detected Date",
+    "unknownDate": "Unknown",
+    "targetCollection": "Collection:",
+    "dismissWarning": "Dismiss warning permanently",
+    "dateOverridePlaceholder": "e.g. 1985-07-15, 1985-07 or 1985",
+    "lightboxMonochromeSensor": "Monochrome Sensor",
+    "lightboxMonochromeSensorTooltip": "Hardware monochrome sensor. The RAW contains native black-and-white sensor data without a color filter.",
+    "lightboxBwPreview": "B&W Preview (RAW is Color)",
+    "lightboxBwPreviewTooltip": "The camera was set to a monochrome picture style. The preview is black & white, but the RAW file still contains full color sensor data.",
+    "lightboxSelect": "Select",
+    "lightboxPrevTooltip": "Previous image (Left arrow)",
+    "lightboxNextTooltip": "Next image (Right arrow)",
+    "lightboxLoadingFullres": "Loading full sensor sharpness..."
   },
   "execute": {
     "importing": "Importing Files",

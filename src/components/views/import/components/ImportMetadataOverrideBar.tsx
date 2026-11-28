@@ -139,7 +139,7 @@ export function ImportMetadataOverrideBar() {
                   type="text"
                   value={importDateOverride}
                   onChange={(e) => setImportDateOverride(e.target.value)}
-                  placeholder="z. B. 1985-07-15, 1985-07 oder 1985"
+                  placeholder={t('preview.dateOverridePlaceholder')}
                   className="w-full px-2.5 py-1.5 bg-app-panel border border-app-border rounded-md text-txt-primary text-xs font-mono placeholder:text-txt-tertiary/60 focus:outline-none focus:border-accent"
                 />
               </div>
@@ -214,7 +214,7 @@ export function ImportMetadataOverrideBar() {
                     type="text"
                     value={importArtistOverride}
                     onChange={(e) => setImportArtistOverride(e.target.value)}
-                    placeholder={defaultArtist || t('editorial.artistPlaceholder', 'Max Mustermann')}
+                    placeholder={defaultArtist || t('settings:editorial.artistPlaceholder', 'Max Mustermann')}
                     className="w-full px-2 py-1 bg-app-panel border border-app-border rounded text-txt-primary text-[11px] placeholder:text-txt-tertiary/60 focus:outline-none focus:border-accent"
                   />
                 </div>
@@ -238,7 +238,7 @@ export function ImportMetadataOverrideBar() {
                     type="text"
                     value={importUsageTermsOverride}
                     onChange={(e) => setImportUsageTermsOverride(e.target.value)}
-                    placeholder={defaultUsageTerms || t('editorial.usageTermsPlaceholder', 'CC-BY 4.0')}
+                    placeholder={defaultUsageTerms || t('settings:editorial.usageTermsPlaceholder', 'CC-BY 4.0')}
                     className="w-full px-2 py-1 bg-app-panel border border-app-border rounded text-txt-primary text-[11px] placeholder:text-txt-tertiary/60 focus:outline-none focus:border-accent"
                   />
                 </div>

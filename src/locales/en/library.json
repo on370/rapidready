@@ -21,11 +21,13 @@
     "entireArchiveTooltip": "Show entire archive (Esc)",
     "fullyCachedTooltip": "Archive is fully cached in local high-speed storage (100% offline-ready, 60 FPS)",
     "cachingInProgressTooltip": "Archive cache is building in the background...",
-    "notFullyCachedTooltip": "Archive is not fully cached yet (previews generated on demand)"
+    "notFullyCachedTooltip": "Archive is not fully cached yet (previews generated on demand)",
+    "lastImportCount": "Last Import ({{count}} photos)"
   },
   "header": {
     "lastImport": "Latest Import",
-    "allImages": "All Images"
+    "allImages": "All Images",
+    "multipleFolders": "{{count}} Folders"
   },
   "toolbar": {
     "showInFinder": "Open in Finder",
@@ -89,7 +91,8 @@
     "pick": "Set as Pick",
     "reject": "Set as Rejected",
     "unrated": "Unflag",
-    "rating": "Rating:"
+    "rating": "Rating:",
+    "zeroStars": "0 Stars"
   },
   "filters": {
     "label": "Filters:",
@@ -157,7 +160,8 @@
     "choiceOnlyRawDesc": "Preserves JPEGs and resets their rejected status.",
     "choiceOnlyJpeg": "Delete only JPEG files from stacks ({{count}})",
     "choiceOnlyJpegDesc": "Preserves RAW files and resets their rejected status.",
-    "failedError": "Failed to delete: "
+    "failedError": "Failed to delete: ",
+    "partialFailed": "{{failed}} of {{total}} file(s) could not be deleted: {{error}}"
   },
   "empty": "No images found",
   "loading": {
@@ -390,7 +394,16 @@
     "editorialSaveFailed": "Failed to save editorial metadata",
     "variousValues": "<different values>",
     "editorialBatchBadge": "Will be applied to all {{count}} selected images",
-    "resetEditorial": "Reset (restore EXIF)"
+    "resetEditorial": "Reset (restore EXIF)",
+    "shadowClipping": "Shadows",
+    "histogramTitle": "RGB + Luma",
+    "highlightClipping": "Highlights",
+    "histogramBlack": "0 (Black)",
+    "histogramWhite": "255 (White)",
+    "histogramTooltip": "Toggle histogram: Off / Overlay / Full (H)",
+    "videoMediaDesc": "Native preview keyframe",
+    "copyrightYearMacroTooltip": "Inserts © {year} (replaced per image with its capture year)",
+    "copyrightPlaceholder": "e.g. © {year} Jane Doe"
   },
   "colors": {
     "none": "No Color",
@@ -405,7 +418,8 @@
     "cullingSaveFailedDesc": "Could not write sidecar file (.rrdata). The storage medium may be write-protected (Read-Only) or permission is denied.",
     "batchSaveFailed": "Failed to save {{failed}} of {{total}} files.",
     "watcherErrorTitle": "File system watcher interrupted",
-    "watcherErrorDesc": "Automatic sidecar updates have been paused (e.g. network share disconnected)."
+    "watcherErrorDesc": "Automatic sidecar updates have been paused (e.g. network share disconnected).",
+    "sortFailed": "Sorting failed"
   },
   "folderMenu": {
     "showInFinder": "Reveal in Finder",
@@ -442,7 +456,16 @@
     "expandSelectedSubfolders": "Expand Selected Folders",
     "collapseSelectedSubfolders": "Collapse Selected Folders",
     "deleteRejectedInMultiFolders": "Delete Only Rejected (X) Images in Selection...",
-    "deleteMultiFolders": "Delete {{count}} Selected Folders..."
+    "deleteMultiFolders": "Delete {{count}} Selected Folders...",
+    "stagedBadge": "Staged for deletion",
+    "noRootPath": "No active archive selected.",
+    "unstageMultiFolders": "Unstage {{count}} folders from deletion",
+    "stageMultiFolders": "Stage {{count}} folders for deletion (X)",
+    "photoSingular": "Photo",
+    "photoPlural": "Photos",
+    "invalidSlashes": "Folder name cannot contain slashes (/ or \\).",
+    "createError": "Failed to create folder",
+    "renameError": "Failed to rename folder"
   },
   "folderDelete": {
     "localTitle": "Move Folder to Trash?",
@@ -462,7 +485,10 @@
     "stagedSuccess": "{{count}} folder(s) staged for deletion (X)",
     "unstagedSuccess": "Unstaged {{count}} folder(s) from deletion",
     "cancel": "Cancel",
-    "error": "Failed to delete folder: "
+    "error": "Failed to delete folder: ",
+    "nasSuccessToast": "{{count}} folder(s) permanently deleted from network drive.",
+    "localSuccessToast": "{{count}} folder(s) moved to Trash.",
+    "scanActiveWarning": "Folders cannot be deleted while an archive scan is running."
   },
   "collections": {
     "title": "Collections",
@@ -497,7 +523,22 @@
     "tempLocationModalDesc_other": "You created {{count}} collections in the temporary folder \"{{name}}\". Would you like to save this folder as a library location so your collections are preserved permanently?",
     "saveAsLocation": "Save as Library",
     "discardCollections": "Discard Collections",
-    "savedAsLocationSuccess": "\"{{name}}\" saved as library location."
+    "savedAsLocationSuccess": "\"{{name}}\" saved as library location.",
+    "defaultName": "Collection",
+    "noCollectionsYet": "No collections yet",
+    "newAlbum": "New Collection...",
+    "newGroup": "New Group (Folder)...",
+    "rename": "Rename...",
+    "confirmDeleteGroup": "Delete this group and all nested collections?",
+    "confirmDeleteAlbum": "Delete this collection? Original files remain untouched.",
+    "delete": "Delete",
+    "createAlbumTitle": "New Collection",
+    "createGroupTitle": "New Group",
+    "renameTitle": "Rename",
+    "namePlaceholder": "Enter name...",
+    "addedCount": "Added {{count}} photo(s) to \"{{name}}\".",
+    "tempLocationCountOne": "1 collection",
+    "tempLocationCountMany": "{{count}} collections"
   },
   "exportModal": {
     "title": "Export Collection",
@@ -513,7 +554,7 @@
     "autoDigitsInfo": "Automatic {{digits}}-digit ({{range}})",
     "prefixLabel": "Filename prefix (optional)",
     "prefixOptionalLabel": "Prefix before original filename (optional)",
-    "prefixPlaceholder": "leave empty for unchanged filenames",
+    "prefixPlaceholder": "e.g. Photobook_",
     "preserveOriginal": "Preserve original filename after number (e.g. 001_IMG_4821.jpg)",
     "synthesizeExif": "Generate linear EXIF capture dates (+10s per photo)",
     "synthesizeExifHint": "Writes ascending capture times into files. Guarantees exact order even in cloud albums and web galleries that sort strictly by capture date.",
@@ -528,7 +569,15 @@
     "qualityLabel": "JPEG Quality:",
     "exporting": "Exporting...",
     "startExport": "Start Export",
-    "exportSuccess": "{{count}} photos successfully exported!"
+    "exportSuccess": "{{count}} photos successfully exported!",
+    "readyBadge": "Ready to export",
+    "digitsSuffix": "{{digits}} digits",
+    "jpegConversionBadge": "JPEG Conversion",
+    "maxWidthLabel": "Max Width (px)",
+    "maxHeightLabel": "Max Height (px)",
+    "scrollDownHint": "Scroll down (more options)",
+    "moreOptions": "More Options",
+    "presetOriginalBadge": "Original Size"
   },
   "scanMenu": {
     "refreshFolder": "Refresh current folder",
@@ -573,10 +622,30 @@
     "noRatingFeedback": "No rating (0)",
     "ratingFeedback": "{{count}} stars",
     "colorFeedback": "Color label: {{color}}",
-    "noColorFeedback": "No color label"
+    "noColorFeedback": "No color label",
+    "colorRed": "Red (6)",
+    "colorYellow": "Yellow (7)",
+    "colorGreen": "Green (8)",
+    "colorBlue": "Blue (9)"
   },
   "loupe": {
     "lockZoom": "Keep Zoom",
     "lockZoomTooltip": "Keep zoom level & pan position when switching photos"
+  },
+  "common": {
+    "cancel": "Cancel",
+    "save": "Save",
+    "create": "Create",
+    "reset": "Reset",
+    "edit": "Edit"
+  },
+  "previewFiles": "files",
+  "ramCache": {
+    "aboveOne": "1 image cached above in RAM",
+    "aboveMany": "{{count}} images cached above in RAM",
+    "belowOne": "1 image cached below in RAM",
+    "belowMany": "{{count}} images cached below in RAM",
+    "one": "1 image in RAM cache",
+    "many": "{{count}} images in RAM cache"
   }
 }

@@ -238,7 +238,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
         >
           <button
             onClick={() => { onCulling(undefined, 0); onClose(); }}
-            title="0 Sterne"
+            title={t('contextMenu.zeroStars')}
             className={`w-5 h-5 rounded flex items-center justify-center text-[10px] transition-colors cursor-pointer ${
               currentRating === 0
                 ? 'text-white bg-white/10 font-bold'

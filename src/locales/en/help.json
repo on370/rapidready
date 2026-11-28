@@ -10,7 +10,9 @@
     "rateImage": "Rate image",
     "pickReject": "Pick / Reject",
     "colorLabels": "Assign color label",
-    "navigate": "Navigate images"
+    "navigate": "Navigate images",
+    "panKey": "Drag",
+    "spaceKey": "Space"
   },
   "shortcuts": {
     "title": "Global Keyboard Shortcuts",
@@ -53,7 +55,8 @@
       "showInFileManager": "Show in File Manager",
       "settings": "Open Settings",
       "help": "Show this Help",
-      "quit": "Quit Application"
+      "quit": "Quit Application",
+      "histogram": "Live Histogram"
     },
     "footer": "RapidReady Help & Shortcuts"
   }

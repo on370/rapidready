@@ -33,7 +33,8 @@
     "pairStats": "{{total}} Fotos ({{pairs}} Paare)",
     "baseLabel": "Basis:",
     "cancel": "Abbrechen",
-    "cancelTooltip": "Import abbrechen und Quellenauswahl zurücksetzen"
+    "cancelTooltip": "Import abbrechen und Quellenauswahl zurücksetzen",
+    "pairSummary": "{{photos}} Fotos ({{files}} Dateien · {{pairs}} Paare)"
   },
   "destination": {
     "title": "Ziel & Struktur",
@@ -80,7 +81,11 @@
     "newAlbumLabel": "Name des neuen Albums:",
     "newAlbumPlaceholder": "z. B. Urlaub 2026",
     "moreOptions": "Weitere Einstellungen",
-    "scrollDownHint": "Nach unten scrollen (weitere Optionen)"
+    "scrollDownHint": "Nach unten scrollen (weitere Optionen)",
+    "collectionNoExisting": "Bestehendes Album (keine vorhanden)",
+    "collectionNewOption": "+ Neues Album anlegen...",
+    "photosCount": "Fotos",
+    "customProfile": "Benutzerdefiniert"
   },
   "preview": {
     "fileInspector": "Datei-Inspektor",
@@ -134,7 +139,25 @@
     "warningDate": "Aufnahmedatum",
     "warningTitle": "Titel",
     "warningEditorial": "Shoot-Metadaten aktiv",
-    "disableOverrides": "Überschreibung abschalten"
+    "disableOverrides": "Überschreibung abschalten",
+    "plannedStructure": "Geplante Import-Struktur",
+    "selectedOfTotal": "{{selected}} von {{total}} Dateien",
+    "totalSize": "Gesamtgröße",
+    "directory": "Verzeichnis",
+    "dateSources": "Datumsquellen",
+    "detectedDate": "Erkanntes Datum",
+    "unknownDate": "Unbekannt",
+    "targetCollection": "Sammlung:",
+    "dismissWarning": "Warnung dauerhaft ausblenden",
+    "dateOverridePlaceholder": "z. B. 1985-07-15, 1985-07 oder 1985",
+    "lightboxMonochromeSensor": "Monochrom-Sensor",
+    "lightboxMonochromeSensorTooltip": "Hardware-Monochromsensor. Das RAW enthält native Schwarz-Weiß-Sensordaten ohne Farbfilter.",
+    "lightboxBwPreview": "S/W-Vorschau (RAW ist Farbe)",
+    "lightboxBwPreviewTooltip": "Die Kamera war auf einen Schwarz-Weiß-Bildstil eingestellt. Das Vorschaubild ist monochrom, die RAW-Datei enthält jedoch die vollen Farbinformationen des Sensors.",
+    "lightboxSelect": "Auswahl",
+    "lightboxPrevTooltip": "Vorheriges Bild (Pfeiltaste links)",
+    "lightboxNextTooltip": "Nächstes Bild (Pfeiltaste rechts)",
+    "lightboxLoadingFullres": "Lade Sensor-Schärfe..."
   },
   "execute": {
     "importing": "Dateien importieren",

@@ -3499,7 +3499,7 @@ dependencies = [
 
 [[package]]
 name = "rapid-ready"
-version = "0.6.4"
+version = "0.6.5"
 dependencies = [
  "cc",
  "gtk",
@@ -3521,7 +3521,7 @@ dependencies = [
 
 [[package]]
 name = "rapidready-core"
-version = "0.6.4"
+version = "0.6.5"
 dependencies = [
  "anyhow",
  "blake3",

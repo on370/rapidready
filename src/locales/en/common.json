@@ -31,5 +31,27 @@
     "copy": "Copy",
     "paste": "Paste",
     "selectAll": "Select All"
+  },
+  "create": "Create",
+  "reset": "Reset",
+  "edit": "Edit",
+  "close": "Close",
+  "deletePermanently": "Delete Permanently",
+  "errorBoundary": {
+    "defaultTitle": "An unexpected display error occurred",
+    "loupeTitle": "Error in Loupe View",
+    "subtitle": "The user interface was protected from crashing.",
+    "recover": "Recover Interface"
+  },
+  "watcher": {
+    "errorTitle": "Filesystem Watcher",
+    "errorBody": "Automatic sidecar synchronization interrupted (e.g. network share disconnected)."
+  },
+  "geo": {
+    "invalidNumbers": "Invalid numeric values for coordinates.",
+    "latOutOfRange": "Latitude out of valid range ({{lat}}° is not between -90° and +90°).",
+    "lonOutOfRange": "Longitude out of valid range ({{lon}}° is not between -180° and +180°).",
+    "emptyInput": "No input provided.",
+    "unrecognizedFormat": "Format not recognized. Please enter a map link or coordinates (DMS, DD, DMM)."
   }
 }

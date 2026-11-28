@@ -148,7 +148,7 @@ export const ImportProfileHeader = React.memo(function ImportProfileHeader() {
             <button 
               onClick={() => { setIsCreatingPreset(false); setNewPresetName(''); }}
               className="text-[10px] px-1.5 py-0.5 text-txt-tertiary hover:text-txt-primary rounded transition-colors cursor-pointer"
-              title="Cancel"
+              title={t('common:cancel')}
             >
               ✕
             </button>
@@ -183,7 +183,7 @@ export const ImportProfileHeader = React.memo(function ImportProfileHeader() {
       >
         <div className="flex items-center gap-2 truncate">
           <SlidersHorizontal className="w-4 h-4 text-accent flex-shrink-0" />
-          <span className="truncate font-medium">{activePreset?.name || 'Custom'}</span>
+          <span className="truncate font-medium">{activePreset?.name || t('destination.customProfile')}</span>
           {isPresetModified && <span className="text-accent text-[10px]">*</span>}
         </div>
         <ChevronDown className="w-3.5 h-3.5 text-txt-tertiary flex-shrink-0" />
@@ -249,7 +249,7 @@ export const ImportProfileHeader = React.memo(function ImportProfileHeader() {
                     setNewPresetName(''); 
                   }}
                   className="px-1.5 py-1 text-txt-tertiary hover:text-txt-primary text-xs rounded transition-colors cursor-pointer"
-                  title="Cancel"
+                  title={t('common:cancel')}
                 >
                   ✕
                 </button>

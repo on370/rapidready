@@ -10,7 +10,9 @@
     "rateImage": "Bild bewerten",
     "pickReject": "Auswählen / Verwerfen",
     "colorLabels": "Farblabel zuweisen",
-    "navigate": "Bild wechseln"
+    "navigate": "Bild wechseln",
+    "panKey": "Ziehen",
+    "spaceKey": "Leertaste"
   },
   "shortcuts": {
     "title": "Globale Tastaturkürzel",
@@ -53,7 +55,8 @@
       "showInFileManager": "Im Dateimanager anzeigen",
       "settings": "Einstellungen öffnen",
       "help": "Diese Hilfe anzeigen",
-      "quit": "RapidReady beenden"
+      "quit": "RapidReady beenden",
+      "histogram": "Live-Histogramm"
     },
     "footer": "RapidReady Hilfe & Tastaturkürzel"
   }

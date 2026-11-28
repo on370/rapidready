@@ -1,3 +1,12 @@
+import i18next from 'i18next';
+
+function geoT(key: string, fallback: string, params?: Record<string, string | number>): string {
+  if (i18next.isInitialized) {
+    return i18next.t(key, { ns: 'common', defaultValue: fallback, ...params });
+  }
+  return fallback;
+}
+
 export interface ParsedGpsCoordinates {
   latitude: number;
   longitude: number;
@@ -50,18 +59,26 @@ export function formatDd(lat: number, lon: number): string {
  */
 export function validateCoordinates(lat: number, lon: number): { valid: boolean; error?: string } {
   if (isNaN(lat) || isNaN(lon)) {
-    return { valid: false, error: 'Ungültige Zahlenwerte für Koordinaten.' };
+    return { valid: false, error: geoT('geo.invalidNumbers', 'Ungültige Zahlenwerte für Koordinaten.') };
   }
   if (lat < -90 || lat > 90) {
     return {
       valid: false,
-      error: `Breitengrad außerhalb des gültigen Bereichs (${lat.toFixed(4)}° liegt nicht zwischen -90° und +90°).`
+      error: geoT(
+        'geo.latOutOfRange',
+        `Breitengrad außerhalb des gültigen Bereichs (${lat.toFixed(4)}° liegt nicht zwischen -90° und +90°).`,
+        { lat: lat.toFixed(4) }
+      )
     };
   }
   if (lon < -180 || lon > 180) {
     return {
       valid: false,
-      error: `Längengrad außerhalb des gültigen Bereichs (${lon.toFixed(4)}° liegt nicht zwischen -180° und +180°).`
+      error: geoT(
+        'geo.lonOutOfRange',
+        `Längengrad außerhalb des gültigen Bereichs (${lon.toFixed(4)}° liegt nicht zwischen -180° und +180°).`,
+        { lon: lon.toFixed(4) }
+      )
     };
   }
   return { valid: true };
@@ -102,7 +119,7 @@ function getCardinalMultiplier(cardinal: string): number {
 export function parseCoordinates(rawInput: string): ParseGpsResult {
   const trimmed = rawInput.trim();
   if (!trimmed) {
-    return { success: false, error: 'Keine Eingabe vorhanden.' };
+    return { success: false, error: geoT('geo.emptyInput', 'Keine Eingabe vorhanden.') };
   }
 
   // Decode URL encoding if present (e.g. %2C, %20, %C2%B0, +)
@@ -450,7 +467,10 @@ export function parseCoordinates(rawInput: string): ParseGpsResult {
 
   return {
     success: false,
-    error: 'Format nicht erkannt. Bitte einen Karten-Link oder Koordinaten (DMS, DD, DMM) eingeben.'
+    error: geoT(
+      'geo.unrecognizedFormat',
+      'Format nicht erkannt. Bitte einen Karten-Link oder Koordinaten (DMS, DD, DMM) eingeben.'
+    )
   };
 }
 

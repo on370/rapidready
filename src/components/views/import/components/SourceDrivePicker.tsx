@@ -278,7 +278,7 @@ export const SourceDrivePicker = React.memo(function SourceDrivePicker() {
                       <File className="w-3 h-3 text-accent" /> 
                       {pairStats.pairs > 0 ? (
                         <span>
-                          {pairStats.totalPhotos} Fotos ({newFiles.length} Dateien · {pairStats.pairs} Paare)
+                          {t('source.pairSummary', { photos: pairStats.totalPhotos, files: newFiles.length, pairs: pairStats.pairs })}
                         </span>
                       ) : (
                         <span>

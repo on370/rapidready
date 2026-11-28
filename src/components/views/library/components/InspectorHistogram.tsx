@@ -283,11 +283,11 @@ export function InspectorHistogram({ imageRef, triggerUpdate, mode, hasFlag = fa
       {/* Full Mode Footer Labels */}
       {isFull && (
         <div className="flex items-center justify-between text-[9px] font-mono text-txt-tertiary pt-1 border-t border-white/5 flex-shrink-0">
-          <span>0 (Black)</span>
+          <span>{t('inspector.histogramBlack')}</span>
           <span>64</span>
           <span>128</span>
           <span>192</span>
-          <span>255 (White)</span>
+          <span>{t('inspector.histogramWhite')}</span>
         </div>
       )}
     </div>

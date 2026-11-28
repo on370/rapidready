@@ -347,10 +347,10 @@ export function ImportPreviewStep({ onBack }: ImportPreviewStepProps = {}) {
               <div className="flex items-center justify-between flex-shrink-0 mb-3">
                 <div className="flex items-center gap-2">
                   <GitBranch className="w-4 h-4 text-txt-secondary" />
-                  <h2 className="text-sm font-semibold text-txt-primary uppercase tracking-wider">Planned Import Structure</h2>
+                  <h2 className="text-sm font-semibold text-txt-primary uppercase tracking-wider">{t('preview.plannedStructure')}</h2>
                 </div>
           <div className="flex items-center gap-2">
-            <span className="text-xs text-txt-tertiary">{selectedFilesCount} of {scannedFiles.length} files</span>
+            <span className="text-xs text-txt-tertiary">{t('preview.selectedOfTotal', { selected: selectedFilesCount, total: scannedFiles.length })}</span>
             <div 
               className={`custom-checkbox cursor-pointer ${selectedFilesCount === scannedFiles.length && scannedFiles.length > 0 ? 'checked' : ''}`}
               onClick={() => toggleGroupSelection(scannedFiles.map(f => f.path), selectedFilesCount !== scannedFiles.length)}
@@ -671,11 +671,11 @@ export function ImportPreviewStep({ onBack }: ImportPreviewStepProps = {}) {
 
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div>
-                    <span className="text-txt-tertiary">Total Size</span>
+                    <span className="text-txt-tertiary">{t('preview.totalSize')}</span>
                     <p className="text-txt-primary font-medium">{(selectedPair.totalSize / (1024 * 1024)).toFixed(1)} MB</p>
                   </div>
                   <div>
-                    <span className="text-txt-tertiary">Directory</span>
+                    <span className="text-txt-tertiary">{t('preview.directory')}</span>
                     <p className="text-txt-primary font-medium truncate" title={selectedPair.dir}>
                       {selectedPair.dir.length > 25 ? '...' + selectedPair.dir.slice(-25) : selectedPair.dir}
                     </p>
@@ -699,12 +699,12 @@ export function ImportPreviewStep({ onBack }: ImportPreviewStepProps = {}) {
 
               {/* Date Sources */}
               <div className="bg-app-card border border-app-border rounded-xl p-4">
-                <h3 className="text-xs font-semibold text-txt-secondary uppercase tracking-wider mb-3">Date Sources</h3>
+                <h3 className="text-xs font-semibold text-txt-secondary uppercase tracking-wider mb-3">{t('preview.dateSources')}</h3>
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-txt-secondary">Detected Date</span>
+                    <span className="text-txt-secondary">{t('preview.detectedDate')}</span>
                     <div className="flex items-center gap-1.5">
-                      <span className="text-txt-primary font-mono">{selectedPair.formatted_date || 'Unknown'}</span>
+                      <span className="text-txt-primary font-mono">{selectedPair.formatted_date || t('preview.unknownDate')}</span>
                       <CheckCircle2 className="w-3.5 h-3.5 text-success" />
                     </div>
                   </div>
