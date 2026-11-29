@@ -5,6 +5,35 @@ All notable changes to RapidReady will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.5] - 2026-11-29
+
+Feature, data-safety, and Linux release adding full Canon `.CR3` EXIF & capture date support, Loupe Click-to-Zoom & Keep Zoom Lock, collision-safe import planning, bounded RAM/disk preview caches, `.rrdata` corruption protection, complete EN/DE i18n parity, and `.deb`/`.rpm` Linux packaging alongside NVIDIA WebKitGTK auto-fix.
+
+### Added & Improved
+- **Canon `.CR3` Full EXIF & Capture Date Support (`cr3_exif.rs`, `metadata_resolver/mod.rs`, `date_resolver.rs`):** Added an ISOBMFF box extractor (`ftypcrx ` → `moov` → Canon `uuid` → `CMT1`/`CMT2`/`CMT4`) so modern Canon EOS R cameras (R5, R6/II/III, R7, R8, R10, R50, …) display full camera, lens, exposure, GPS, and capture date metadata with zero full-file reads on NAS.
+- **Loupe View Click-to-Zoom & Keep Zoom Lock (#26) (`ZoomableImage.tsx`, `LoupeViewer.tsx`, `libraryUIStore.ts`):** Click-to-zoom now centers accurately on the clicked image point; added a persistent **Keep Zoom** toggle in the Loupe toolbar to preserve zoom level and pan position when stepping between photos.
+- **Improved Archive Location & Temporary Folder UX (`LibraryLeftSidebar.tsx`, `libraryStore.ts`):** Clarified sidebar dropdown labels (*Add Archive Location…* / *Open Folder Temporarily…*), added a *Recently Opened* list, and added a 1-click *Save as Archive Location* action for temporary folders.
+- **Import Folder Pattern Tokens (`{ext}`, `{type}`, `{camera}`) (#36) (`path_builder.rs`, `importer.rs`, `StructurePatternPicker.tsx`, `HelpImport.tsx`):** Fixed `{ext}` and `{camera}` tokens being created literally during import, added a dedicated `{type}` token (`RAW` / `JPG` / `VID` / fallback extension) alongside `{ext}` (uppercase file extension), and documented all tokens in the bilingual In-App Help.
+
+### Data Safety, Cache & Performance (PR #40 by @sebastian-xyz)
+- **Collision-Safe Import Planning (`importer.rs`, `date_resolver.rs`):** Prevents silent file overwrites on filename collisions (e.g. camera counter rollovers or multi-camera shoots) by assigning consistent `_1`/`_2` suffixes per source folder + stem group so `RAW + JPG` pairs stay paired and stackable; skips byte-identical already-present files and writes local wall-clock capture times accurately to destination `mtime`.
+- **`.rrdata` Sidecar Corruption Guard (`culling.rs`):** Refuses to overwrite unreadable or corrupt `.rrdata` sidecars (e.g. interrupted NAS writes), protecting RapidRAW adjustments and masks from accidental loss.
+- **Bounded RAM & Preview Caches (`chunk_cache.rs`, `thumbnail/`):** Replaced unbounded L1 RAM cache with a 2-pool byte-budgeted LRU (256 MB thumbnails + 384 MB full-size Loupe previews = 640 MB max); stopped duplicating local full-size JPEGs into disk `previews/`; added a 4 GB LRU budget with automatic pruning for disk `previews/`.
+
+### Fixed
+- **Case-Sensitive Volumes & Subfolder Stability (#27) (`libraryStore.ts`):** Preserved exact filesystem casing in `activeFolderPath` during window-focus reconciliation so subfolders on APFS Case-Sensitive, Linux, and NAS shares no longer disappear when switching windows.
+- **EXIF Metadata Disappearing After ~1 Second (#34) (`archive.rs`, `libraryStore.ts`):** Prevented background archive chunks and delta reconciliations from overwriting already-loaded lazy EXIF fields with `null`.
+- **Complete English / German i18n Sweep (#33) (audit #16 by @LoganNVegna):** Localized remaining hardcoded UI strings across modals, tooltips, error boundary, RAM cache indicators, export dialog, and GPS coordinate validation (`de`/`en` 100 % synced).
+
+### Linux Improvements (PR #28 & #40 by @sebastian-xyz, #31)
+- **NVIDIA / Wayland Blank-Window Auto-Fix (`main.rs`):** Automatically sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` at startup when an NVIDIA driver is detected (`/sys/module/nvidia` or `/proc/driver/nvidia/version`), while respecting explicit user overrides (`WEBKIT_DISABLE_DMABUF_RENDERER=0`).
+- **AppImage Environment & RapidRAW Launch (#31) (`system_cmds.rs`):** Sanitizes `LD_LIBRARY_PATH` / `LD_PRELOAD` when spawning external apps from an AppImage, and expands Linux RapidRAW detection to cover `RapidRAW` (capitalized `.deb`), `/usr/bin/RapidRAW`, `/bin/RapidRAW`, and Flatpak (`io.github.CyberTimon.RapidRAW`).
+- **Native Linux Mount & Fullscreen Polish (PR #28, PR #40):** Added `/proc/self/mountinfo` remote/FUSE mount detection (SMB/NFS/gvfs/kio-fuse/sshfs/rclone vs. local `ntfs-3g`), expanded critical-path deletion guardrails, hides the GTK menu bar in fullscreen, hides Lightroom on Linux, and added proper case-sensitive path handling on Linux.
+- **Packaging & Docs (`PLATFORM_LINUX.md`):** Added `.deb` and `.rpm` Linux release packages alongside `AppImage`, and updated `PLATFORM_LINUX.md` with Fedora RPM Fusion codec notes, Debian 13 `rustup` guidance, and NVIDIA WebKitGTK auto-fix notes.
+
+### Security & Maintenance
+- Updated dependencies (`rusqlite` 0.41 / RUSTSEC-2026-0459, `url` 2.5.9 / RUSTSEC-2026-0592, `lru` 0.18.2, `tokio` 1.54.1, `vite` 7.3.8) and added 25+ new Rust unit tests across CR3 EXIF parsing, import path tokens, import collision safety, sidecar protection, and bounded caches.
+
 ## [0.6.4] - 2026-11-24
 
 Distribution release introducing official **Linux AppImage** release builds alongside macOS and Windows.
