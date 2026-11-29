@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import { invoke } from '@tauri-apps/api/core';
 import { normalizePath, normalizeSlash, foldPathCase } from '../utils/image';
 import { useLibraryUIStore } from './libraryUIStore';
+import { useToastStore } from './toastStore';
+import i18n from '../i18n';
 
 export interface CullingState {
   flag: number | null; // 1 = Pick, -1 = Reject, null = Unrated
@@ -772,7 +774,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
     try {
       await invoke('start_archive_thumbnailing', { path: root, scanId });
     } catch (err) {
-      console.error('Failed to start archive thumbnailing:', err);
+      handleThumbnailingStartError(scanId, err);
     }
   },
   reconcileArchiveDelta: async (targetPath?: string, isBackground = false) => {
@@ -968,7 +970,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
               }
             }, 2000);
           } else {
-            invoke('start_archive_thumbnailing', { path, scanId }).catch(() => {});
+            invoke('start_archive_thumbnailing', { path, scanId }).catch((err) => handleThumbnailingStartError(scanId, err));
           }
           return;
         }
@@ -1100,9 +1102,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
 
       if (shouldStartPhase2) {
         // Phase 1 (Discovery) completed! Start Phase 2 (Background Thumbnailing)
-        invoke('start_archive_thumbnailing', { path, scanId }).catch((err) => {
-          console.error("Failed to start archive thumbnailing:", err);
-        });
+        invoke('start_archive_thumbnailing', { path, scanId }).catch((err) => handleThumbnailingStartError(scanId, err));
       }
     } catch (e) {
       if (useLibraryStore.getState().activeScanId === scanId) {
@@ -1494,3 +1494,41 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
   activeImageFolder: null,
   setActiveImageFolder: (folder) => set({ activeImageFolder: folder }),
 }));
+
+let cacheUnavailableWarned = false;
+
+/**
+ * `start_archive_thumbnailing` failed, e.g. because there is no disk cache this session (its drive
+ * is unplugged, or it is still being moved to a new location). Clears the "Cache Building 0/N"
+ * banner of that scan instead of leaving it stuck, and explains a missing cache once per session.
+ */
+function handleThumbnailingStartError(scanId: number, err: unknown) {
+  const s = useLibraryStore.getState();
+  if (s.activeScanId === scanId && s.scanProgress?.phase === 'thumbnailing') {
+    useLibraryStore.setState({
+      scanState: 'idle',
+      scanProgress: null,
+      isInitialScan: false,
+      scanStartTime: null,
+      isLoading: false,
+    });
+  }
+  const message = String(err);
+  if (!message.includes('CACHE_UNAVAILABLE')) {
+    console.error('Failed to start archive thumbnailing:', err);
+    return;
+  }
+  if (cacheUnavailableWarned) return;
+  // While the cache is being moved, CacheMigrationNotice already shows what is going on.
+  invoke<{ state: string } | null>('get_cache_migration_status')
+    .then((m) => {
+      if (m?.state === 'running' || cacheUnavailableWarned) return;
+      cacheUnavailableWarned = true;
+      useToastStore.getState().showWarning(
+        i18n.t('cache.unavailableToast', { ns: 'settings' }),
+        i18n.t('cache.title', { ns: 'settings' }),
+        10000,
+      );
+    })
+    .catch(() => {});
+}

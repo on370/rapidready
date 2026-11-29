@@ -190,7 +190,7 @@
       "title": "Move the disk cache?",
       "message": "The cache will be in {{to}} after RapidReady restarts.",
       "move": "Move the existing cache ({{size}})",
-      "moveDesc": "Nothing has to be rebuilt. Moving to another drive takes a while on the next launch.",
+      "moveDesc": "Nothing has to be rebuilt. Moving to another drive copies the cache in the background after the restart; RapidReady is usable meanwhile.",
       "fresh": "Start with an empty cache",
       "freshDesc": "The current cache is deleted. Thumbnails and previews are rebuilt from your originals as you browse.",
       "confirm": "Change location",
@@ -203,6 +203,15 @@
     },
     "unavailable": "The cache folder isn't available (is its drive connected?). RapidReady is running without a disk cache until it is, or until you choose another location.",
     "moveFailed": "The cache couldn't be moved, so it stayed where it was: {{error}}",
+    "moveWarning": "The cache was moved, but {{warning}}. You can delete that folder yourself.",
+    "unavailableToast": "The disk cache isn't available (is its drive connected?), so thumbnails are not cached this session. See Settings → Disk cache.",
+    "migration": {
+      "moving": "Moving the disk cache to its new location…",
+      "fresh": "Setting up the new disk cache…",
+      "progress": "{{done}} of {{total}} copied",
+      "hint": "You can keep working. Thumbnails aren't cached until this is done.",
+      "done": "The disk cache is now in its new location."
+    },
     "limit": {
       "title": "Maximum cache size",
       "used_one": "Using {{size}} for {{items}} item",

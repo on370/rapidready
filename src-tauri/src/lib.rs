@@ -1,6 +1,6 @@
 
 
-pub mod cache_settings;
+pub use rapidready_core::cache_settings;
 pub mod commands;
 pub mod menu;
 
@@ -34,6 +34,96 @@ fn extract_query_param<T: std::str::FromStr>(query: &str, full_str: &str, key: &
         }
     }
     None
+}
+
+/// Opens the disk cache in `cache_dir` as the global cache and applies the size limit.
+fn open_disk_cache(
+    cache_dir: &std::path::Path,
+    app_dir: &std::path::Path,
+    max_bytes: Option<u64>,
+) -> Option<std::sync::Arc<rapidready_core::chunk_cache::ChunkCache>> {
+    match rapidready_core::chunk_cache::init_global_chunk_cache(cache_dir, &app_dir.join("archive_catalog.db")) {
+        Ok(cache) => {
+            cache.set_size_limit(max_bytes);
+            rapidready_core::chunk_cache::spawn_size_limit_pass();
+            Some(cache)
+        }
+        Err(e) => {
+            eprintln!("Could not open the disk cache in {}: {e:#}", cache_dir.display());
+            None
+        }
+    }
+}
+
+/// Applies a pending cache location change on a background thread (see
+/// `cache_settings::run_migration`), emitting `disk-cache-migration` with a
+/// `cache_settings::MigrationStatus` as it goes, then opens the resulting cache folder.
+fn start_cache_migration(
+    app: tauri::AppHandle,
+    app_dir: std::path::PathBuf,
+    default_dir: std::path::PathBuf,
+    pending: cache_settings::PendingMove,
+    catalog: std::sync::Arc<rapidready_core::archive_catalog::ArchiveCatalog>,
+    max_bytes: Option<u64>,
+) {
+    let move_existing = pending.move_existing;
+    let publish = move |status: cache_settings::MigrationStatus| {
+        cache_settings::set_migration_status(status.clone());
+        let _ = app.emit("disk-cache-migration", status);
+    };
+    let status = move |state: &'static str, copied: u64, total: u64| cache_settings::MigrationStatus {
+        state,
+        move_existing,
+        copied_bytes: copied,
+        total_bytes: total,
+        error: None,
+        warning: None,
+    };
+    publish(status("running", 0, 0));
+    let spawned = std::thread::Builder::new().name("rr-cache-migration".into()).spawn(move || {
+        let mut last_emit = std::time::Instant::now();
+        let progress = |copied: u64, total: u64| {
+            if last_emit.elapsed() >= std::time::Duration::from_millis(250) || copied == total {
+                last_emit = std::time::Instant::now();
+                publish(status("running", copied, total));
+            }
+        };
+        let fresh_app_dir = app_dir.clone();
+        let fresh_catalog = catalog.clone();
+        let outcome = cache_settings::run_migration(&app_dir, &default_dir, pending, progress, |new_dir| {
+            // Start empty: open the new folder and forget the old cache's index rows (and the
+            // archives' "fully indexed" flags) before the old folder is deleted.
+            let cache = rapidready_core::chunk_cache::init_global_chunk_cache(new_dir, &fresh_app_dir.join("archive_catalog.db"))
+                .map_err(|e| format!("could not open the new cache folder: {e:#}"))?;
+            cache.clear_cache().map_err(|e| format!("could not reset the cache index: {e:#}"))?;
+            fresh_catalog
+                .reset_all_fully_indexed_flags()
+                .map_err(|e| format!("could not reset the catalog: {e:#}"))?;
+            Ok(())
+        });
+        // A fresh start opened the new folder already; a failed one may have too, so make sure the
+        // global cache is the folder the outcome says to use.
+        let current = rapidready_core::chunk_cache::get_global_chunk_cache();
+        let opened = match (&outcome.dir, current) {
+            (Some(dir), Some(c)) if cache_settings::same_dir(c.cache_dir(), dir) => {
+                c.set_size_limit(max_bytes);
+                rapidready_core::chunk_cache::spawn_size_limit_pass();
+                true
+            }
+            (Some(dir), _) => open_disk_cache(dir, &app_dir, max_bytes).is_some(),
+            (None, _) => false,
+        };
+        if !opened {
+            rapidready_core::chunk_cache::shutdown_global_chunk_cache(std::time::Duration::ZERO);
+        }
+        let mut done = status(if outcome.error.is_some() { "failed" } else { "done" }, 0, 0);
+        done.error = outcome.error;
+        done.warning = outcome.warning;
+        publish(done);
+    });
+    if let Err(e) = spawned {
+        eprintln!("Could not start moving the disk cache: {e}");
+    }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -74,19 +164,34 @@ pub fn run() {
             use tauri::Manager;
             let app_dir = app.path().app_data_dir()?;
             let default_cache_dir = app.path().app_cache_dir()?.join(cache_settings::DEFAULT_CACHE_SUBDIR);
-            // Applies a location change made in Settings since the last launch (moves the cache).
             let startup_cache = cache_settings::prepare_startup(&app_dir, &default_cache_dir);
             let catalog = std::sync::Arc::new(rapidready_core::archive_catalog::ArchiveCatalog::new(&app_dir)?);
             rapidready_core::archive_catalog::init_global_catalog(catalog.clone());
-            if let Some(cache_dir) = &startup_cache.dir {
-                if let Ok(cache) = rapidready_core::chunk_cache::init_global_chunk_cache(cache_dir, &app_dir.join("archive_catalog.db")) {
-                    if startup_cache.start_fresh {
-                        // An empty new location: forget the index rows of the deleted old cache.
-                        let _ = cache.clear_cache();
-                        let _ = catalog.reset_all_fully_indexed_flags();
-                    }
-                    cache.set_size_limit(startup_cache.settings.max_bytes);
-                    rapidready_core::chunk_cache::spawn_size_limit_pass();
+            {
+                let handle = app.handle().clone();
+                rapidready_core::chunk_cache::set_size_limit_listener(move || {
+                    let _ = handle.emit("disk-cache-trimmed", ());
+                });
+            }
+            let max_bytes = startup_cache.settings.max_bytes;
+            match startup_cache.plan {
+                cache_settings::StartupPlan::Ready(cache_dir) => {
+                    open_disk_cache(&cache_dir, &app_dir, max_bytes);
+                }
+                cache_settings::StartupPlan::Unavailable => {}
+                cache_settings::StartupPlan::Migrate(pending) => {
+                    // A location change made in Settings since the last launch. Moving can copy
+                    // gigabytes, so it runs in the background while the window is already usable;
+                    // until it is done there is no disk cache (thumbnails are decoded from the
+                    // originals and not stored). Progress is reported via `disk-cache-migration`.
+                    start_cache_migration(
+                        app.handle().clone(),
+                        app_dir.clone(),
+                        default_cache_dir.clone(),
+                        pending,
+                        catalog.clone(),
+                        max_bytes,
+                    );
                 }
             }
             app.manage(commands::ArchiveCatalogState {
@@ -438,6 +543,7 @@ pub fn run() {
             commands::set_cache_location,
             commands::set_cache_size_limit,
             commands::restart_app,
+            commands::get_cache_migration_status,
             commands::set_sidecar_mode_cmd,
             commands::set_xmp_naming_mode_cmd,
             commands::sync_archive_sidecars,

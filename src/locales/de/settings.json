@@ -190,7 +190,7 @@
       "title": "Festplatten-Cache verschieben?",
       "message": "Nach dem Neustart von RapidReady liegt der Cache in {{to}}.",
       "move": "Vorhandenen Cache verschieben ({{size}})",
-      "moveDesc": "Nichts muss neu erstellt werden. Das Verschieben auf ein anderes Laufwerk dauert beim nächsten Start eine Weile.",
+      "moveDesc": "Nichts muss neu erstellt werden. Beim Wechsel auf ein anderes Laufwerk wird der Cache nach dem Neustart im Hintergrund kopiert; RapidReady ist währenddessen benutzbar.",
       "fresh": "Mit leerem Cache beginnen",
       "freshDesc": "Der aktuelle Cache wird gelöscht. Vorschaubilder und Vorschauen werden beim Durchblättern aus deinen Originalen neu erstellt.",
       "confirm": "Speicherort ändern",
@@ -203,6 +203,15 @@
     },
     "unavailable": "Der Cache-Ordner ist nicht verfügbar (ist sein Laufwerk angeschlossen?). RapidReady läuft ohne Festplatten-Cache, bis er wieder verfügbar ist oder du einen anderen Ort wählst.",
     "moveFailed": "Der Cache konnte nicht verschoben werden und ist am alten Ort geblieben: {{error}}",
+    "moveWarning": "Der Cache wurde verschoben, aber {{warning}}. Du kannst diesen Ordner selbst löschen.",
+    "unavailableToast": "Der Festplatten-Cache ist nicht verfügbar (ist sein Laufwerk angeschlossen?), daher werden Vorschaubilder in dieser Sitzung nicht zwischengespeichert. Siehe Einstellungen → Festplatten-Cache.",
+    "migration": {
+      "moving": "Festplatten-Cache wird an den neuen Ort verschoben…",
+      "fresh": "Neuer Festplatten-Cache wird eingerichtet…",
+      "progress": "{{done}} von {{total}} kopiert",
+      "hint": "Du kannst weiterarbeiten. Vorschaubilder werden erst danach wieder zwischengespeichert.",
+      "done": "Der Festplatten-Cache befindet sich jetzt am neuen Ort."
+    },
     "limit": {
       "title": "Maximale Cache-Größe",
       "used_one": "{{size}} belegt für {{items}} Element",

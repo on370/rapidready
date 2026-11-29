@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import { HardDrive, FolderOpen, FolderInput, RotateCcw, RefreshCw, Trash2, AlertTriangle, ChevronDown } from "lucide-react";
 import { useDialogStore } from "../../../stores/dialogStore";
+import { CacheMigrationStatus, formatCacheBytes as formatBytes } from "../../ui/CacheMigrationNotice";
 
 interface CacheStats {
   chunk_bytes: number;
@@ -21,19 +23,17 @@ interface CacheSettingsInfo {
   restartRequired: boolean;
   pendingMoveExisting: boolean | null;
   maxBytes: number | null;
+  /** A size-limit pass is running; `disk-cache-trimmed` is emitted when it ends. */
+  trimming: boolean;
   freeBytes: number | null;
   stats: CacheStats;
   lastMoveError: string | null;
+  lastMoveWarning: string | null;
+  migration: CacheMigrationStatus | null;
 }
 
 const GB = 1024 ** 3;
 const LIMIT_CHOICES_GB = [5, 10, 25, 50, 100, 250, 500];
-
-function formatBytes(bytes: number): string {
-  if (bytes >= GB) return `${(bytes / GB).toFixed(bytes >= 100 * GB ? 0 : 1)} GB`;
-  if (bytes >= 1024 ** 2) return `${Math.round(bytes / 1024 ** 2)} MB`;
-  return `${Math.round(bytes / 1024)} KB`;
-}
 
 /**
  * Settings → Disk cache: where thumbnails and previews of the archive are kept, how big that cache
@@ -55,6 +55,19 @@ export function CacheSettingsCard() {
 
   useEffect(() => {
     refresh();
+    // Refresh when a size-limit pass ends (clears "trimming…") and as a cache move progresses.
+    const unlistenTrimmed = listen("disk-cache-trimmed", () => refresh());
+    const unlistenMigration = listen<CacheMigrationStatus>("disk-cache-migration", (e) => {
+      if (e.payload.state === "running") {
+        setInfo((prev) => (prev ? { ...prev, migration: e.payload } : prev));
+      } else {
+        refresh();
+      }
+    });
+    return () => {
+      unlistenTrimmed.then((u) => u());
+      unlistenMigration.then((u) => u());
+    };
   }, [refresh]);
 
   const run = async (action: () => Promise<CacheSettingsInfo | void>) => {
@@ -114,7 +127,7 @@ export function CacheSettingsCard() {
 
   const limitGb = info?.maxBytes ? Math.round(info.maxBytes / GB) : null;
   const limitChoices = limitGb && !LIMIT_CHOICES_GB.includes(limitGb) ? [...LIMIT_CHOICES_GB, limitGb].sort((a, b) => a - b) : LIMIT_CHOICES_GB;
-  const overLimit = !!info?.maxBytes && usedBytes > info.maxBytes;
+  const migrating = info?.migration?.state === "running";
 
   return (
     <div className="bg-app-card border border-app-border rounded-xl overflow-hidden" data-settings-card="cache">
@@ -154,7 +167,7 @@ export function CacheSettingsCard() {
             </div>
             <div className="flex flex-wrap gap-2">
               <button
-                disabled={busy}
+                disabled={busy || migrating}
                 onClick={pickFolder}
                 className="px-3 py-1.5 rounded-lg border border-app-border hover:bg-app-hover text-xs font-medium text-txt-primary flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
               >
@@ -163,7 +176,7 @@ export function CacheSettingsCard() {
               </button>
               {info.location && (
                 <button
-                  disabled={busy}
+                  disabled={busy || migrating}
                   onClick={() => changeLocation(null)}
                   className="px-3 py-1.5 rounded-lg border border-app-border hover:bg-app-hover text-xs font-medium text-txt-primary flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
                 >
@@ -188,7 +201,7 @@ export function CacheSettingsCard() {
                   {info.pendingMoveExisting ? t("cache.restart.move") : t("cache.restart.fresh")}
                 </p>
                 <button
-                  onClick={() => invoke("restart_app")}
+                  onClick={() => invoke("restart_app").catch((e) => setError(String(e)))}
                   className="px-2.5 py-1 rounded text-[11px] font-semibold bg-accent text-white hover:bg-accent/90 transition-colors flex items-center gap-1 cursor-pointer flex-shrink-0"
                 >
                   <RefreshCw className="w-3 h-3" />
@@ -196,10 +209,26 @@ export function CacheSettingsCard() {
                 </button>
               </div>
             )}
-            {!info.activeDir && !info.restartRequired && (
+            {migrating && info.migration && (
+              <div className="rounded-lg border border-accent/30 bg-accent/10 px-3 py-2 text-xs text-txt-secondary" data-cache-migrating>
+                {info.migration.moveExisting ? t("cache.migration.moving") : t("cache.migration.fresh")}
+                {info.migration.totalBytes > 0 &&
+                  ` ${t("cache.migration.progress", {
+                    done: formatBytes(info.migration.copiedBytes),
+                    total: formatBytes(info.migration.totalBytes),
+                  })}`}
+              </div>
+            )}
+            {!info.activeDir && !info.restartRequired && !migrating && (
               <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300 flex gap-2">
                 <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
                 {t("cache.unavailable")}
+              </div>
+            )}
+            {info.lastMoveWarning && (
+              <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300 flex gap-2">
+                <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
+                {t("cache.moveWarning", { warning: info.lastMoveWarning })}
               </div>
             )}
             {info.lastMoveError && (
@@ -220,7 +249,7 @@ export function CacheSettingsCard() {
                   count: info.stats.total_cached_items,
                   items: info.stats.total_cached_items.toLocaleString(),
                 })}
-                {overLimit && ` · ${t("cache.limit.trimming")}`}
+                {info.trimming && ` · ${t("cache.limit.trimming")}`}
               </p>
               <p className="text-xs text-txt-tertiary mt-1">{t("cache.limit.desc")}</p>
             </div>
