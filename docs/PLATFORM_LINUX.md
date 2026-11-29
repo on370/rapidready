@@ -34,7 +34,7 @@ sudo pacman -S --needed \
   appmenu-gtk-module libappindicator-gtk3 librsvg
 ```
 
-Then install Node.js and Rust (either via your distribution, `rustup`, or `mise install` using the repository's `mise.toml`). Rust 1.85 or newer is required because `rapidready-core` uses the 2024 edition; on Fedora, `sudo dnf install nodejs npm rustup && rustup-init -y` gives you a current toolchain:
+Then install Node.js and Rust (either via `rustup` or `mise install` using the repository's `mise.toml`). Rust 1.85 or newer is required because `rapidready-core` uses the 2024 edition. On Debian 13 (and older distributions whose `apt` `rustc` package lags behind `Cargo.lock`), install Rust via `rustup` rather than `sudo apt install rustc`; on Fedora, `sudo dnf install nodejs npm rustup && rustup-init -y` gives you a current toolchain:
 ```bash
 node -v && npm -v
 rustc --version && cargo --version
@@ -107,7 +107,6 @@ For maximum compatibility of the AppImage across distributions, build it on the 
    Check with `ffmpeg -hide_banner -decoders | grep -E 'hevc|h264'` (both must be listed) and `heif-dec --list-decoders` (an HEVC decoder must be listed). Restart RapidReady afterwards: the installed tools are detected once per app start, and files that failed are only remembered in memory, so they are decoded again after the restart. Decoding runs with a hard timeout (10 s stills / 15 s video), at most 2 processes in parallel, and failed files are not retried until they change. Results are stored in the normal thumbnail cache, so each file is decoded once.
 
    Downscaling large embedded previews uses the `image` crate (~150 ms per 24 MP preview, same as Windows; see ROADMAP).
-5. **WebKitGTK rendering:** On some NVIDIA / Wayland setups the window can stay blank. Start with
-   `WEBKIT_DISABLE_DMABUF_RENDERER=1` (or `WEBKIT_DISABLE_COMPOSITING_MODE=1`) as a workaround.
+5. **WebKitGTK rendering:** On some NVIDIA / Wayland setups the window can stay blank. RapidReady now automatically sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` at startup when an NVIDIA driver is detected (`/sys/module/nvidia` or `/proc/driver/nvidia/version`). You can override this explicitly with `WEBKIT_DISABLE_DMABUF_RENDERER=0`, or try `WEBKIT_DISABLE_COMPOSITING_MODE=1` if rendering issues persist.
 6. **Network share (NAS) detection:** Remote mounts are recognised from `/proc/self/mountinfo` (see [`metadata_resolver/linux_mounts.rs`](../src-tauri/crates/rapidready-core/src/metadata_resolver/linux_mounts.rs)): kernel network filesystems (`cifs`/SMB2/3, `nfs`/`nfs4`, `ceph`, ...) and FUSE network mounts such as GNOME's gvfs (`/run/user/<uid>/gvfs/...`), KDE's kio-fuse, `sshfs` and `rclone`. Local FUSE filesystems (e.g. ntfs-3g external drives) stay local. Symlinks into a share are resolved first. Remote paths get the permanent-deletion warning (a share has no usable desktop trash), fewer parallel thumbnail workers and header-only date discovery. If `/proc` is unavailable, `statfs` magic numbers are used as a fallback. To see how a path is classified, run `findmnt -T /path/to/folder`.
 7. **App data location:** `~/.local/share/io.github.on370.rapidready/` (catalog, collections) and `~/.cache/io.github.on370.rapidready/` (thumbnail chunk cache), following `$XDG_DATA_HOME` / `$XDG_CACHE_HOME`.
