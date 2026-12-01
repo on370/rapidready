@@ -3,7 +3,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::time::{Duration, SystemTime};
 use anyhow::{Context, Result};
 use rusqlite::Connection;
@@ -18,6 +18,30 @@ pub const DEFAULT_MAX_PREVIEW_BYTES: u64 = 4 * 1024 * 1024 * 1024; // 4 GB
 const STALE_TMP_AGE: Duration = Duration::from_secs(10 * 60);
 
 static TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+/// How many bytes may be written between two background size-limit checks.
+const LIMIT_CHECK_INTERVAL_BYTES: u64 = 64 * 1024 * 1024; // 64 MB
+
+/// When the size limit is exceeded, entries are evicted until the cache is back under this share
+/// of the limit, so it does not have to evict again after every few writes.
+const EVICTION_TARGET_PERCENT: u64 = 90;
+
+/// What one size-limit pass removed.
+#[derive(Debug, Default)]
+pub struct EvictionReport {
+    pub bytes_before: u64,
+    pub bytes_after: u64,
+    pub previews_removed: usize,
+    pub chunks_removed: usize,
+}
+
+/// Temp file of an in-flight (or interrupted) preview write: `<key>.tmp_<pid>_<n>`.
+fn is_tmp_preview(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.starts_with("tmp_"))
+        .unwrap_or(false)
+}
 
 /// Canonical BLAKE3 Cache-Key for Thumbnails & Screen Previews.
 /// Key = BLAKE3(normalize_path(path) + "_" + file_size + "_" + mtime + "_scale" + scale + "_rot" + orientation)
@@ -96,15 +120,30 @@ pub struct ChunkCache {
     max_chunk_size: u64,
     index: RwLock<HashMap<String, ChunkLocation>>,
     open_chunk_files: Mutex<HashMap<u32, Arc<File>>>,
-    max_preview_bytes: u64,
+    /// Preview budget without a size limit (`DEFAULT_MAX_PREVIEW_BYTES`; tests lower it).
+    preview_budget_base: u64,
+    /// Effective preview budget: the base, lowered when the whole cache has a size limit.
+    max_preview_bytes: AtomicU64,
     /// Running total of `previews/`; exact after each prune, updated on every write.
     preview_bytes: AtomicU64,
     /// False until the first prune has measured `previews/` (done lazily on the first write).
     preview_bytes_known: AtomicBool,
     prune_lock: Mutex<()>,
+    /// Maximum total size of chunks + previews in bytes; 0 = unlimited.
+    size_limit: AtomicU64,
+    /// Bytes written since the size limit was last checked.
+    bytes_since_check: AtomicU64,
+    /// Set while a background size-limit pass is running.
+    enforcing: AtomicBool,
+    /// Another size-limit pass was requested (handled by the running pass before it exits).
+    limit_pass_requested: AtomicBool,
 }
 
 static GLOBAL_CHUNK_CACHE: std::sync::RwLock<Option<Arc<ChunkCache>>> = std::sync::RwLock::new(None);
+
+/// Called (on the pass's thread) whenever a run of size-limit passes has finished, so the app can
+/// tell the UI to refresh. Set once at startup.
+static LIMIT_PASS_LISTENER: OnceLock<Box<dyn Fn() + Send + Sync>> = OnceLock::new();
 
 pub fn init_global_chunk_cache(cache_dir: &Path, db_path: &Path) -> Result<Arc<ChunkCache>> {
     let cache = Arc::new(ChunkCache::new(cache_dir, db_path)?);
@@ -120,6 +159,101 @@ pub fn init_global_chunk_cache(cache_dir: &Path, db_path: &Path) -> Result<Arc<C
 
 pub fn get_global_chunk_cache() -> Option<Arc<ChunkCache>> {
     GLOBAL_CHUNK_CACHE.read().unwrap().clone()
+}
+
+/// Detaches the global cache (later lookups return `None`, so nothing opens new handles), stops
+/// size-limit passes and closes its chunk file handles. Used before a restart that moves the
+/// cache folder: on Windows an open handle would make the move fail with "Access denied".
+/// Waits up to `wait` for a running size-limit pass to finish.
+pub fn shutdown_global_chunk_cache(wait: Duration) -> Option<Arc<ChunkCache>> {
+    let cache = GLOBAL_CHUNK_CACHE.write().unwrap().take()?;
+    cache.limit_pass_requested.store(false, Ordering::SeqCst);
+    cache.size_limit.store(0, Ordering::Relaxed); // a running pass stops evicting
+    let deadline = std::time::Instant::now() + wait;
+    while cache.enforcing.load(Ordering::Acquire) && std::time::Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    cache.close_handles();
+    Some(cache)
+}
+
+/// Registers the callback run after size-limit passes (see [`LIMIT_PASS_LISTENER`]).
+pub fn set_size_limit_listener(listener: impl Fn() + Send + Sync + 'static) {
+    let _ = LIMIT_PASS_LISTENER.set(Box::new(listener));
+}
+
+/// Resets `enforcing` when a pass ends, including by panic, so a failed pass can't disable all
+/// future ones.
+struct EnforcingGuard<'a>(&'a AtomicBool);
+
+impl Drop for EnforcingGuard<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+
+/// Requests a size-limit pass of the global cache on a background thread. If one is already
+/// running, it runs again afterwards (so a limit lowered mid-pass is still applied). Returns
+/// whether a pass is running or was started.
+pub fn spawn_size_limit_pass() -> bool {
+    let Some(cache) = get_global_chunk_cache() else {
+        return false;
+    };
+    cache.limit_pass_requested.store(true, Ordering::SeqCst);
+    if cache.enforcing.swap(true, Ordering::AcqRel) {
+        return true; // the running pass picks the request up
+    }
+    let thread_cache = cache.clone();
+    let spawned = std::thread::Builder::new().name("rr-cache-limit".into()).spawn(move || {
+        let cache = thread_cache;
+        loop {
+            {
+                let _reset = EnforcingGuard(&cache.enforcing);
+                while cache.limit_pass_requested.swap(false, Ordering::SeqCst) {
+                    match cache.enforce_size_limit() {
+                        Ok(r) if r.previews_removed + r.chunks_removed > 0 => println!(
+                            "Disk cache over its limit: removed {} previews and {} thumbnail chunks ({} -> {} bytes)",
+                            r.previews_removed, r.chunks_removed, r.bytes_before, r.bytes_after
+                        ),
+                        Ok(_) => {}
+                        Err(e) => eprintln!("Disk cache size-limit pass failed: {e:#}"),
+                    }
+                }
+            }
+            // A request that came in after the last check but before `enforcing` was cleared.
+            if !cache.limit_pass_requested.load(Ordering::SeqCst) || cache.enforcing.swap(true, Ordering::AcqRel) {
+                break;
+            }
+        }
+        if let Some(listener) = LIMIT_PASS_LISTENER.get() {
+            listener();
+        }
+    });
+    if spawned.is_err() {
+        cache.enforcing.store(false, Ordering::Release);
+        return false;
+    }
+    true
+}
+
+/// Waits while the user is scrolling or viewing images, so a size-limit pass (directory walks,
+/// deletions, SQLite DELETEs) doesn't compete with interactive thumbnail requests. Gives up after
+/// 30 s so a leaked viewport request can't stall the pass forever.
+fn yield_to_viewport() {
+    let start = std::time::Instant::now();
+    while crate::thumbnail::is_viewport_active() && start.elapsed() < Duration::from_secs(30) {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// The preview sub-budget when the whole cache has a size limit: previews are the first thing
+/// the limit evicts anyway, so keeping them to a quarter of it lets the cheap incremental preview
+/// pruning do most of that work, and the full size-limit pass rarely has to walk `previews/`.
+fn preview_budget_for(base: u64, limit: Option<u64>) -> u64 {
+    match limit {
+        Some(l) => base.min((l / 4).max(1)),
+        None => base,
+    }
 }
 
 impl ChunkCache {
@@ -194,11 +328,213 @@ impl ChunkCache {
             max_chunk_size: DEFAULT_MAX_CHUNK_SIZE,
             index: RwLock::new(index_map),
             open_chunk_files: Mutex::new(HashMap::new()),
-            max_preview_bytes: DEFAULT_MAX_PREVIEW_BYTES,
+            preview_budget_base: DEFAULT_MAX_PREVIEW_BYTES,
+            max_preview_bytes: AtomicU64::new(DEFAULT_MAX_PREVIEW_BYTES),
             preview_bytes: AtomicU64::new(0),
             preview_bytes_known: AtomicBool::new(false),
             prune_lock: Mutex::new(()),
+            size_limit: AtomicU64::new(0),
+            bytes_since_check: AtomicU64::new(0),
+            enforcing: AtomicBool::new(false),
+            limit_pass_requested: AtomicBool::new(false),
         })
+    }
+
+    /// Sets the maximum total cache size in bytes (`None` or 0 = unlimited). The preview budget is
+    /// lowered with it (see [`preview_budget_for`]).
+    pub fn set_size_limit(&self, max_bytes: Option<u64>) {
+        let limit = max_bytes.filter(|&b| b > 0);
+        self.size_limit.store(limit.unwrap_or(0), Ordering::Relaxed);
+        self.max_preview_bytes
+            .store(preview_budget_for(self.preview_budget_base, limit), Ordering::Relaxed);
+    }
+
+    fn size_limit(&self) -> Option<u64> {
+        match self.size_limit.load(Ordering::Relaxed) {
+            0 => None,
+            n => Some(n),
+        }
+    }
+
+    /// Whether a size-limit pass is running.
+    pub fn is_enforcing_size_limit(&self) -> bool {
+        self.enforcing.load(Ordering::Acquire)
+    }
+
+    /// The current preview budget in bytes.
+    pub fn max_preview_bytes(&self) -> u64 {
+        self.max_preview_bytes.load(Ordering::Relaxed)
+    }
+
+    /// Counts written bytes and, every `LIMIT_CHECK_INTERVAL_BYTES`, enforces the size limit on a
+    /// background thread (only one pass runs at a time).
+    fn note_written(&self, bytes: u64) {
+        if self.size_limit().is_none() {
+            return;
+        }
+        let total = self.bytes_since_check.fetch_add(bytes, Ordering::Relaxed) + bytes;
+        if total < LIMIT_CHECK_INTERVAL_BYTES {
+            return;
+        }
+        self.bytes_since_check.store(0, Ordering::Relaxed);
+        spawn_size_limit_pass();
+    }
+
+    /// Brings the cache under its size limit, if one is set. Large screen previews go first,
+    /// least recently used first (the same order as the preview budget's pruning); small grid
+    /// thumbnails (packed in chunk files) are only evicted, oldest chunk first, when removing every
+    /// preview is not enough. The chunk being written is never evicted. Evicted images are rebuilt
+    /// from the original file the next time they are viewed. Yields while the viewport is busy.
+    pub fn enforce_size_limit(&self) -> Result<EvictionReport> {
+        let Some(limit) = self.size_limit() else {
+            return Ok(EvictionReport::default());
+        };
+
+        let mut chunks: Vec<(u32, u64)> = Vec::new();
+        if let Ok(entries) = fs::read_dir(&self.chunks_dir) {
+            for entry in entries.flatten() {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                let Some(id) = name
+                    .strip_prefix("chunk_")
+                    .and_then(|s| s.strip_suffix(".bin"))
+                    .and_then(|s| s.parse::<u32>().ok())
+                else {
+                    continue;
+                };
+                // Not `entry.metadata()`: on Windows a directory listing can report a stale size for
+                // the chunk still open for appending.
+                if let Ok(meta) = fs::metadata(entry.path()) {
+                    chunks.push((id, meta.len()));
+                }
+            }
+        }
+
+        // Holding the prune lock keeps the preview budget's own pruning from walking and deleting
+        // in `previews/` at the same time (it skips while the lock is taken).
+        let prune_guard = self.prune_lock.lock().unwrap_or_else(|e| e.into_inner());
+        let mut previews: Vec<(PathBuf, u64, SystemTime)> = Vec::new();
+        let mut preview_total = 0u64;
+        if self.previews_dir.exists() {
+            for (n, entry) in walkdir::WalkDir::new(&self.previews_dir).into_iter().flatten().enumerate() {
+                if n % 256 == 0 {
+                    yield_to_viewport();
+                }
+                if !entry.file_type().is_file() || is_tmp_preview(entry.path()) {
+                    continue; // temp files of in-flight writes are not evictable
+                }
+                if let Ok(meta) = entry.metadata() {
+                    let mtime = meta.modified().unwrap_or(SystemTime::UNIX_EPOCH);
+                    preview_total += meta.len();
+                    previews.push((entry.into_path(), meta.len(), mtime));
+                }
+            }
+        }
+
+        let total: u64 = chunks.iter().map(|c| c.1).sum::<u64>() + preview_total;
+        let mut report = EvictionReport { bytes_before: total, bytes_after: total, ..Default::default() };
+        if total <= limit {
+            self.preview_bytes.store(preview_total, Ordering::Relaxed);
+            self.preview_bytes_known.store(true, Ordering::Relaxed);
+            return Ok(report);
+        }
+        let target = limit / 100 * EVICTION_TARGET_PERCENT;
+        let mut current = total;
+
+        // 1. Screen previews, least recently used first.
+        previews.sort_by_key(|p| p.2);
+        for (n, (path, size, _)) in previews.into_iter().enumerate() {
+            if current <= target {
+                break;
+            }
+            if n % 64 == 0 {
+                yield_to_viewport();
+            }
+            match fs::remove_file(&path) {
+                Ok(()) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(_) => continue,
+            }
+            current = current.saturating_sub(size);
+            preview_total = preview_total.saturating_sub(size);
+            report.previews_removed += 1;
+        }
+        self.preview_bytes.store(preview_total, Ordering::Relaxed);
+        self.preview_bytes_known.store(true, Ordering::Relaxed);
+        drop(prune_guard);
+
+        // 2. Grid thumbnail chunks, oldest first, never the one being written.
+        if current > target {
+            chunks.sort_by_key(|c| c.0);
+            let newest = chunks.last().map(|c| c.0);
+            for (id, size) in chunks {
+                if current <= target || self.size_limit().is_none() {
+                    break;
+                }
+                yield_to_viewport();
+                // Checked per chunk, and held while evicting, so a writer that is (re)initialised
+                // concurrently can't pick a chunk that is being removed. Without a writer yet (right
+                // after startup), the newest chunk is the one the next write would append to.
+                let writer = self.writer.lock().unwrap();
+                let protected = match writer.as_ref() {
+                    Some(w) => w.current_chunk_id == id,
+                    None => Some(id) == newest,
+                };
+                if protected {
+                    continue;
+                }
+                if self.evict_chunk(id)? {
+                    current = current.saturating_sub(size);
+                    report.chunks_removed += 1;
+                }
+            }
+        }
+
+        report.bytes_after = current;
+        Ok(report)
+    }
+
+    /// Removes one chunk file and every index entry that points into it. Returns `false` (and keeps
+    /// the index entries, which still point at valid data) when the file could not be deleted.
+    /// Callers must make sure the chunk is not the one being written.
+    fn evict_chunk(&self, chunk_id: u32) -> Result<bool> {
+        let path = self.chunks_dir.join(format!("chunk_{:04}.bin", chunk_id));
+        let removed = {
+            // Held across dropping the cached handle and deleting the file, so a concurrent
+            // `get_chunk_file` can't re-open and cache the file in between.
+            let mut files = self.open_chunk_files.lock().unwrap_or_else(|e| e.into_inner());
+            files.remove(&chunk_id);
+            match fs::remove_file(&path) {
+                Ok(()) => true,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => true,
+                Err(e) => {
+                    eprintln!("Disk cache: could not remove {}: {e}", path.display());
+                    false
+                }
+            }
+        };
+        if !removed {
+            return Ok(false);
+        }
+        self.index.write().unwrap().retain(|_, loc| loc.chunk_file_id != chunk_id);
+        let conn = self.conn.lock().unwrap();
+        conn.execute("DELETE FROM thumbnail_chunks WHERE chunk_file_id = ?1", [chunk_id])?;
+        Ok(true)
+    }
+
+    /// Closes the chunk writer and every cached chunk file handle and read connection. The cache
+    /// stays usable: the next read or write re-opens what it needs.
+    pub fn close_handles(&self) {
+        {
+            let mut writer = self.writer.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(w) = writer.as_mut() {
+                let _ = w.current_file.flush();
+            }
+            *writer = None;
+        }
+        self.open_chunk_files.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        if let Ok(mut pool) = self.read_pool.lock() {
+            pool.clear();
+        }
     }
 
     fn get_chunk_file(&self, chunk_id: u32) -> Result<Arc<File>> {
@@ -256,7 +592,8 @@ impl ChunkCache {
 
     #[cfg(test)]
     pub fn set_max_preview_bytes(&mut self, bytes: u64) {
-        self.max_preview_bytes = bytes;
+        self.preview_budget_base = bytes;
+        self.max_preview_bytes.store(bytes, Ordering::Relaxed);
     }
 
     fn init_writer_locked(&self, guard: &mut Option<ChunkWriter>) -> Result<()> {
@@ -400,6 +737,7 @@ impl ChunkCache {
             },
         );
 
+        self.note_written(data_len);
         Ok(())
     }
 
@@ -415,14 +753,16 @@ impl ChunkCache {
     /// A hit refreshes the file's mtime, which pruning uses as "last used".
     pub fn read_preview(&self, cache_key: &str) -> Result<Option<Vec<u8>>> {
         let p = self.preview_path(cache_key);
-        if p.is_file() {
-            let data = fs::read(&p)?;
-            if let Ok(f) = OpenOptions::new().write(true).open(&p) {
-                let _ = f.set_modified(SystemTime::now());
+        // A preview can be evicted between a check and the read: that is a cache miss.
+        match fs::read(&p) {
+            Ok(data) => {
+                if let Ok(f) = OpenOptions::new().write(true).open(&p) {
+                    let _ = f.set_modified(SystemTime::now());
+                }
+                Ok(Some(data))
             }
-            Ok(Some(data))
-        } else {
-            Ok(None)
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(e.into()),
         }
     }
 
@@ -462,9 +802,10 @@ impl ChunkCache {
             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |cur| Some(apply(cur)))
             .map(apply)
             .unwrap_or(0);
-        if !self.preview_bytes_known.load(Ordering::Relaxed) || total > self.max_preview_bytes {
+        if !self.preview_bytes_known.load(Ordering::Relaxed) || total > self.max_preview_bytes() {
             self.prune_previews();
         }
+        self.note_written(added);
         Ok(())
     }
 
@@ -484,13 +825,7 @@ impl ChunkCache {
             }
             let Ok(meta) = entry.metadata() else { continue };
             let mtime = meta.modified().unwrap_or(SystemTime::UNIX_EPOCH);
-            let is_tmp = entry
-                .path()
-                .extension()
-                .and_then(|e| e.to_str())
-                .map(|e| e.starts_with("tmp_"))
-                .unwrap_or(false);
-            if is_tmp {
+            if is_tmp_preview(entry.path()) {
                 if now.duration_since(mtime).map(|age| age > STALE_TMP_AGE).unwrap_or(false) {
                     let _ = fs::remove_file(entry.path());
                 }
@@ -500,8 +835,9 @@ impl ChunkCache {
             files.push((entry.into_path(), meta.len(), mtime));
         }
 
-        if total > self.max_preview_bytes {
-            let target = self.max_preview_bytes / 10 * 9;
+        let budget = self.max_preview_bytes();
+        if total > budget {
+            let target = budget / 10 * 9;
             files.sort_by_key(|(_, _, mtime)| *mtime);
             for (path, len, _) in files {
                 if total <= target {
@@ -576,7 +912,8 @@ impl ChunkCache {
 
         if let Ok(entries) = fs::read_dir(&self.chunks_dir) {
             for entry in entries.flatten() {
-                if let Ok(meta) = entry.metadata() {
+                // fs::metadata, not entry.metadata(): see enforce_size_limit (stale size on Windows).
+                if let Ok(meta) = fs::metadata(entry.path()) {
                     if meta.is_file() {
                         stats.chunk_bytes += meta.len();
                         stats.chunk_count += 1;
@@ -792,6 +1129,203 @@ mod tests {
         cache.prune_previews();
         assert!(!stale.exists());
         assert!(cache.has_thumbnail("abcd1234", 2));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_size_limit_evicts_previews_first_then_oldest_chunks() {
+        let temp_dir = std::env::temp_dir().join(format!("rr_limit_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&temp_dir);
+        fs::create_dir_all(&temp_dir).unwrap();
+
+        let db_path = temp_dir.join("catalog.db");
+        let cache_dir = temp_dir.join("cache");
+        let mut cache = ChunkCache::new(&cache_dir, &db_path).unwrap();
+        cache.set_max_chunk_size(1000);
+
+        // Three thumbnail chunks of 800 bytes each (chunk 1, 2, 3) and two 1000-byte previews.
+        cache.write_thumbnail("t1", 1, &vec![1u8; 800]).unwrap();
+        cache.write_thumbnail("t2", 1, &vec![2u8; 800]).unwrap();
+        cache.write_thumbnail("t3", 1, &vec![3u8; 800]).unwrap();
+        cache.write_thumbnail("pa", 2, &vec![4u8; 1000]).unwrap();
+        cache.write_thumbnail("pb", 2, &vec![5u8; 1000]).unwrap();
+        // Total 4400 bytes.
+
+        // No limit: nothing happens.
+        assert_eq!(cache.enforce_size_limit().unwrap().previews_removed, 0);
+
+        // Limit 4000 (target 3600): removing one preview is enough, the thumbnails stay.
+        cache.set_size_limit(Some(4000));
+        let r = cache.enforce_size_limit().unwrap();
+        assert_eq!(r.bytes_before, 4400);
+        assert_eq!((r.previews_removed, r.chunks_removed), (1, 0));
+        assert_eq!(r.bytes_after, 3400);
+        assert!(cache.has_thumbnail("t1", 1));
+
+        // Limit 2000 (target 1800): the other preview goes, then the oldest chunk; the chunk being
+        // written (chunk 3) is never evicted.
+        cache.set_size_limit(Some(2000));
+        let r = cache.enforce_size_limit().unwrap();
+        assert_eq!((r.previews_removed, r.chunks_removed), (1, 1));
+        assert!(!cache.has_thumbnail("pa", 2) && !cache.has_thumbnail("pb", 2));
+        assert!(!cache.has_thumbnail("t1", 1), "oldest chunk must be evicted");
+        assert!(cache.read_thumbnail("t1", 1).unwrap().is_none());
+        assert_eq!(cache.read_thumbnail("t2", 1).unwrap().unwrap(), vec![2u8; 800]);
+        assert_eq!(cache.read_thumbnail("t3", 1).unwrap().unwrap(), vec![3u8; 800]);
+        assert!(!cache_dir.join("chunks/chunk_0001.bin").exists());
+
+        // The evicted rows are gone from the database too: a reopened cache doesn't know t1.
+        drop(cache);
+        let reopened = ChunkCache::new(&cache_dir, &db_path).unwrap();
+        assert!(!reopened.has_thumbnail("t1", 1));
+        assert!(reopened.has_thumbnail("t2", 1));
+
+        let _ = fs::remove_dir_all(&temp_dir);
+    }
+
+    fn three_chunk_cache(name: &str) -> (PathBuf, PathBuf, PathBuf) {
+        let temp_dir = std::env::temp_dir().join(format!("rr_limit_{}_{}", name, std::process::id()));
+        let _ = fs::remove_dir_all(&temp_dir);
+        fs::create_dir_all(&temp_dir).unwrap();
+        let db_path = temp_dir.join("catalog.db");
+        let cache_dir = temp_dir.join("cache");
+        let mut cache = ChunkCache::new(&cache_dir, &db_path).unwrap();
+        cache.set_max_chunk_size(1000);
+        cache.write_thumbnail("t1", 1, &vec![1u8; 800]).unwrap();
+        cache.write_thumbnail("t2", 1, &vec![2u8; 800]).unwrap();
+        cache.write_thumbnail("t3", 1, &vec![3u8; 800]).unwrap();
+        (temp_dir, cache_dir, db_path)
+    }
+
+    #[test]
+    fn size_limit_never_evicts_the_newest_chunk_before_a_writer_exists() {
+        let (temp_dir, cache_dir, db_path) = three_chunk_cache("nowriter");
+        // Freshly opened (as after a launch): no writer yet. The next write appends to chunk 3.
+        let cache = ChunkCache::new(&cache_dir, &db_path).unwrap();
+        cache.set_size_limit(Some(100));
+        let r = cache.enforce_size_limit().unwrap();
+        assert_eq!(r.chunks_removed, 2);
+        assert!(!cache.has_thumbnail("t1", 1) && !cache.has_thumbnail("t2", 1));
+        assert!(cache.has_thumbnail("t3", 1));
+        assert!(cache_dir.join("chunks/chunk_0003.bin").exists());
+        let _ = fs::remove_dir_all(&temp_dir);
+    }
+
+    /// Makes deleting `path` fail until the returned guard is dropped.
+    #[cfg(windows)]
+    fn block_deletion(path: &Path) -> impl Drop {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_SHARE_READ: u32 = 1;
+        struct Guard(#[allow(dead_code)] File);
+        impl Drop for Guard {
+            fn drop(&mut self) {}
+        }
+        Guard(OpenOptions::new().read(true).share_mode(FILE_SHARE_READ).open(path).unwrap())
+    }
+
+    #[cfg(unix)]
+    fn block_deletion(path: &Path) -> impl Drop {
+        use std::os::unix::fs::PermissionsExt;
+        struct Guard(PathBuf);
+        impl Drop for Guard {
+            fn drop(&mut self) {
+                let _ = fs::set_permissions(&self.0, fs::Permissions::from_mode(0o755));
+            }
+        }
+        let dir = path.parent().unwrap().to_path_buf();
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o555)).unwrap();
+        Guard(dir)
+    }
+
+    #[cfg(any(windows, unix))]
+    #[test]
+    fn a_chunk_that_cannot_be_deleted_is_not_counted_and_stays_indexed() {
+        let (temp_dir, cache_dir, db_path) = three_chunk_cache("undeletable");
+        let cache = ChunkCache::new(&cache_dir, &db_path).unwrap();
+        let chunk1 = cache_dir.join("chunks/chunk_0001.bin");
+        let blocked = block_deletion(&chunk1);
+        // Running as root (e.g. in a container) ignores directory permissions: nothing to test.
+        #[cfg(unix)]
+        {
+            let probe = cache_dir.join("chunks/probe");
+            if fs::write(&probe, b"").is_ok() {
+                let _ = fs::remove_file(&probe);
+                drop(blocked);
+                let _ = fs::remove_dir_all(&temp_dir);
+                return;
+            }
+        }
+
+        cache.set_size_limit(Some(1000)); // target 900: chunks 1 and 2 would go
+        let r = cache.enforce_size_limit().unwrap();
+        assert!(chunk1.exists());
+        assert_eq!(r.chunks_removed, 1, "only the chunk actually deleted is counted");
+        assert_eq!(r.bytes_after, 2400 - 800);
+        assert!(cache.has_thumbnail("t1", 1), "rows of an undeleted chunk must be kept");
+        assert_eq!(cache.read_thumbnail("t1", 1).unwrap().unwrap(), vec![1u8; 800]);
+        assert!(!cache.has_thumbnail("t2", 1));
+
+        drop(blocked);
+        let r = cache.enforce_size_limit().unwrap();
+        assert_eq!(r.chunks_removed, 1);
+        assert!(!chunk1.exists());
+        assert!(!cache.has_thumbnail("t1", 1));
+        drop(cache);
+        let reopened = ChunkCache::new(&cache_dir, &db_path).unwrap();
+        assert!(!reopened.has_thumbnail("t1", 1) && reopened.has_thumbnail("t3", 1));
+        let _ = fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn evicting_a_chunk_closes_its_cached_handle() {
+        let (temp_dir, cache_dir, db_path) = three_chunk_cache("handle");
+        let cache = ChunkCache::new(&cache_dir, &db_path).unwrap();
+        assert!(cache.read_thumbnail("t1", 1).unwrap().is_some()); // caches the handle of chunk 1
+        assert!(cache.open_chunk_files.lock().unwrap().contains_key(&1));
+        assert!(cache.evict_chunk(1).unwrap());
+        assert!(!cache.open_chunk_files.lock().unwrap().contains_key(&1));
+        assert!(!cache_dir.join("chunks/chunk_0001.bin").exists());
+        assert!(cache.read_thumbnail("t1", 1).unwrap().is_none());
+        // NotFound counts as removed: the rows are cleaned up either way.
+        assert!(cache.evict_chunk(1).unwrap());
+        let _ = fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn size_limit_lowers_the_preview_budget() {
+        assert_eq!(preview_budget_for(DEFAULT_MAX_PREVIEW_BYTES, None), DEFAULT_MAX_PREVIEW_BYTES);
+        let gb = 1024 * 1024 * 1024;
+        assert_eq!(preview_budget_for(DEFAULT_MAX_PREVIEW_BYTES, Some(5 * gb)), 5 * gb / 4);
+        assert_eq!(preview_budget_for(DEFAULT_MAX_PREVIEW_BYTES, Some(100 * gb)), DEFAULT_MAX_PREVIEW_BYTES);
+
+        let (dir, cache) = preview_cache("limit_budget", 10_000);
+        cache.set_size_limit(Some(8_000));
+        assert_eq!(cache.max_preview_bytes(), 2_000);
+        for i in 0..10u64 {
+            write_aged(&cache, &format!("p{:02}", i), 500, 100 - i);
+        }
+        // The preview pruning keeps previews within a quarter of the limit on its own.
+        assert!(cache.get_stats().unwrap().preview_bytes <= 2_000);
+        cache.set_size_limit(None);
+        assert_eq!(cache.max_preview_bytes(), 10_000);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn size_limit_pass_skips_temp_files_and_updates_the_preview_total() {
+        let (dir, cache) = preview_cache("limit_tmp", DEFAULT_MAX_PREVIEW_BYTES);
+        write_aged(&cache, "aaaa1111", 1_000, 50);
+        write_aged(&cache, "bbbb2222", 1_000, 40);
+        let tmp = cache.preview_path("cccc3333").with_extension("tmp_1_1");
+        fs::create_dir_all(tmp.parent().unwrap()).unwrap();
+        fs::write(&tmp, vec![0u8; 5_000]).unwrap();
+        cache.set_size_limit(Some(1_500));
+        let r = cache.enforce_size_limit().unwrap();
+        assert_eq!(r.bytes_before, 2_000, "temp files of in-flight writes are not counted");
+        assert_eq!(r.previews_removed, 1);
+        assert!(tmp.exists(), "an in-flight write must not be deleted");
+        assert!(!cache.has_thumbnail("aaaa1111", 2) && cache.has_thumbnail("bbbb2222", 2));
+        assert_eq!(cache.preview_bytes.load(Ordering::Relaxed), 1_000);
         let _ = fs::remove_dir_all(&dir);
     }
 
