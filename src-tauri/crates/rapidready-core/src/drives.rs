@@ -120,7 +120,7 @@ pub fn mount_point_for(path: &std::path::Path) -> Option<PathBuf> {
 /// (`\?\`) are unified, and on case-insensitive platforms (Windows, macOS) it is lowercased.
 fn mount_key(p: &std::path::Path) -> PathBuf {
     let s = p.to_string_lossy();
-    let s = s.strip_prefix(r"\?\").unwrap_or(&s);
+    let s = s.strip_prefix(r"\\?\").or_else(|| s.strip_prefix(r"\?\")).unwrap_or(&s);
     let s = if cfg!(windows) { s.replace('/', "\\") } else { s.to_string() };
     let s = if cfg!(any(target_os = "windows", target_os = "macos")) { s.to_lowercase() } else { s };
     PathBuf::from(s)
@@ -161,6 +161,7 @@ mod mount_tests {
         assert_eq!(best_mount(Path::new(r"d:\mounts\ssd\cache"), &mounts), Some(2));
         assert_eq!(best_mount(Path::new(r"D:\Mounts\SSD2\cache"), &mounts), Some(1));
         assert_eq!(best_mount(Path::new(r"\?\C:\Users\me"), &mounts), Some(0));
+        assert_eq!(best_mount(Path::new(r"\\?\C:\Users\me"), &mounts), Some(0));
         assert_eq!(best_mount(Path::new("C:/Users/me"), &mounts), Some(0));
         assert_eq!(best_mount(Path::new(r"E:\cache"), &mounts), None);
     }

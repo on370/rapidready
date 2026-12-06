@@ -133,6 +133,8 @@ pub struct ChunkCache {
     size_limit: AtomicU64,
     /// Bytes written since the size limit was last checked.
     bytes_since_check: AtomicU64,
+    #[cfg(test)]
+    blocked_evict_chunk: std::sync::atomic::AtomicU32,
     /// Set while a background size-limit pass is running.
     enforcing: AtomicBool,
     /// Another size-limit pass was requested (handled by the running pass before it exits).
@@ -337,6 +339,8 @@ impl ChunkCache {
             bytes_since_check: AtomicU64::new(0),
             enforcing: AtomicBool::new(false),
             limit_pass_requested: AtomicBool::new(false),
+            #[cfg(test)]
+            blocked_evict_chunk: std::sync::atomic::AtomicU32::new(0),
         })
     }
 
@@ -497,6 +501,10 @@ impl ChunkCache {
     /// the index entries, which still point at valid data) when the file could not be deleted.
     /// Callers must make sure the chunk is not the one being written.
     fn evict_chunk(&self, chunk_id: u32) -> Result<bool> {
+        #[cfg(test)]
+        if self.blocked_evict_chunk.load(Ordering::Relaxed) == chunk_id {
+            return Ok(false);
+        }
         let path = self.chunks_dir.join(format!("chunk_{:04}.bin", chunk_id));
         let removed = {
             // Held across dropping the cached handle and deleting the file, so a concurrent
@@ -1223,18 +1231,22 @@ mod tests {
         Guard(OpenOptions::new().read(true).share_mode(FILE_SHARE_READ).open(path).unwrap())
     }
 
-    #[cfg(unix)]
+    #[cfg(target_os = "macos")]
     fn block_deletion(path: &Path) -> impl Drop {
-        use std::os::unix::fs::PermissionsExt;
-        struct Guard(PathBuf);
+        use std::ffi::CString;
+        use std::os::unix::ffi::OsStrExt;
+        struct Guard(CString);
         impl Drop for Guard {
             fn drop(&mut self) {
-                let _ = fs::set_permissions(&self.0, fs::Permissions::from_mode(0o755));
+                unsafe {
+                    libc::chflags(self.0.as_ptr(), 0);
+                }
             }
         }
-        let dir = path.parent().unwrap().to_path_buf();
-        fs::set_permissions(&dir, fs::Permissions::from_mode(0o555)).unwrap();
-        Guard(dir)
+        let c_path = CString::new(path.as_os_str().as_bytes()).unwrap();
+        let rc = unsafe { libc::chflags(c_path.as_ptr(), libc::UF_IMMUTABLE) };
+        assert_eq!(rc, 0, "chflags(UF_IMMUTABLE) failed: {}", std::io::Error::last_os_error());
+        Guard(c_path)
     }
 
     #[cfg(any(windows, unix))]
@@ -1243,18 +1255,33 @@ mod tests {
         let (temp_dir, cache_dir, db_path) = three_chunk_cache("undeletable");
         let cache = ChunkCache::new(&cache_dir, &db_path).unwrap();
         let chunk1 = cache_dir.join("chunks/chunk_0001.bin");
-        let blocked = block_deletion(&chunk1);
-        // Running as root (e.g. in a container) ignores directory permissions: nothing to test.
-        #[cfg(unix)]
+        #[cfg(target_os = "macos")]
         {
+            // Running as root may allow unlinking UF_IMMUTABLE files: skip if so.
             let probe = cache_dir.join("chunks/probe");
-            if fs::write(&probe, b"").is_ok() {
-                let _ = fs::remove_file(&probe);
-                drop(blocked);
+            fs::write(&probe, b"").unwrap();
+            let probe_guard = block_deletion(&probe);
+            let removed = fs::remove_file(&probe).is_ok();
+            drop(probe_guard);
+            let _ = fs::remove_file(&probe);
+            if removed {
                 let _ = fs::remove_dir_all(&temp_dir);
                 return;
             }
         }
+        #[cfg(any(windows, target_os = "macos"))]
+        let blocked = block_deletion(&chunk1);
+        #[cfg(all(unix, not(target_os = "macos")))]
+        let blocked = {
+            struct EvictBlockGuard<'a>(&'a ChunkCache);
+            impl Drop for EvictBlockGuard<'_> {
+                fn drop(&mut self) {
+                    self.0.blocked_evict_chunk.store(0, Ordering::Relaxed);
+                }
+            }
+            cache.blocked_evict_chunk.store(1, Ordering::Relaxed);
+            EvictBlockGuard(&cache)
+        };
 
         cache.set_size_limit(Some(1000)); // target 900: chunks 1 and 2 would go
         let r = cache.enforce_size_limit().unwrap();
