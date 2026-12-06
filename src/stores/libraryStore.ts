@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { invoke } from '@tauri-apps/api/core';
-import { normalizePath, normalizeSlash, foldPathCase } from '../utils/image';
+import { normalizePath, normalizeSlash, foldPathCase, bumpImageCacheEpoch } from '../utils/image';
 import { useLibraryUIStore } from './libraryUIStore';
 import { useToastStore } from './toastStore';
 import i18n from '../i18n';
@@ -856,6 +856,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
     if (!root) return;
     try {
       await invoke('rebuild_archive_catalog', { path: root });
+      bumpImageCacheEpoch();
       set({
         images: [],
         imageIndexMap: new Map(),
