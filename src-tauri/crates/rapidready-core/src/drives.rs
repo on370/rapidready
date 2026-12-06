@@ -92,3 +92,83 @@ mod tests {
         assert!(!is_user_media_mount(Path::new("/mediafiles")));
     }
 }
+
+/// Free space on the volume that holds `path` (the mounted disk with the longest matching mount
+/// point), or `None` when `path` does not exist (e.g. its drive is unplugged: it must not report the
+/// free space of whichever volume happens to be mounted above it) or no mounted disk contains it.
+pub fn available_space_for(path: &std::path::Path) -> Option<u64> {
+    if !path.exists() {
+        return None;
+    }
+    let disks = Disks::new_with_refreshed_list();
+    let mounts: Vec<PathBuf> = disks.iter().map(|d| d.mount_point().to_path_buf()).collect();
+    let i = best_mount(path, &mounts)?;
+    disks.iter().nth(i).map(|d| d.available_space())
+}
+
+/// The mount point of the volume that holds `path`, or `None` when `path` does not exist.
+pub fn mount_point_for(path: &std::path::Path) -> Option<PathBuf> {
+    if !path.exists() {
+        return None;
+    }
+    let disks = Disks::new_with_refreshed_list();
+    let mounts: Vec<PathBuf> = disks.iter().map(|d| d.mount_point().to_path_buf()).collect();
+    best_mount(path, &mounts).map(|i| mounts[i].clone())
+}
+
+/// Normalises a path for mount matching: forward/back slashes and the Windows verbatim prefix
+/// (`\?\`) are unified, and on case-insensitive platforms (Windows, macOS) it is lowercased.
+fn mount_key(p: &std::path::Path) -> PathBuf {
+    let s = p.to_string_lossy();
+    let s = s.strip_prefix(r"\?\").unwrap_or(&s);
+    let s = if cfg!(windows) { s.replace('/', "\\") } else { s.to_string() };
+    let s = if cfg!(any(target_os = "windows", target_os = "macos")) { s.to_lowercase() } else { s };
+    PathBuf::from(s)
+}
+
+/// Index of the mount point that contains `target`, preferring the deepest one. Matching is
+/// component-wise (`Path::starts_with`), so `/Volumes/SSD2` is not inside `/Volumes/SSD`.
+fn best_mount(target: &std::path::Path, mounts: &[PathBuf]) -> Option<usize> {
+    let target = mount_key(target);
+    mounts
+        .iter()
+        .enumerate()
+        .filter(|(_, m)| target.starts_with(mount_key(m)))
+        .max_by_key(|(_, m)| m.components().count())
+        .map(|(i, _)| i)
+}
+
+#[cfg(test)]
+mod mount_tests {
+    use super::best_mount;
+    use std::path::{Path, PathBuf};
+
+    #[cfg(not(windows))]
+    #[test]
+    fn mount_matching_is_component_wise() {
+        let mounts = vec![PathBuf::from("/"), PathBuf::from("/Volumes/SSD"), PathBuf::from("/Volumes/SSD2")];
+        assert_eq!(best_mount(Path::new("/Volumes/SSD2/cache"), &mounts), Some(2));
+        assert_eq!(best_mount(Path::new("/Volumes/SSD/cache"), &mounts), Some(1));
+        assert_eq!(best_mount(Path::new("/Volumes/SSD"), &mounts), Some(1));
+        assert_eq!(best_mount(Path::new("/Volumes/SSD3/cache"), &mounts), Some(0));
+        assert_eq!(best_mount(Path::new("/Users/me"), &mounts), Some(0));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn mount_matching_is_component_wise() {
+        let mounts = vec![PathBuf::from(r"C:\"), PathBuf::from(r"D:\"), PathBuf::from(r"D:\Mounts\SSD")];
+        assert_eq!(best_mount(Path::new(r"d:\mounts\ssd\cache"), &mounts), Some(2));
+        assert_eq!(best_mount(Path::new(r"D:\Mounts\SSD2\cache"), &mounts), Some(1));
+        assert_eq!(best_mount(Path::new(r"\?\C:\Users\me"), &mounts), Some(0));
+        assert_eq!(best_mount(Path::new("C:/Users/me"), &mounts), Some(0));
+        assert_eq!(best_mount(Path::new(r"E:\cache"), &mounts), None);
+    }
+
+    #[test]
+    fn missing_paths_have_no_free_space() {
+        let gone = std::env::temp_dir().join("rr_definitely_missing_drive_xyz").join("cache");
+        assert_eq!(super::available_space_for(&gone), None);
+        assert!(super::available_space_for(&std::env::temp_dir()).is_some());
+    }
+}

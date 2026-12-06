@@ -597,6 +597,10 @@ pub fn set_active_viewport_paths(paths: Vec<String>) {
     rapidready_core::thumbnail::set_active_viewport_paths(paths);
 }
 
+/// Error returned by `start_archive_thumbnailing` when there is no disk cache this session.
+pub const CACHE_UNAVAILABLE: &str =
+    "CACHE_UNAVAILABLE: the disk cache is not available (its drive may be disconnected, or it is being moved)";
+
 #[tauri::command]
 pub async fn start_archive_thumbnailing(
     app: AppHandle,
@@ -605,6 +609,12 @@ pub async fn start_archive_thumbnailing(
     catalog_state: tauri::State<'_, ArchiveCatalogState>,
     scan_state: tauri::State<'_, ArchiveScanState>,
 ) -> Result<usize, String> {
+    // Without a disk cache (its drive is unplugged, or it is being moved) there is nothing to
+    // build: fail before taking over the scan slot. The frontend recognises the prefix and clears
+    // its "Cache Building" banner instead of waiting for progress that never comes.
+    if rapidready_core::chunk_cache::get_global_chunk_cache().is_none() {
+        return Err(CACHE_UNAVAILABLE.to_string());
+    }
     let scan_id = scan_id.unwrap_or_else(|| scan_state.next_id.fetch_add(1, Ordering::SeqCst) + 1);
     let controller = rapidready_core::archive::ScanController::new();
 
@@ -629,7 +639,7 @@ pub async fn start_archive_thumbnailing(
     let res = tauri::async_runtime::spawn_blocking(move || {
         let chunk_cache = match rapidready_core::chunk_cache::get_global_chunk_cache() {
             Some(c) => c,
-            None => return Err("Chunk cache not initialized".to_string()),
+            None => return Err(CACHE_UNAVAILABLE.to_string()),
         };
 
         let total_cached = catalog.get_cached_count(&path_clone).unwrap_or(0);

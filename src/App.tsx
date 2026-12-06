@@ -13,6 +13,7 @@ import { AboutModal } from "./components/ui/AboutModal";
 import { UpdateNotificationModal } from "./components/ui/UpdateNotificationModal";
 import { TextContextMenu } from "./components/ui/TextContextMenu";
 import { ToastContainer } from "./components/ui/ToastContainer";
+import { CacheMigrationNotice } from "./components/ui/CacheMigrationNotice";
 import { DestructiveConfirmModal } from "./components/ui/DestructiveConfirmModal";
 import { TourWelcomePrompt } from "./components/onboarding/TourWelcomePrompt";
 import { TourOverlay } from "./components/onboarding/TourOverlay";
@@ -368,6 +369,7 @@ function App() {
       <AboutModal />
       <UpdateNotificationModal />
       <ToastContainer />
+      <CacheMigrationNotice />
       <DestructiveConfirmModal />
       <TourWelcomePrompt />
       <TourOverlay />
