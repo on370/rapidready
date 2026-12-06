@@ -5,6 +5,11 @@ All notable changes to RapidReady will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added & Improved
+- **Light Mode (`App.css`, `utils/theme.ts`, `settingsStore.ts`, `SettingsView.tsx`):** New appearance setting (Dark / Light / System) in Settings → General, persisted across restarts and applied before the window is shown. All UI surfaces are driven by semantic CSS variables that switch via `html[data-theme='light']`; hardcoded surface colors, white-alpha overlays, native selects, scrollbars, and the histogram were made theme-aware, and the native window theme now follows the OS.
+
 ## [0.6.6] - 2026-12-07
 
 Feature, performance, and UX release introducing a configurable disk cache location and LRU size limit, 720 px grid thumbnail downscaling (~8–10× smaller caches), a configurable RAW+JPEG stack default master, additive `Ctrl/Cmd+Shift+Click` range selection, a Settings navigation sidebar with scroll-spy, live bilingual native menus, and Linux GTK menu & import-log fixes.

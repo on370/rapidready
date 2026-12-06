@@ -189,7 +189,7 @@ export const GridThumbnailItem = React.memo(function GridThumbnailItem({
       <div 
         ref={placeholderRef}
         style={{ display: isCached ? 'none' : 'flex' }}
-        className="absolute inset-0 bg-[#161619] items-center justify-center pointer-events-none z-10"
+        className="absolute inset-0 bg-app-overlay items-center justify-center pointer-events-none z-10"
       >
         <div className="w-6 h-6 rounded-md bg-white/[0.03]" />
       </div>
@@ -213,11 +213,11 @@ export const GridThumbnailItem = React.memo(function GridThumbnailItem({
             {stackBadgeText}
           </span>
         ) : isRaw ? (
-          <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold tracking-wide bg-black/80 text-white/95 border border-white/20 shadow-sm backdrop-blur-xs pointer-events-none">
+          <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold tracking-wide bg-black/80 text-white/95 border border-hi-20 shadow-sm backdrop-blur-xs pointer-events-none">
             RAW
           </span>
         ) : (
-          <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold tracking-wide bg-black/80 text-white/95 border border-white/20 shadow-sm backdrop-blur-xs pointer-events-none">
+          <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold tracking-wide bg-black/80 text-white/95 border border-hi-20 shadow-sm backdrop-blur-xs pointer-events-none">
             {img.name.split('.').pop()?.toUpperCase() || 'JPG'}
           </span>
         )}

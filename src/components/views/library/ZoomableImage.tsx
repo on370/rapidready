@@ -371,7 +371,7 @@ export function ZoomableImage({ src, previewSrc, alt, onContextMenu, resetZoomKe
         <div 
           ref={minimapRef}
           onMouseDown={onMinimapMouseDown}
-          className="absolute bottom-6 right-6 h-24 bg-black/60 border border-white/20 rounded shadow-lg overflow-hidden flex items-center justify-center z-50 cursor-crosshair"
+          className="absolute bottom-6 right-6 h-24 bg-black/60 border border-hi-20 rounded shadow-lg overflow-hidden flex items-center justify-center z-50 cursor-crosshair"
           style={{
             aspectRatio: imageRef.current?.naturalWidth && imageRef.current?.naturalHeight 
               ? `${imageRef.current.naturalWidth} / ${imageRef.current.naturalHeight}` 
@@ -393,14 +393,14 @@ export function ZoomableImage({ src, previewSrc, alt, onContextMenu, resetZoomKe
 
       {loadFailed && isVideo ? (
         <div className="w-full h-full flex flex-col items-center justify-center text-center p-6 gap-3 select-none bg-app-deepest">
-          <div className="w-16 h-16 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-center text-txt-secondary shadow-lg">
+          <div className="w-16 h-16 rounded-2xl bg-white/[0.04] border border-hi-10 flex items-center justify-center text-txt-secondary shadow-lg">
             <Film className="w-8 h-8 text-txt-tertiary" />
           </div>
           <div className="flex items-center justify-center gap-2 max-w-md">
             <span className="font-mono text-xs text-txt-primary truncate" title={alt}>
               {alt}
             </span>
-            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase tracking-wider bg-white/10 text-white/90 border border-white/15 shrink-0">
+            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase tracking-wider bg-hi-10 text-white/90 border border-hi-15 shrink-0">
               {extension}
             </span>
           </div>

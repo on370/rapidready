@@ -298,12 +298,12 @@ export function ImportLightboxModal({
       }}
     >
       {/* Top Header Bar */}
-      <div className="h-14 px-5 bg-black/80 border-b border-white/10 flex items-center justify-between z-30 flex-shrink-0">
+      <div className="h-14 px-5 bg-black/80 border-b border-hi-10 flex items-center justify-between z-30 flex-shrink-0">
         {/* Left: Close button & File info */}
         <div className="flex items-center gap-3 min-w-0">
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors"
+            className="p-1.5 rounded-lg text-white/70 hover:text-txt-primary hover:bg-hi-10 transition-colors"
             title={`${t("preview.lightboxClose")} (Esc)`}
           >
             <X className="w-5 h-5" />
@@ -328,7 +328,7 @@ export function ImportLightboxModal({
               <span className={`text-xs px-2 py-0.5 rounded font-mono font-medium flex items-center gap-1 ${
                 isVideoFilename(pair.otherFile.name)
                   ? 'bg-accent/20 text-accent border border-accent/40'
-                  : 'bg-white/10 text-white'
+                  : 'bg-hi-10 text-white'
               }`}>
                 {isVideoFilename(pair.otherFile.name) && <Film className="w-2.5 h-2.5 text-accent" />}
                 {pair.otherFile.name.split(".").pop()?.toUpperCase() || 'FILE'}
@@ -343,7 +343,7 @@ export function ImportLightboxModal({
               <>
                 {rawMeta.is_monochrome_sensor ? (
                   <span
-                    className="flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-white/10 text-white/90 font-medium border border-white/15 ml-1"
+                    className="flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-hi-10 text-white/90 font-medium border border-hi-15 ml-1"
                     title={t('preview.lightboxMonochromeSensorTooltip')}
                   >
                     <Camera className="w-3 h-3 text-white/80" />
@@ -361,14 +361,14 @@ export function ImportLightboxModal({
               </>
             )}
 
-            <span className="text-xs text-white/50 bg-white/5 px-2 py-0.5 rounded-full ml-1">
+            <span className="text-xs text-white/50 bg-hi-5 px-2 py-0.5 rounded-full ml-1">
               {t("preview.photoCounter", { current: currentIndex + 1, total: totalCount })}
             </span>
           </div>
         </div>
 
         {/* Center: Zoom Mode Controls */}
-        <div className="flex items-center bg-white/10 rounded-lg p-0.5 border border-white/10">
+        <div className="flex items-center bg-hi-10 rounded-lg p-0.5 border border-hi-10">
           <button
             onClick={() => {
               setIs100(false);
@@ -376,8 +376,8 @@ export function ImportLightboxModal({
             }}
             className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium transition-colors ${
               !is100
-                ? "bg-white/20 text-white shadow-sm"
-                : "text-white/60 hover:text-white"
+                ? "bg-hi-20 text-white shadow-sm"
+                : "text-white/60 hover:text-txt-primary"
             }`}
           >
             <Minimize2 className="w-3.5 h-3.5" />
@@ -391,7 +391,7 @@ export function ImportLightboxModal({
             className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium transition-colors ${
               is100
                 ? "bg-accent text-white shadow-sm"
-                : "text-white/60 hover:text-white"
+                : "text-white/60 hover:text-txt-primary"
             }`}
           >
             <ZoomIn className="w-3.5 h-3.5" />
@@ -412,7 +412,7 @@ export function ImportLightboxModal({
             className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
               pair.selected
                 ? "bg-accent/20 border-accent/40 text-accent hover:bg-accent/30"
-                : "bg-white/5 border-white/10 text-white/60 hover:text-white hover:bg-white/10"
+                : "bg-hi-5 border-hi-10 text-white/60 hover:text-txt-primary hover:bg-hi-10"
             }`}
           >
             <div className={`custom-checkbox cursor-pointer ${pair.selected ? "checked" : ""}`}>
@@ -431,18 +431,18 @@ export function ImportLightboxModal({
             <span>{t("preview.selectedForImport")}</span>
           </button>
 
-          <div className="hidden xl:flex items-center gap-1 text-[11px] text-white/40 border-l border-white/10 pl-3">
-            <kbd className="bg-white/10 px-1.5 py-0.5 rounded border border-white/15 text-[10px] text-white/70">
+          <div className="hidden xl:flex items-center gap-1 text-[11px] text-white/40 border-l border-hi-10 pl-3">
+            <kbd className="bg-hi-10 px-1.5 py-0.5 rounded border border-hi-15 text-[10px] text-white/70">
               Space
             </kbd>
             <span>{t('preview.lightboxSelect')}</span>
             <span className="mx-1 text-white/20">&bull;</span>
-            <kbd className="bg-white/10 px-1.5 py-0.5 rounded border border-white/15 text-[10px] text-white/70">
+            <kbd className="bg-hi-10 px-1.5 py-0.5 rounded border border-hi-15 text-[10px] text-white/70">
               Z
             </kbd>
             <span>Zoom</span>
             <span className="mx-1 text-white/20">&bull;</span>
-            <kbd className="bg-white/10 px-1.5 py-0.5 rounded border border-white/15 text-[10px] text-white/70">
+            <kbd className="bg-hi-10 px-1.5 py-0.5 rounded border border-hi-15 text-[10px] text-white/70">
               Esc
             </kbd>
             <span>{t('preview.lightboxClose')}</span>
@@ -471,7 +471,7 @@ export function ImportLightboxModal({
               e.stopPropagation();
               onPrev();
             }}
-            className="absolute left-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-black/60 hover:bg-black/80 border border-white/20 text-white/80 hover:text-white flex items-center justify-center backdrop-blur-md transition-all z-20 shadow-2xl hover:scale-105 active:scale-95"
+            className="absolute left-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-black/60 hover:bg-black/80 border border-hi-20 text-white/80 hover:text-txt-primary flex items-center justify-center backdrop-blur-md transition-all z-20 shadow-2xl hover:scale-105 active:scale-95"
             title={t('preview.lightboxPrevTooltip')}
           >
             <ChevronLeft className="w-6 h-6" />
@@ -484,7 +484,7 @@ export function ImportLightboxModal({
               e.stopPropagation();
               onNext();
             }}
-            className="absolute right-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-black/60 hover:bg-black/80 border border-white/20 text-white/80 hover:text-white flex items-center justify-center backdrop-blur-md transition-all z-20 shadow-2xl hover:scale-105 active:scale-95"
+            className="absolute right-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-black/60 hover:bg-black/80 border border-hi-20 text-white/80 hover:text-txt-primary flex items-center justify-center backdrop-blur-md transition-all z-20 shadow-2xl hover:scale-105 active:scale-95"
             title={t('preview.lightboxNextTooltip')}
           >
             <ChevronRight className="w-6 h-6" />
@@ -496,7 +496,7 @@ export function ImportLightboxModal({
           <div
             ref={minimapRef}
             onMouseDown={onMinimapMouseDown}
-            className="absolute bottom-6 right-6 h-28 bg-black/75 border border-white/25 rounded-lg shadow-2xl overflow-hidden flex items-center justify-center z-40 cursor-crosshair"
+            className="absolute bottom-6 right-6 h-28 bg-black/75 border border-hi-25 rounded-lg shadow-2xl overflow-hidden flex items-center justify-center z-40 cursor-crosshair"
             style={{
               aspectRatio:
                 imageRef.current?.naturalWidth && imageRef.current?.naturalHeight
@@ -545,7 +545,7 @@ export function ImportLightboxModal({
 
         {/* Loading badge for fullres arrival */}
         {!fullresReady && (
-          <div className="absolute top-4 right-4 bg-black/60 backdrop-blur-md text-white/60 text-xs px-2.5 py-1 rounded-md border border-white/10 pointer-events-none animate-pulse">
+          <div className="absolute top-4 right-4 bg-black/60 backdrop-blur-md text-white/60 text-xs px-2.5 py-1 rounded-md border border-hi-10 pointer-events-none animate-pulse">
             {t('preview.lightboxLoadingFullres')}
           </div>
         )}

@@ -1473,7 +1473,7 @@ export function LibraryCenter({
 
       {/* Active Collection Header Banner */}
       {activeCollection && viewMode !== 'fullscreen' && (
-        <div className="bg-[#18181c] border-b border-app-border px-6 py-2 flex items-center justify-between z-20 flex-shrink-0 animate-in fade-in slide-in-from-top-1 duration-150">
+        <div className="bg-app-menu border-b border-app-border px-6 py-2 flex items-center justify-between z-20 flex-shrink-0 animate-in fade-in slide-in-from-top-1 duration-150">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-7 h-7 rounded-lg bg-accent/15 border border-accent/30 flex items-center justify-center flex-shrink-0">
               <FolderHeart className="w-4 h-4 text-accent" />

@@ -332,7 +332,7 @@ export const CullingToolbar = React.memo(function CullingToolbar({
 
             {/* Focus Settings Popover */}
             {isFocusSettingsOpen && (
-              <div className="absolute right-0 top-full mt-1.5 w-60 bg-[#18181b] border border-app-border rounded-xl shadow-2xl p-3 z-50 animate-in fade-in zoom-in-95 duration-100">
+              <div className="absolute right-0 top-full mt-1.5 w-60 bg-app-menu border border-app-border rounded-xl shadow-2xl p-3 z-50 animate-in fade-in zoom-in-95 duration-100">
                 <div className="text-[11px] font-semibold text-txt-primary mb-2 flex items-center justify-between">
                   <span>{t('toolbar.focusSettingsTitle', 'Focus Peaking')}</span>
                   <kbd className="text-[10px] font-mono text-txt-tertiary bg-app-card border border-app-border px-1.5 py-0.5 rounded">{shiftSymbol}F</kbd>
@@ -477,13 +477,13 @@ export const CullingToolbar = React.memo(function CullingToolbar({
 
           {/* Rating Dropdown Menu */}
           {isRatingFilterOpen && (
-            <div className="absolute top-full left-0 mt-1 w-48 rounded-lg bg-[#18181b] border border-app-border shadow-2xl py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100">
+            <div className="absolute top-full left-0 mt-1 w-48 rounded-lg bg-app-menu border border-app-border shadow-2xl py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100">
               <button
                 onClick={() => {
                   setSelectedRatingFilter(null);
                   setIsRatingFilterOpen(false);
                 }}
-                className={`w-full flex items-center justify-between px-3 py-1.5 text-xs text-left transition-colors hover:bg-white/5 cursor-pointer ${
+                className={`w-full flex items-center justify-between px-3 py-1.5 text-xs text-left transition-colors hover:bg-hi-5 cursor-pointer ${
                   selectedRatingFilter === null ? 'text-accent font-medium' : 'text-txt-secondary'
                 }`}
               >
@@ -503,7 +503,7 @@ export const CullingToolbar = React.memo(function CullingToolbar({
                     setSelectedRatingFilter(stars);
                     setIsRatingFilterOpen(false);
                   }}
-                  className={`w-full flex items-center justify-between px-3 py-1.5 text-xs text-left transition-colors hover:bg-white/5 cursor-pointer ${
+                  className={`w-full flex items-center justify-between px-3 py-1.5 text-xs text-left transition-colors hover:bg-hi-5 cursor-pointer ${
                     selectedRatingFilter === stars ? 'text-warning font-medium bg-warning/10' : 'text-txt-secondary'
                   }`}
                 >
@@ -516,7 +516,7 @@ export const CullingToolbar = React.memo(function CullingToolbar({
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5 flex-shrink-0">
-                    <span className="text-[10px] px-1.5 py-0.2 bg-white/5 border border-white/10 rounded-full text-txt-tertiary">
+                    <span className="text-[10px] px-1.5 py-0.2 bg-hi-5 border border-hi-10 rounded-full text-txt-tertiary">
                       {ratingCounts[stars]}
                     </span>
                     {selectedRatingFilter === stars && <Check className="w-3.5 h-3.5 text-warning" />}
@@ -532,7 +532,7 @@ export const CullingToolbar = React.memo(function CullingToolbar({
         {/* Color Filter Dropdown */}
         <div ref={colorFilterRef} className="relative">
           {selectedColorFilter ? (
-            <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white/10 text-txt-primary border border-white/20 text-[11px] font-medium">
+            <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-hi-10 text-txt-primary border border-hi-20 text-[11px] font-medium">
               <span className={`w-3 h-3 rounded-full ${getColorConfig(selectedColorFilter)?.bg} ring-1 ring-white/30 flex-shrink-0`} />
               <button
                 onClick={() => setIsColorFilterOpen(prev => !prev)}
@@ -547,7 +547,7 @@ export const CullingToolbar = React.memo(function CullingToolbar({
                   e.stopPropagation();
                   setSelectedColorFilter(null);
                 }}
-                className="p-0.5 hover:bg-white/20 rounded cursor-pointer ml-0.5 text-txt-secondary hover:text-white"
+                className="p-0.5 hover:bg-hi-20 rounded cursor-pointer ml-0.5 text-txt-secondary hover:text-txt-primary"
                 title={t('filters.allColors')}
               >
                 <X className="w-2.5 h-2.5" />
@@ -574,13 +574,13 @@ export const CullingToolbar = React.memo(function CullingToolbar({
 
           {/* Color Dropdown Menu */}
           {isColorFilterOpen && (
-            <div className="absolute top-full left-0 mt-1 w-44 rounded-lg bg-[#18181b] border border-app-border shadow-2xl py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100">
+            <div className="absolute top-full left-0 mt-1 w-44 rounded-lg bg-app-menu border border-app-border shadow-2xl py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100">
               <button
                 onClick={() => {
                   setSelectedColorFilter(null);
                   setIsColorFilterOpen(false);
                 }}
-                className={`w-full flex items-center justify-between px-3 py-1.5 text-xs text-left transition-colors hover:bg-white/5 cursor-pointer ${
+                className={`w-full flex items-center justify-between px-3 py-1.5 text-xs text-left transition-colors hover:bg-hi-5 cursor-pointer ${
                   selectedColorFilter === null ? 'text-accent font-medium' : 'text-txt-secondary'
                 }`}
               >
@@ -602,8 +602,8 @@ export const CullingToolbar = React.memo(function CullingToolbar({
                       setSelectedColorFilter(c.id);
                       setIsColorFilterOpen(false);
                     }}
-                    className={`w-full flex items-center justify-between px-3 py-1.5 text-xs text-left transition-colors hover:bg-white/5 cursor-pointer ${
-                      selectedColorFilter === c.id ? 'text-txt-primary font-medium bg-white/5' : 'text-txt-secondary'
+                    className={`w-full flex items-center justify-between px-3 py-1.5 text-xs text-left transition-colors hover:bg-hi-5 cursor-pointer ${
+                      selectedColorFilter === c.id ? 'text-txt-primary font-medium bg-hi-5' : 'text-txt-secondary'
                     }`}
                   >
                     <div className="flex items-center gap-2">
@@ -611,7 +611,7 @@ export const CullingToolbar = React.memo(function CullingToolbar({
                       <span>{t(`colors.${c.id}`)}</span>
                     </div>
                     <div className="flex items-center gap-1.5 flex-shrink-0">
-                      <span className="text-[10px] px-1.5 py-0.2 bg-white/5 border border-white/10 rounded-full text-txt-tertiary">
+                      <span className="text-[10px] px-1.5 py-0.2 bg-hi-5 border border-hi-10 rounded-full text-txt-tertiary">
                         {count}
                       </span>
                       {selectedColorFilter === c.id && <Check className="w-3.5 h-3.5 text-accent" />}
@@ -665,13 +665,13 @@ export const CullingToolbar = React.memo(function CullingToolbar({
 
           {/* Tag Dropdown Menu */}
           {isTagFilterOpen && (
-            <div className="absolute top-full left-0 mt-1 w-52 max-h-60 overflow-y-auto rounded-lg bg-[#18181b] border border-app-border shadow-2xl py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100">
+            <div className="absolute top-full left-0 mt-1 w-52 max-h-60 overflow-y-auto rounded-lg bg-app-menu border border-app-border shadow-2xl py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100">
               <button
                 onClick={() => {
                   setSelectedTagFilter(null);
                   setIsTagFilterOpen(false);
                 }}
-                className={`w-full flex items-center justify-between px-3 py-1.5 text-xs text-left transition-colors hover:bg-white/5 cursor-pointer ${
+                className={`w-full flex items-center justify-between px-3 py-1.5 text-xs text-left transition-colors hover:bg-hi-5 cursor-pointer ${
                   selectedTagFilter === null ? 'text-accent font-medium' : 'text-txt-secondary'
                 }`}
               >
@@ -696,7 +696,7 @@ export const CullingToolbar = React.memo(function CullingToolbar({
                       setSelectedTagFilter(tItem.name);
                       setIsTagFilterOpen(false);
                     }}
-                    className={`w-full flex items-center justify-between px-3 py-1.5 text-xs text-left transition-colors hover:bg-white/5 cursor-pointer ${
+                    className={`w-full flex items-center justify-between px-3 py-1.5 text-xs text-left transition-colors hover:bg-hi-5 cursor-pointer ${
                       selectedTagFilter === tItem.name ? 'text-accent font-medium bg-accent/10' : 'text-txt-secondary'
                     }`}
                   >
@@ -705,7 +705,7 @@ export const CullingToolbar = React.memo(function CullingToolbar({
                       <span className="truncate">{tItem.name}</span>
                     </div>
                     <div className="flex items-center gap-1.5 flex-shrink-0 ml-2">
-                      <span className="text-[10px] px-1.5 py-0.2 bg-white/5 border border-white/10 rounded-full text-txt-tertiary">
+                      <span className="text-[10px] px-1.5 py-0.2 bg-hi-5 border border-hi-10 rounded-full text-txt-tertiary">
                         {tItem.count}
                       </span>
                       {selectedTagFilter === tItem.name && <Check className="w-3.5 h-3.5 text-accent" />}
@@ -760,7 +760,7 @@ export const CullingToolbar = React.memo(function CullingToolbar({
 
               {/* Sort Dropdown Menu */}
               {isSortMenuOpen && (
-                <div className="absolute top-full right-0 mt-1 w-60 rounded-lg bg-[#18181b] border border-app-border shadow-2xl py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100">
+                <div className="absolute top-full right-0 mt-1 w-60 rounded-lg bg-app-menu border border-app-border shadow-2xl py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100">
                   <div className="text-[10px] uppercase tracking-wider font-semibold text-txt-tertiary px-3 py-1">
                     {t('sort.label', 'Sortieren nach')}
                   </div>
@@ -776,7 +776,7 @@ export const CullingToolbar = React.memo(function CullingToolbar({
                       }
                       setIsSortMenuOpen(false);
                     }}
-                    className={`w-full flex items-center justify-between px-3 py-1.5 text-xs text-left transition-colors hover:bg-white/5 cursor-pointer ${
+                    className={`w-full flex items-center justify-between px-3 py-1.5 text-xs text-left transition-colors hover:bg-hi-5 cursor-pointer ${
                       sortBy === 'filename' ? 'text-accent font-medium bg-accent/10' : 'text-txt-secondary'
                     }`}
                   >
@@ -798,7 +798,7 @@ export const CullingToolbar = React.memo(function CullingToolbar({
                       }
                       setIsSortMenuOpen(false);
                     }}
-                    className={`w-full flex items-center justify-between px-3 py-1.5 text-xs text-left transition-colors hover:bg-white/5 cursor-pointer ${
+                    className={`w-full flex items-center justify-between px-3 py-1.5 text-xs text-left transition-colors hover:bg-hi-5 cursor-pointer ${
                       sortBy === 'date' ? 'text-accent font-medium bg-accent/10' : 'text-txt-secondary'
                     }`}
                   >
@@ -820,7 +820,7 @@ export const CullingToolbar = React.memo(function CullingToolbar({
                       }
                       setIsSortMenuOpen(false);
                     }}
-                    className={`w-full flex items-center justify-between px-3 py-1.5 text-xs text-left transition-colors hover:bg-white/5 cursor-pointer ${
+                    className={`w-full flex items-center justify-between px-3 py-1.5 text-xs text-left transition-colors hover:bg-hi-5 cursor-pointer ${
                       sortBy === 'folder_date' ? 'text-accent font-medium bg-accent/10' : 'text-txt-secondary'
                     }`}
                   >
@@ -842,7 +842,7 @@ export const CullingToolbar = React.memo(function CullingToolbar({
                       }
                       setIsSortMenuOpen(false);
                     }}
-                    className={`w-full flex items-center justify-between px-3 py-1.5 text-xs text-left transition-colors hover:bg-white/5 cursor-pointer ${
+                    className={`w-full flex items-center justify-between px-3 py-1.5 text-xs text-left transition-colors hover:bg-hi-5 cursor-pointer ${
                       sortBy === 'rating' ? 'text-accent font-medium bg-accent/10' : 'text-txt-secondary'
                     }`}
                   >
@@ -864,7 +864,7 @@ export const CullingToolbar = React.memo(function CullingToolbar({
                       }
                       setIsSortMenuOpen(false);
                     }}
-                    className={`w-full flex items-center justify-between px-3 py-1.5 text-xs text-left transition-colors hover:bg-white/5 cursor-pointer ${
+                    className={`w-full flex items-center justify-between px-3 py-1.5 text-xs text-left transition-colors hover:bg-hi-5 cursor-pointer ${
                       sortBy === 'size' ? 'text-accent font-medium bg-accent/10' : 'text-txt-secondary'
                     }`}
                   >
@@ -902,7 +902,7 @@ export const CullingToolbar = React.memo(function CullingToolbar({
       <div
         data-tour="library-grid"
         ref={toolbarRef}
-        className="relative z-30 flex items-center gap-3 px-4 py-2 border-b border-app-border bg-[#111114] flex-shrink-0 overflow-visible whitespace-nowrap"
+        className="relative z-30 flex items-center gap-3 px-4 py-2 border-b border-app-border bg-app-toolbar flex-shrink-0 overflow-visible whitespace-nowrap"
       >
         {/* Flag Buttons */}
         <div className="flex items-center gap-0.5 flex-shrink-0">
@@ -1080,13 +1080,13 @@ export const CullingToolbar = React.memo(function CullingToolbar({
                   setIsShareOpen(false);
                 }}
                 title={isEn ? `Open in ${devName}` : `In ${devName} öffnen`}
-                className="w-full flex items-center justify-between px-3 py-2 text-xs text-txt-primary hover:bg-accent hover:text-white transition-colors cursor-pointer group gap-2"
+                className="w-full flex items-center justify-between px-3 py-2 text-xs text-txt-primary hover:bg-accent hover:text-txt-primary transition-colors cursor-pointer group gap-2"
               >
                 <div className="flex items-center gap-2 min-w-0 pr-1">
-                  <Rocket className="w-3.5 h-3.5 text-accent group-hover:text-white transition-colors shrink-0" />
+                  <Rocket className="w-3.5 h-3.5 text-accent group-hover:text-txt-primary transition-colors shrink-0" />
                   <span className="font-medium truncate">{isEn ? `Open in ${devName}` : `In ${devName} öffnen`}</span>
                 </div>
-                <kbd className="text-[10px] text-txt-tertiary group-hover:text-white/80 font-mono px-1 py-0.5 rounded bg-black/20 shrink-0">
+                <kbd className="text-[10px] text-txt-tertiary group-hover:text-txt-primary/80 font-mono px-1 py-0.5 rounded bg-black/20 shrink-0">
                   {shortcutPreset === 'darktable' ? `${shiftSymbol}R` : 'R'}
                 </kbd>
               </button>

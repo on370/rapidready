@@ -42,6 +42,13 @@
       "desc": "Wählt, welche Variante in Raster, Filmstreifen, Lupe und Vollbild zuerst angezeigt wird (entwickelte Unterordner-Derivate vor Kamera-JPEG). Taste J wechselt in der Lupe jederzeit zwischen den Varianten.",
       "raw": "RAW (Standard)",
       "jpeg": "JPEG / Derivat"
+    },
+    "appearance": {
+      "title": "Erscheinungsbild",
+      "desc": "Wähle zwischen dunklem und hellem Design oder folge dem System.",
+      "system": "System",
+      "dark": "Dunkel",
+      "light": "Hell"
     }
   },
   "gps": {

@@ -42,8 +42,8 @@ export class AppErrorBoundary extends Component<Props, State> {
   public render() {
     if (this.state.error) {
       return (
-        <div className="fixed inset-0 z-[99999] bg-[#0c0d0e] flex items-center justify-center p-6 text-txt-primary select-text">
-          <div className="max-w-xl w-full bg-[#18181b] border-2 border-danger/40 rounded-2xl p-6 shadow-2xl flex flex-col gap-4">
+        <div className="fixed inset-0 z-[99999] bg-app-scrim flex items-center justify-center p-6 text-txt-primary select-text">
+          <div className="max-w-xl w-full bg-app-menu border-2 border-danger/40 rounded-2xl p-6 shadow-2xl flex flex-col gap-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-danger/15 border border-danger/30 flex items-center justify-center text-danger flex-shrink-0">
                 <AlertTriangle className="w-5 h-5" />
@@ -58,7 +58,7 @@ export class AppErrorBoundary extends Component<Props, State> {
               </div>
             </div>
 
-            <div className="bg-black/50 border border-white/10 rounded-xl p-3 text-xs font-mono text-red-300 max-h-48 overflow-y-auto whitespace-pre-wrap break-all">
+            <div className="bg-black/50 border border-hi-10 rounded-xl p-3 text-xs font-mono text-red-300 max-h-48 overflow-y-auto whitespace-pre-wrap break-all">
               {this.state.error.message || String(this.state.error)}
               {this.state.error.stack && (
                 <div className="mt-2 text-[10px] text-txt-tertiary">

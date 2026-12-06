@@ -121,14 +121,14 @@ export function InspectorPreviewCard({
           >
             {loadFailed && (isVideo || activeImage.is_video) ? (
               <div className="w-full h-full flex flex-col items-center justify-center text-center p-3 gap-1.5 select-none">
-                <div className="w-9 h-9 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-center text-txt-tertiary shadow-sm">
+                <div className="w-9 h-9 rounded-xl bg-white/[0.04] border border-hi-10 flex items-center justify-center text-txt-tertiary shadow-sm">
                   <Film className="w-4 h-4 text-txt-secondary" />
                 </div>
                 <div className="flex items-center justify-center gap-1.5 max-w-[92%]">
                   <span className="font-mono text-[11px] text-txt-primary truncate" title={activeImage.name}>
                     {activeImage.name}
                   </span>
-                  <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold uppercase tracking-wider bg-white/10 text-white/90 border border-white/15 shrink-0">
+                  <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold uppercase tracking-wider bg-hi-10 text-white/90 border border-hi-15 shrink-0">
                     {extension.toUpperCase()}
                   </span>
                 </div>
@@ -150,7 +150,7 @@ export function InspectorPreviewCard({
                       await invoke('show_in_finder', { path: activeImage.path });
                     }
                   }}
-                  className="mt-1 flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/15 text-white/90 hover:text-white text-[11px] font-medium border border-white/15 shadow-xs transition-colors cursor-pointer"
+                  className="mt-1 flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-hi-10 hover:bg-hi-15 text-white/90 hover:text-txt-primary text-[11px] font-medium border border-hi-15 shadow-xs transition-colors cursor-pointer"
                 >
                   <ExternalLink className="w-3 h-3 text-accent" />
                   <span>{t('inspector.openExternalPlayer', 'Im externen Player öffnen')}</span>
@@ -213,7 +213,7 @@ export function InspectorPreviewCard({
               </div>
             )}
             {inspectorHistogramMode !== 'full' && !(loadFailed && (isVideo || activeImage.is_video)) && (
-              <div className="absolute bottom-2 left-2 flex items-center gap-1.5 bg-black/80 backdrop-blur-sm border border-white/15 shadow-sm px-2 py-0.5 rounded text-[11px] font-mono text-white z-20">
+              <div className="absolute bottom-2 left-2 flex items-center gap-1.5 bg-black/80 backdrop-blur-sm border border-hi-15 shadow-sm px-2 py-0.5 rounded text-[11px] font-mono text-white z-20">
                 {isVideo ? (
                   <span className="text-accent font-semibold flex items-center gap-1">
                     <Film className="w-2.5 h-2.5" />
@@ -230,7 +230,7 @@ export function InspectorPreviewCard({
               <>
                 {isRaw && activeImage.is_monochrome_sensor ? (
                   <div
-                    className="absolute bottom-2 right-2 z-20 px-2 py-0.5 rounded text-[10px] font-mono backdrop-blur-sm shadow-sm flex items-center gap-1 select-none bg-black/80 border border-white/15 text-white/85"
+                    className="absolute bottom-2 right-2 z-20 px-2 py-0.5 rounded text-[10px] font-mono backdrop-blur-sm shadow-sm flex items-center gap-1 select-none bg-black/80 border border-hi-15 text-white/85"
                     title={t('inspector.monoSensorTooltip', 'Hardware-Monochromsensor. Das RAW enthält native Schwarz-Weiß-Sensordaten ohne Farbfilter.')}
                   >
                     <Camera className="w-2.5 h-2.5 text-white/80 shrink-0" />
@@ -246,7 +246,7 @@ export function InspectorPreviewCard({
                   </div>
                 ) : isRaw ? (
                   <div
-                    className="absolute bottom-2 right-2 z-20 px-2 py-0.5 rounded text-[10px] font-mono backdrop-blur-sm shadow-sm flex items-center gap-1 select-none bg-black/80 border border-white/15 text-white/75"
+                    className="absolute bottom-2 right-2 z-20 px-2 py-0.5 rounded text-[10px] font-mono backdrop-blur-sm shadow-sm flex items-center gap-1 select-none bg-black/80 border border-hi-15 text-white/75"
                     title={t('inspector.inCameraPreviewTooltip', 'Eingebettete Kamera-Vorschau (Farbe & Belichtung können vom RAW-Entwickler abweichen).')}
                   >
                     <span>{t('inspector.badgeJpgPreview')}</span>

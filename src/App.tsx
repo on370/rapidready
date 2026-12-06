@@ -24,12 +24,19 @@ import { useUpdateStore } from "./stores/updateStore";
 import { useNavigationStore } from "./stores/navigationStore";
 import { CullingState, useLibraryStore, ArchiveScanProgress, ArchiveChunkPayload, LibraryImage } from "./stores/libraryStore";
 import { useCollectionsStore } from "./stores/collectionsStore";
+import { applyTheme } from "./utils/theme";
 import "./App.css";
+
+// Apply the persisted theme before first render (window is shown only after mount)
+applyTheme(useSettingsStore.getState().theme);
 
 function App() {
   const { t, i18n } = useTranslation('settings');
   const startupView = useSettingsStore(state => state.startupView);
+  const theme = useSettingsStore(state => state.theme);
   const { activeView, setActiveView } = useNavigationStore();
+
+  useEffect(() => applyTheme(theme), [theme]);
 
   useEffect(() => {
     setActiveView(startupView);

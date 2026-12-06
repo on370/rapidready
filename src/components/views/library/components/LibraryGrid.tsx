@@ -771,7 +771,7 @@ export const LibraryGrid = React.memo(function LibraryGrid({
       {/* Top RAM Cache Buffer Bubble */}
       {topCount > 0 && (
         <div 
-          className="absolute top-3 left-1/2 -translate-x-1/2 z-30 pointer-events-none flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-[11px] font-mono text-white/90 shadow-lg select-none transition-opacity duration-200"
+          className="absolute top-3 left-1/2 -translate-x-1/2 z-30 pointer-events-none flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-black/60 backdrop-blur-md border border-hi-15 text-[11px] font-mono text-white/90 shadow-lg select-none transition-opacity duration-200"
           title={topCount === 1 ? t('ramCache.aboveOne') : t('ramCache.aboveMany', { count: topCount })}
         >
           <span className="text-[9px] text-accent">▲</span>
@@ -782,7 +782,7 @@ export const LibraryGrid = React.memo(function LibraryGrid({
       {/* Bottom RAM Cache Buffer Bubble */}
       {bottomCount > 0 && (
         <div 
-          className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 pointer-events-none flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-[11px] font-mono text-white/90 shadow-lg select-none transition-opacity duration-200"
+          className="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 pointer-events-none flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-black/60 backdrop-blur-md border border-hi-15 text-[11px] font-mono text-white/90 shadow-lg select-none transition-opacity duration-200"
           title={bottomCount === 1 ? t('ramCache.belowOne') : t('ramCache.belowMany', { count: bottomCount })}
         >
           <span className="text-[9px] text-accent">▼</span>

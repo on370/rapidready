@@ -42,6 +42,13 @@
       "desc": "Chooses which variant is shown first in Grid, Filmstrip, Loupe, and Fullscreen (developed subfolder derivatives before camera JPEG). Press J in Loupe view at any time to cycle variants.",
       "raw": "RAW (Default)",
       "jpeg": "JPEG / Derivative"
+    },
+    "appearance": {
+      "title": "Appearance",
+      "desc": "Choose between dark and light mode, or follow your system.",
+      "system": "System",
+      "dark": "Dark",
+      "light": "Light"
     }
   },
   "gps": {

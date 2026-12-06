@@ -639,7 +639,7 @@ export function ImportPreviewStep({ onBack }: ImportPreviewStepProps = {}) {
 
                 {/* Hover zoom hint overlay */}
                 <div className="absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
-                  <div className="bg-black/75 backdrop-blur-sm text-white text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5 shadow-xl border border-white/15">
+                  <div className="bg-black/75 backdrop-blur-sm text-white text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5 shadow-xl border border-hi-15">
                     <Maximize2 className="w-3.5 h-3.5 text-accent" />
                     <span className="font-medium">{t('preview.clickToZoom')}</span>
                   </div>
@@ -662,7 +662,7 @@ export function ImportPreviewStep({ onBack }: ImportPreviewStepProps = {}) {
                       </span>
                     )}
                     {selectedPair.rawFile && selectedPair.jpgFile && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/5 text-txt-secondary border border-white/10 font-medium">
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-hi-5 text-txt-secondary border border-hi-10 font-medium">
                         {t('preview.pairBadge')}
                       </span>
                     )}
