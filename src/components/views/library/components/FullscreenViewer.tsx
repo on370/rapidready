@@ -9,7 +9,8 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { openPath } from '@tauri-apps/plugin-opener';
 import { LibraryImage, useLibraryStore, CullingState } from '../../../../stores/libraryStore';
 import { useLibraryUIStore } from '../../../../stores/libraryUIStore';
-import { getRrImageUrl, isVideoFilename, isRawFilename } from '../../../../utils/image';
+import { useSettingsStore } from '../../../../stores/settingsStore';
+import { getRrImageUrl, getPreferredStackVariantIndex, isVideoFilename, isRawFilename } from '../../../../utils/image';
 
 export interface FullscreenViewerProps {
   activeImage: LibraryImage | undefined;
@@ -50,8 +51,13 @@ export const FullscreenViewer = React.memo(function FullscreenViewer({
   const exitFullscreen = useLibraryUIStore((s) => s.exitFullscreen);
 
   const currentImage = displayedImages[activeImageIndex] || activeImage;
-  const isRawFile = currentImage
-    ? (currentImage.is_raw ?? isRawFilename(currentImage.name))
+  const stackDefaultMaster = useSettingsStore((s) => s.stackDefaultMaster);
+  const displayMember = currentImage?.stackMembers && currentImage.stackMembers.length > 1
+    ? (currentImage.stackMembers[getPreferredStackVariantIndex(currentImage, stackDefaultMaster)] || currentImage)
+    : currentImage;
+  const displayOrient = displayMember?.culling?.orientation ?? currentImage?.culling?.orientation;
+  const isRawFile = displayMember
+    ? (displayMember.is_raw ?? isRawFilename(displayMember.name))
     : false;
   const isVideo = currentImage
     ? (currentImage.is_video ?? isVideoFilename(currentImage.name)) || ['wmv', 'flv', 'mkv', 'webm'].includes(currentImage.name.split('.').pop()?.toLowerCase() || '')
@@ -114,11 +120,11 @@ export const FullscreenViewer = React.memo(function FullscreenViewer({
   };
 
   // Two-Stage Progressive Loading & 2-Layer Crossfade
-  const previewSrc = currentImage
-    ? getRrImageUrl(currentImage.path, false, currentImage.culling?.orientation, 2, currentImage.size, currentImage.mtime)
+  const previewSrc = displayMember
+    ? getRrImageUrl(displayMember.path, false, displayOrient, 2, displayMember.size, displayMember.mtime)
     : '';
-  const fullresSrc = currentImage
-    ? getRrImageUrl(currentImage.path, true, currentImage.culling?.orientation, undefined, currentImage.size, currentImage.mtime)
+  const fullresSrc = displayMember
+    ? getRrImageUrl(displayMember.path, true, displayOrient, undefined, displayMember.size, displayMember.mtime)
     : '';
 
   const initialSrc = (!isRawFile && fullresSrc) ? fullresSrc : previewSrc;
@@ -128,7 +134,7 @@ export const FullscreenViewer = React.memo(function FullscreenViewer({
   const [loadFailed, setLoadFailed] = useState(false);
   const mainImgRef = useRef<HTMLImageElement>(null);
 
-  const prevImagePathRef = useRef<string | undefined>(currentImage?.path);
+  const prevImagePathRef = useRef<string | undefined>(displayMember?.path);
   const lastCommittedSrcRef = useRef<string | null>(initialSrc || null);
   const crossfadeTimeoutRef = useRef<number | null>(null);
   const lastNavTimeRef = useRef<number>(0);
@@ -141,8 +147,8 @@ export const FullscreenViewer = React.memo(function FullscreenViewer({
   }, [displaySrc]);
 
   // Synchronously handle path changes during render so no stale image URL is ever rendered under the new key
-  if (currentImage?.path !== prevImagePathRef.current) {
-    prevImagePathRef.current = currentImage?.path;
+  if (displayMember?.path !== prevImagePathRef.current) {
+    prevImagePathRef.current = displayMember?.path;
     const initialNextSrc = (!isRawFile && fullresSrc) ? fullresSrc : previewSrc;
 
     const now = Date.now();
@@ -261,7 +267,7 @@ export const FullscreenViewer = React.memo(function FullscreenViewer({
     warmupTokenRef.current = token;
 
     const isForward = isSlideshowPlaying || directionRef.current === 'next';
-    const warmPaths: string[] = [];
+    const warmItems: LibraryImage[] = [];
 
     if (isForward) {
       for (let offset = 1; offset <= 5; offset++) {
@@ -270,25 +276,32 @@ export const FullscreenViewer = React.memo(function FullscreenViewer({
           idx = idx % displayedImages.length;
         }
         if (idx < displayedImages.length && idx !== activeImageIndex && displayedImages[idx]) {
-          warmPaths.push(displayedImages[idx].path);
+          warmItems.push(displayedImages[idx]);
         }
       }
       if (activeImageIndex > 0 && displayedImages[activeImageIndex - 1]) {
-        warmPaths.push(displayedImages[activeImageIndex - 1].path);
+        warmItems.push(displayedImages[activeImageIndex - 1]);
       }
     } else {
       for (let offset = 1; offset <= 5; offset++) {
         const idx = activeImageIndex - offset;
         if (idx >= 0 && displayedImages[idx]) {
-          warmPaths.push(displayedImages[idx].path);
+          warmItems.push(displayedImages[idx]);
         }
       }
       if (activeImageIndex < displayedImages.length - 1 && displayedImages[activeImageIndex + 1]) {
-        warmPaths.push(displayedImages[activeImageIndex + 1].path);
+        warmItems.push(displayedImages[activeImageIndex + 1]);
       }
     }
 
-    if (warmPaths.length === 0) return;
+    if (warmItems.length === 0) return;
+
+    const getPreferredMember = (item: LibraryImage) =>
+      item.stackMembers && item.stackMembers.length > 1
+        ? (item.stackMembers[getPreferredStackVariantIndex(item, stackDefaultMaster)] || item)
+        : item;
+
+    const warmPaths = warmItems.map((item) => getPreferredMember(item).path);
 
     invoke('warm_thumbnail_cache', { paths: warmPaths, scale: 2, token })
       .then(() => {
@@ -300,20 +313,19 @@ export const FullscreenViewer = React.memo(function FullscreenViewer({
       .catch(() => {});
 
     // Pre-decode next images in WebKit cache for instant 60fps crossfading
-    if (warmPaths.length > 0) {
-      const preloadList = warmPaths.slice(0, 2);
-      for (const p of preloadList) {
-        const item = displayedImages.find(img => img.path === p);
-        if (item) {
-          const isItemRaw = item.is_raw ?? isRawFilename(item.name);
-          const pSrc = getRrImageUrl(item.path, false, item.culling?.orientation, 2, item.size, item.mtime);
-          const fSrc = getRrImageUrl(item.path, true, item.culling?.orientation, undefined, item.size, item.mtime);
-          const targetUrl = (!isItemRaw && fSrc) ? fSrc : pSrc;
-          if (targetUrl) {
-            const preImg = new Image();
-            preImg.crossOrigin = 'anonymous';
-            preImg.src = targetUrl;
-          }
+    if (warmItems.length > 0) {
+      const preloadItems = warmItems.slice(0, 2);
+      for (const item of preloadItems) {
+        const member = getPreferredMember(item);
+        const memberOrient = member.culling?.orientation ?? item.culling?.orientation;
+        const isItemRaw = member.is_raw ?? isRawFilename(member.name);
+        const pSrc = getRrImageUrl(member.path, false, memberOrient, 2, member.size, member.mtime);
+        const fSrc = getRrImageUrl(member.path, true, memberOrient, undefined, member.size, member.mtime);
+        const targetUrl = (!isItemRaw && fSrc) ? fSrc : pSrc;
+        if (targetUrl) {
+          const preImg = new Image();
+          preImg.crossOrigin = 'anonymous';
+          preImg.src = targetUrl;
         }
       }
     }
@@ -321,7 +333,7 @@ export const FullscreenViewer = React.memo(function FullscreenViewer({
     return () => {
       warmupTokenRef.current = Date.now();
     };
-  }, [debouncedIndex, activeImageIndex, displayedImages, scanState, isSlideshowPlaying, slideshowLoop]);
+  }, [debouncedIndex, activeImageIndex, displayedImages, scanState, isSlideshowPlaying, slideshowLoop, stackDefaultMaster]);
 
   // Slideshow Timer Logic
   useEffect(() => {

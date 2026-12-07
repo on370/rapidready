@@ -100,6 +100,7 @@ export function SettingsView() {
     */
     startupView, setStartupView,
     shortcutPreset, setShortcutPreset,
+    stackDefaultMaster, setStackDefaultMaster,
     enableFolderDeletion, setEnableFolderDeletion,
     allowDirectFolderDeletion, setAllowDirectFolderDeletion,
     gpsMapProvider, setGpsMapProvider,
@@ -318,6 +319,38 @@ export function SettingsView() {
                   <option value="darktable">{t('general.shortcutPreset.darktable', 'darktable')}</option>
                 </select>
                 <ChevronDown className="w-3.5 h-3.5 text-txt-tertiary absolute right-2.5 pointer-events-none" />
+              </div>
+            </div>
+
+            {/* Default Preview for RAW+JPEG Stacks */}
+            <div className="px-5 py-4 flex items-center justify-between gap-4">
+              <div>
+                <p className="text-sm text-txt-primary">{t('general.stackDefaultMaster.title')}</p>
+                <p className="text-xs text-txt-tertiary">{t('general.stackDefaultMaster.desc')}</p>
+              </div>
+              <div className="flex items-center bg-app-deepest border border-app-border rounded-lg p-0.5 flex-shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setStackDefaultMaster('raw')}
+                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                    stackDefaultMaster === 'raw'
+                      ? 'bg-accent text-white shadow-sm'
+                      : 'text-txt-secondary hover:text-txt-primary'
+                  }`}
+                >
+                  {t('general.stackDefaultMaster.raw')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStackDefaultMaster('jpeg')}
+                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                    stackDefaultMaster === 'jpeg'
+                      ? 'bg-accent text-white shadow-sm'
+                      : 'text-txt-secondary hover:text-txt-primary'
+                  }`}
+                >
+                  {t('general.stackDefaultMaster.jpeg')}
+                </button>
               </div>
             </div>
           </div>

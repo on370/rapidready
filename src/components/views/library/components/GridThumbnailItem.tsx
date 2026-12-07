@@ -2,7 +2,8 @@ import React, { useRef, useEffect } from 'react';
 import { Check, Star, Film } from 'lucide-react';
 import { LibraryImage } from '../../../../stores/libraryStore';
 import { useLibraryUIStore } from '../../../../stores/libraryUIStore';
-import { getRrImageUrl, isRawFilename, isVideoFilename } from '../../../../utils/image';
+import { useSettingsStore } from '../../../../stores/settingsStore';
+import { getRrImageUrl, getPreferredStackVariantIndex, isRawFilename, isVideoFilename } from '../../../../utils/image';
 import { getColorConfig } from '../../../../constants/culling';
 import { loadedThumbnailCache } from '../utils/thumbnailCache';
 
@@ -46,6 +47,11 @@ export const GridThumbnailItem = React.memo(function GridThumbnailItem({
   const isStacked = Boolean(img.stackMembers && img.stackMembers.length > 1);
 
   const gridThumbnailSize = useLibraryUIStore((s) => s.gridThumbnailSize);
+  const stackDefaultMaster = useSettingsStore((s) => s.stackDefaultMaster);
+  const previewMember = isStacked && img.stackMembers
+    ? img.stackMembers[getPreferredStackVariantIndex(img, stackDefaultMaster)] || img
+    : img;
+  const previewOrient = previewMember.culling?.orientation ?? img.culling?.orientation;
   const effectiveWidth = gridThumbnailSize || 240;
   // Dynamic maximum width for the pill:
   // Leaves room for pick/reject indicator (effectiveWidth - 44px)
@@ -103,7 +109,7 @@ export const GridThumbnailItem = React.memo(function GridThumbnailItem({
     }).join(' + ');
   }
   const scale = 1;
-  const cacheKey = `${img.path}:${img.culling?.orientation || 1}:${scale}`;
+  const cacheKey = `${previewMember.path}:${previewOrient || 1}:${scale}`;
   const isCached = loadedThumbnailCache.has(cacheKey);
   const imgRef = useRef<HTMLImageElement>(null);
   const placeholderRef = useRef<HTMLDivElement>(null);
@@ -150,7 +156,7 @@ export const GridThumbnailItem = React.memo(function GridThumbnailItem({
         loading="eager"
         decoding="async"
         crossOrigin="anonymous"
-        src={getRrImageUrl(img.path, false, img.culling?.orientation, scale, img.size, img.mtime)} 
+        src={getRrImageUrl(previewMember.path, false, previewOrient, scale, previewMember.size, previewMember.mtime)} 
         style={{ opacity: isCached ? 1 : 0 }}
         className="w-full h-full object-contain relative z-10 pointer-events-none" 
         alt="" 
@@ -169,7 +175,7 @@ export const GridThumbnailItem = React.memo(function GridThumbnailItem({
             target.dataset.retryCount = String(retryCount + 1);
             setTimeout(() => {
               if (imgRef.current) {
-                const baseSrc = getRrImageUrl(img.path, false, img.culling?.orientation, scale, img.size, img.mtime);
+                const baseSrc = getRrImageUrl(previewMember.path, false, previewOrient, scale, previewMember.size, previewMember.mtime);
                 imgRef.current.src = `${baseSrc}&retry=${Date.now()}`;
               }
             }, Math.min(1500, 350 * (retryCount + 1)));

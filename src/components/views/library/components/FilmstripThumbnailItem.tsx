@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Check, Star, Film } from 'lucide-react';
 import { LibraryImage } from '../../../../stores/libraryStore';
-import { getRrImageUrl, isRawFilename, isVideoFilename } from '../../../../utils/image';
+import { useSettingsStore } from '../../../../stores/settingsStore';
+import { getRrImageUrl, getPreferredStackVariantIndex, isRawFilename, isVideoFilename } from '../../../../utils/image';
 import { getColorConfig } from '../../../../constants/culling';
 import { loadedThumbnailCache } from '../utils/thumbnailCache';
 
@@ -27,6 +28,11 @@ export const FilmstripThumbnailItem = React.memo(function FilmstripThumbnailItem
   const isVideo = img.is_video ?? isVideoFilename(img.name);
   const isRaw = !isVideo && (img.is_raw ?? isRawFilename(img.name));
   const isStacked = Boolean(img.stackMembers && img.stackMembers.length > 1);
+  const stackDefaultMaster = useSettingsStore((s) => s.stackDefaultMaster);
+  const previewMember = isStacked && img.stackMembers
+    ? img.stackMembers[getPreferredStackVariantIndex(img, stackDefaultMaster)] || img
+    : img;
+  const previewOrient = previewMember.culling?.orientation ?? img.culling?.orientation;
   let filmstripStackLabel = '';
   if (isStacked && img.stackMembers) {
     const numDerivatives = img.stackMembers.length - 1;
@@ -55,7 +61,7 @@ export const FilmstripThumbnailItem = React.memo(function FilmstripThumbnailItem
       }
     }
   }
-  const cacheKey = `${img.path}:${img.culling?.orientation || 1}:1`;
+  const cacheKey = `${previewMember.path}:${previewOrient || 1}:1`;
   const [loaded, setLoaded] = useState(loadedThumbnailCache.has(cacheKey));
 
   useEffect(() => {
@@ -79,7 +85,7 @@ export const FilmstripThumbnailItem = React.memo(function FilmstripThumbnailItem
         loading="eager"
         decoding="async"
         crossOrigin="anonymous"
-        src={getRrImageUrl(img.path, false, img.culling?.orientation, 1, img.size, img.mtime)} 
+        src={getRrImageUrl(previewMember.path, false, previewOrient, 1, previewMember.size, previewMember.mtime)} 
         style={{ opacity: loaded ? 1 : 0 }}
         className="w-full h-full object-contain pointer-events-none relative z-10" 
         alt="" 
@@ -94,7 +100,7 @@ export const FilmstripThumbnailItem = React.memo(function FilmstripThumbnailItem
           if (retryCount < 6) {
             target.dataset.retryCount = String(retryCount + 1);
             setTimeout(() => {
-              const baseSrc = getRrImageUrl(img.path, false, img.culling?.orientation, 1, img.size, img.mtime);
+              const baseSrc = getRrImageUrl(previewMember.path, false, previewOrient, 1, previewMember.size, previewMember.mtime);
               target.src = `${baseSrc}&retry=${Date.now()}`;
             }, 250 * (retryCount + 1));
           }

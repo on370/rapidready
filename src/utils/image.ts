@@ -99,5 +99,27 @@ export function isCompanionFilename(filename: string | undefined | null): boolea
   return ext ? COMPANION_IMAGE_EXTENSIONS.has(ext) : false;
 }
 
+/**
+ * Returns the preferred variant index within a RAW+JPEG stack according to the user's
+ * `stackDefaultMaster` setting:
+ * - `'raw'` (default): always index `0` (the RAW master).
+ * - `'jpeg'`: prefers the first developed subfolder derivative (label containing `'/'`,
+ *   e.g. `LR/JPG`), falling back to index `1` (in-folder camera companion JPEG).
+ */
+export function getPreferredStackVariantIndex(
+  img: { stackMembers?: unknown[]; stackSubfolderLabels?: string[] } | undefined | null,
+  master: 'raw' | 'jpeg'
+): number {
+  if (!img?.stackMembers || img.stackMembers.length <= 1 || master === 'raw') {
+    return 0;
+  }
+  const labels = img.stackSubfolderLabels || [];
+  const subIdx = labels.findIndex((lbl) => typeof lbl === 'string' && lbl.includes('/'));
+  if (subIdx >= 0 && subIdx + 1 < img.stackMembers.length) {
+    return subIdx + 1;
+  }
+  return 1;
+}
+
 
 

@@ -921,17 +921,25 @@ fn test_cr2_olympus_short_compression_parsing() {
     fake_valid_jpg[3] = 0xE0;
 
     let fake_corrupt_orf = vec![0xFF, 0xD8, 0xFF, 0x58, 0x01, 0x00];
-    let mut fake_tiny_orf = vec![0u8; 7_152];
+    let mut fake_tiny_orf = vec![0u8; 3_000];
     fake_tiny_orf[0] = 0xFF;
     fake_tiny_orf[1] = 0xD8;
     fake_tiny_orf[2] = 0xFF;
     fake_tiny_orf[3] = 0xDB;
 
+    let tiny_160_img = image::RgbImage::from_pixel(160, 120, image::Rgb([32, 32, 32]));
+    let mut tiny_160_buf = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgb8(tiny_160_img)
+        .write_to(&mut tiny_160_buf, image::ImageFormat::Jpeg)
+        .unwrap();
+    let tiny_160_orf = tiny_160_buf.into_inner();
+
     assert!(is_legacy_black_raw_chunk(Path::new("img_2888.cr2"), &fake_broken_chunk), "7007-byte CR2 chunk must be recognized as legacy black chunk");
     assert!(!is_legacy_black_raw_chunk(Path::new("img_2888.cr2"), &fake_valid_preview), "Valid embedded preview must not be flagged");
     assert!(!is_legacy_black_raw_chunk(Path::new("photo.jpg"), &fake_valid_jpg), "Valid JPEG files must not be affected");
     assert!(is_legacy_black_raw_chunk(Path::new("test.ORF"), &fake_corrupt_orf), "Corrupt ORF chunk (FF D8 FF 58) must be flagged");
-    assert!(is_legacy_black_raw_chunk(Path::new("test.ORF"), &fake_tiny_orf), "Tiny ORF chunk (<25KB) must be flagged");
+    assert!(is_legacy_black_raw_chunk(Path::new("test.ORF"), &fake_tiny_orf), "Tiny ORF chunk (<4KB) must be flagged");
+    assert!(is_legacy_black_raw_chunk(Path::new("test.ORF"), &tiny_160_orf), "Tiny 160x120 ORF chunk (<=200px) must be flagged");
     assert!(!is_legacy_black_raw_chunk(Path::new("test.ORF"), &fake_valid_preview), "Real full-res ORF preview must not be flagged");
 }
 
@@ -1043,4 +1051,91 @@ fn test_inject_orientation_overrides_exif_8_to_1() {
 fn local_full_size_jpeg_is_not_copied_into_disk_cache() {
     // A local JPEG is its own full-size preview; a disk copy would only double its size.
     assert!(!persist_full_jpeg_preview_on_disk(&std::env::temp_dir().join("IMG_0001.JPG")));
+}
+
+#[test]
+fn grid_thumbnails_downscale_to_720px_while_loupe_preserves_full_resolution() {
+    let unique = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let temp_dir = std::env::temp_dir().join(format!("rr_issue48_downscale_{}", unique));
+    std::fs::create_dir_all(&temp_dir).unwrap();
+
+    // Synthesize a 1600x1200 JPEG (< 1.5 MB)
+    let img = image::RgbImage::from_fn(1600, 1200, |x, y| {
+        image::Rgb([((x * 255) / 1600) as u8, ((y * 255) / 1200) as u8, 128])
+    });
+    let mut jpeg_buf = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgb8(img)
+        .write_to(&mut jpeg_buf, image::ImageFormat::Jpeg)
+        .unwrap();
+    let jpeg_bytes = jpeg_buf.into_inner();
+    assert!(
+        jpeg_bytes.len() < 1_500_000,
+        "synthetic 1600x1200 JPEG should be < 1.5 MB, got {} bytes",
+        jpeg_bytes.len()
+    );
+
+    // 1. Standalone JPEG
+    let jpg_path = temp_dir.join("standalone_1600x1200.jpg");
+    std::fs::write(&jpg_path, &jpeg_bytes).unwrap();
+
+    let grid_jpg = get_preview_jpeg_with_orient(&jpg_path, 1, None)
+        .expect("scale=1 preview for standalone JPEG must succeed");
+    let (gw, gh) = parse_jpeg_dimensions(&grid_jpg).expect("grid JPEG must have valid dimensions");
+    assert!(
+        gw.max(gh) <= 720 && gw.max(gh) >= 600,
+        "standalone JPEG grid thumbnail must be downscaled to <= 720px, got {}x{}",
+        gw,
+        gh
+    );
+
+    let loupe_jpg = get_max_preview_jpeg(&jpg_path)
+        .expect("scale=100 max preview for standalone JPEG must succeed");
+    assert_eq!(
+        parse_jpeg_dimensions(&loupe_jpg),
+        Some((1600, 1200)),
+        "Loupe max preview must preserve full 1600x1200 resolution"
+    );
+
+    // 2. RAW file with embedded 1600x1200 JPEG (< 1.5 MB)
+    let raw_path = temp_dir.join("embedded_1600x1200.arw");
+    let mut raw_bytes = vec![0u8; 64];
+    raw_bytes.extend_from_slice(&jpeg_bytes);
+    std::fs::write(&raw_path, &raw_bytes).unwrap();
+
+    let grid_raw = get_preview_jpeg_with_orient(&raw_path, 1, None)
+        .expect("scale=1 preview for RAW with embedded 1600x1200 JPEG must succeed");
+    let (rw, rh) = parse_jpeg_dimensions(&grid_raw).expect("RAW grid JPEG must have valid dimensions");
+    assert!(
+        rw.max(rh) <= 720 && rw.max(rh) >= 600,
+        "RAW embedded preview grid thumbnail must be downscaled to <= 720px, got {}x{}",
+        rw,
+        rh
+    );
+
+    let loupe_raw = get_max_preview_jpeg(&raw_path)
+        .expect("scale=100 max preview for RAW must succeed");
+    assert_eq!(
+        parse_jpeg_dimensions(&loupe_raw),
+        Some((1600, 1200)),
+        "RAW Loupe max preview must preserve full 1600x1200 resolution"
+    );
+
+    // 3. Olympus ORF legacy-guard must accept valid 720px thumbnails < 25 KB
+    let orf_path = temp_dir.join("dark_scene.orf");
+    let dark_720 = image::RgbImage::from_pixel(720, 540, image::Rgb([16, 16, 16]));
+    let mut dark_buf = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgb8(dark_720)
+        .write_to(&mut dark_buf, image::ImageFormat::Jpeg)
+        .unwrap();
+    let dark_bytes = dark_buf.into_inner();
+    assert!(dark_bytes.len() >= 4_000 && dark_bytes.len() < 25_000);
+    assert!(
+        !is_legacy_black_raw_chunk(&orf_path, &dark_bytes),
+        "valid 720x540 ORF thumbnail < 25 KB must not be rejected as legacy black chunk"
+    );
+
+    let _ = std::fs::remove_dir_all(&temp_dir);
 }

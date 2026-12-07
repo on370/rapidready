@@ -76,6 +76,7 @@ interface SettingsState {
   dismissedUpdateVersion: string | null;
   dismissDefaultPicturesWarning: boolean;
   shortcutPreset: 'lightroom' | 'darktable';
+  stackDefaultMaster: 'raw' | 'jpeg';
   enableFolderDeletion: boolean;
   allowDirectFolderDeletion: boolean;
   sidecarMode: 'rrdata' | 'dual' | 'xmp';
@@ -107,6 +108,7 @@ interface SettingsState {
   setLastLibraryPath: (val: string | null) => void;
   setGpsMapProvider: (val: 'google' | 'osm') => void;
   setShortcutPreset: (val: 'lightroom' | 'darktable') => void;
+  setStackDefaultMaster: (val: 'raw' | 'jpeg') => void;
   setEnableFolderDeletion: (val: boolean) => void;
   setAllowDirectFolderDeletion: (val: boolean) => void;
   setCheckForUpdates: (val: boolean) => void;
@@ -138,6 +140,7 @@ export const useSettingsStore = create<SettingsState>()(
       includeBetaUpdates: true,
       dismissedUpdateVersion: null,
       shortcutPreset: 'lightroom',
+      stackDefaultMaster: 'raw',
       enableFolderDeletion: false,
       allowDirectFolderDeletion: false,
       sidecarMode: 'rrdata',
@@ -171,6 +174,7 @@ export const useSettingsStore = create<SettingsState>()(
       setLastLibraryPath: (lastLibraryPath) => set({ lastLibraryPath }),
       setGpsMapProvider: (gpsMapProvider) => set({ gpsMapProvider }),
       setShortcutPreset: (shortcutPreset) => set({ shortcutPreset }),
+      setStackDefaultMaster: (stackDefaultMaster) => set({ stackDefaultMaster }),
       setSidecarMode: (sidecarMode) => {
         set({ sidecarMode });
         invoke('set_sidecar_mode_cmd', { mode: sidecarMode }).catch(console.error);

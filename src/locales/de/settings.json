@@ -36,6 +36,12 @@
       "desc": "Wähle zwischen dem Lightroom-Standard oder darktable-kompatiblen Shortcuts.",
       "lightroom": "Lightroom (Standard)",
       "darktable": "darktable"
+    },
+    "stackDefaultMaster": {
+      "title": "Standard-Vorschau bei RAW+JPEG-Stapeln",
+      "desc": "Wählt, welche Variante in Raster, Filmstreifen, Lupe und Vollbild zuerst angezeigt wird (entwickelte Unterordner-Derivate vor Kamera-JPEG). Taste J wechselt in der Lupe jederzeit zwischen den Varianten.",
+      "raw": "RAW (Standard)",
+      "jpeg": "JPEG / Derivat"
     }
   },
   "gps": {

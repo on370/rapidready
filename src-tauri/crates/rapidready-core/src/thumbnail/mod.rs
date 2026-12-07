@@ -262,9 +262,15 @@ pub(super) fn is_legacy_black_raw_chunk(path: &Path, bytes: &[u8]) -> bool {
             || bytes.len() <= 7_500;
     }
 
-    // 3. Old broken Olympus ORF fallbacks produced tiny 160x120 or corrupt fragments (< 25 KB).
-    // Real Olympus / OM System embedded previews are 3200x2400 (~1 MB) or downscaled to 720px (> 30 KB).
-    if ext.eq_ignore_ascii_case("orf") && bytes.len() < 25_000 {
+    // 3. Old broken Olympus ORF fallbacks produced tiny 160x120 or corrupt fragments.
+    // Downscaled 720px grid thumbnails of dark/low-detail scenes can legitimately be < 25 KB,
+    // so only reject tiny dimensions (<= 200px) or very small corrupt payloads (< 4 KB).
+    if ext.eq_ignore_ascii_case("orf")
+        && (bytes.len() < 4_000
+            || parse_jpeg_dimensions(bytes)
+                .map(|(w, h)| w.max(h) <= 200)
+                .unwrap_or(false))
+    {
         return true;
     }
 
@@ -493,13 +499,18 @@ pub fn get_preview_jpeg_with_orient_and_hints(
         });
 
         if let Some(fast_bytes) = raw_preview_bytes {
-            // Direct-store medium camera previews <= 1.5 MB directly without CPU re-encoding:
-            // Camera hardware already produced an optimal preview (720px..1620px, e.g. Sony ARW 504KB, CR3 400KB, DNG 54KB).
-            // For full-sensor camera previews > 1.5 MB (e.g. Canon CR2 5472x3648, 2.5-5.5 MB):
-            // Downscale to target_px (720px) to keep chunk cache compact (~80-120 KB vs 3.5 MB per image).
+            // Downscale any grid thumbnail (scale < 100) whose dimensions exceed target_px (720px / 160px)
+            // or whose payload exceeds 1.5 MB. Prevents multi-megapixel camera previews (e.g. 3200x2400)
+            // from bloating the disk/RAM cache and WebKit RGBA textures.
             // Loupe View and 100% Zoom (scale >= 100) bypass downscaling and preserve full sensor resolution.
+            let needs_downscale = scale < 100
+                && (fast_bytes.len() > 1_500_000
+                    || parse_jpeg_dimensions(&fast_bytes)
+                        .map(|(w, h)| w.max(h) > target_px as usize)
+                        .unwrap_or(false));
+
             #[cfg(target_os = "macos")]
-            let final_bytes = if scale < 100 && fast_bytes.len() > 1_500_000 {
+            let final_bytes = if needs_downscale {
                 let orient = parse_header_orientation(&fast_bytes)
                     .or(target_orient)
                     .or_else(|| get_effective_orientation(path))
@@ -514,7 +525,7 @@ pub fn get_preview_jpeg_with_orient_and_hints(
                 fast_bytes
             };
             #[cfg(not(target_os = "macos"))]
-            let final_bytes = if scale < 100 && fast_bytes.len() > 1_500_000 {
+            let final_bytes = if needs_downscale {
                 let orient = parse_header_orientation(&fast_bytes)
                     .or(target_orient)
                     .or_else(|| get_effective_orientation(path))
@@ -551,14 +562,14 @@ pub fn get_preview_jpeg_with_orient_and_hints(
     {
         // For RAW files, NEVER call ImageIO with file URLs (prevents remote network seeks and full sensor demosaic over SMB)
         if !is_raw {
-            // Direct-store for compact standard JPEGs (<= 1920 px and <= 1.5 MB):
-            // Avoids decoding and re-compressing web/preview JPEGs when already optimal for cache.
-            // Full-resolution original camera JPEGs (> 1920 px, e.g. 24 MP) are downscaled to 720px
-            // to keep the chunk cache compact (< 2 GB for 10k JPEGs) and avoid allocating 96 MB RGBA textures in WebKit.
+            // Direct-store for compact standard JPEGs (<= target_px and <= 1.5 MB):
+            // Avoids decoding and re-compressing already-small JPEGs, while downscaling
+            // larger JPEGs (e.g. 1600px–6000px) to target_px (720px for grid, 160px for micro)
+            // to keep the chunk cache compact and avoid oversized RGBA textures in WebKit.
             if is_jpeg && _file_size > 0 && _file_size <= 1_500_000 {
                 if let Ok(data) = std::fs::read(path) {
                     let is_compact = parse_jpeg_dimensions(&data)
-                        .map(|(w, h)| w.max(h) <= 1920)
+                        .map(|(w, h)| w.max(h) <= target_px as usize)
                         .unwrap_or(false);
 
                     if is_compact {
@@ -645,7 +656,7 @@ pub fn get_preview_jpeg_with_orient_and_hints(
         if is_jpeg && _file_size > 0 && _file_size <= 1_500_000 {
             if let Ok(data) = std::fs::read(path) {
                 let is_compact = parse_jpeg_dimensions(&data)
-                    .map(|(w, h)| w.max(h) <= 1920)
+                    .map(|(w, h)| w.max(h) <= target_px as usize)
                     .unwrap_or(false);
 
                 if is_compact {

@@ -36,6 +36,12 @@
       "desc": "Choose between Lightroom standard and darktable-compatible keyboard shortcuts.",
       "lightroom": "Lightroom (Standard)",
       "darktable": "darktable"
+    },
+    "stackDefaultMaster": {
+      "title": "Default Preview for RAW+JPEG Stacks",
+      "desc": "Chooses which variant is shown first in Grid, Filmstrip, Loupe, and Fullscreen (developed subfolder derivatives before camera JPEG). Press J in Loupe view at any time to cycle variants.",
+      "raw": "RAW (Default)",
+      "jpeg": "JPEG / Derivative"
     }
   },
   "gps": {

@@ -5,9 +5,10 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { LibraryImage, useLibraryStore } from '../../../../stores/libraryStore';
 import { useLibraryUIStore } from '../../../../stores/libraryUIStore';
+import { useSettingsStore } from '../../../../stores/settingsStore';
 import { ZoomableImage } from '../ZoomableImage';
 import { FilmstripBar } from './FilmstripBar';
-import { getRrImageUrl, isRawFilename, isVideoFilename } from '../../../../utils/image';
+import { getRrImageUrl, getPreferredStackVariantIndex, isRawFilename, isVideoFilename } from '../../../../utils/image';
 
 export interface LoupeViewerProps {
   activeImage: LibraryImage | undefined;
@@ -39,6 +40,7 @@ export const LoupeViewer = React.memo(function LoupeViewer({
   const scanState = useLibraryStore((s) => s.scanState);
   const activeStackVariantIndex = useLibraryUIStore((s) => s.activeStackVariantIndex);
   const setActiveStackVariantIndex = useLibraryUIStore((s) => s.setActiveStackVariantIndex);
+  const stackDefaultMaster = useSettingsStore((s) => s.stackDefaultMaster);
   const isZoomed = loupeScale > 0;
 
   const [leftCount, setLeftCount] = useState<number>(0);
@@ -86,10 +88,10 @@ export const LoupeViewer = React.memo(function LoupeViewer({
     setRightCount(0);
   }, [activeImageIndex]);
 
-  // Reset active stack variant index to 0 when active image changes
+  // Reset active stack variant index to the configured default master when active image or setting changes
   useEffect(() => {
-    setActiveStackVariantIndex(0);
-  }, [activeImageIndex, activeImage?.path, setActiveStackVariantIndex]);
+    setActiveStackVariantIndex(getPreferredStackVariantIndex(activeImage, stackDefaultMaster));
+  }, [activeImageIndex, activeImage?.path, stackDefaultMaster, setActiveStackVariantIndex]);
 
   // Debounce preloading and viewport image (100ms) so rapid key repeat skips intermediate frames,
   // while human culling rhythm (~300-800ms) displays immediately and preloads into RAM cache
@@ -116,19 +118,22 @@ export const LoupeViewer = React.memo(function LoupeViewer({
     const leftPaths: string[] = [];
     const rightPaths: string[] = [];
 
+    const getWarmPath = (item: LibraryImage) =>
+      item.stackMembers?.[getPreferredStackVariantIndex(item, stackDefaultMaster)]?.path ?? item.path;
+
     if (isNext) {
       // Look ahead +1 to +5 in forward direction
       for (let offset = 1; offset <= 5; offset++) {
         const idx = idx0 + offset;
         if (idx < displayedImages.length) {
           const item = displayedImages[idx];
-          if (item) rightPaths.push(item.path);
+          if (item) rightPaths.push(getWarmPath(item));
         }
       }
       // Backward buffer of 1 image
       if (idx0 > 0) {
         const left = displayedImages[idx0 - 1];
-        if (left) leftPaths.push(left.path);
+        if (left) leftPaths.push(getWarmPath(left));
       }
     } else {
       // Look ahead -1 to -5 in backward direction
@@ -136,13 +141,13 @@ export const LoupeViewer = React.memo(function LoupeViewer({
         const idx = idx0 - offset;
         if (idx >= 0) {
           const item = displayedImages[idx];
-          if (item) leftPaths.push(item.path);
+          if (item) leftPaths.push(getWarmPath(item));
         }
       }
       // Forward buffer of 1 image
       if (idx0 < displayedImages.length - 1) {
         const right = displayedImages[idx0 + 1];
-        if (right) rightPaths.push(right.path);
+        if (right) rightPaths.push(getWarmPath(right));
       }
     }
 
@@ -171,7 +176,7 @@ export const LoupeViewer = React.memo(function LoupeViewer({
     return () => {
       warmupTokenRef.current = Date.now();
     };
-  }, [debouncedActiveIndex, activeImageIndex, displayedImages, scanState]);
+  }, [debouncedActiveIndex, activeImageIndex, displayedImages, scanState, stackDefaultMaster]);
 
   // Debounced image for the heavy main Loupe viewport to avoid intermediate thrashing during rapid navigation
   const safeDebouncedIndex = displayedImages.length > 0 
