@@ -36,6 +36,13 @@ fn extract_query_param<T: std::str::FromStr>(query: &str, full_str: &str, key: &
     None
 }
 
+#[tauri::command]
+fn set_app_language_cmd(app: tauri::AppHandle, lang: String) -> Result<(), String> {
+    let menu = menu::build_menu(&app, &lang).map_err(|e| e.to_string())?;
+    app.set_menu(menu).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 /// Opens the disk cache in `cache_dir` as the global cache and applies the size limit.
 fn open_disk_cache(
     cache_dir: &std::path::Path,
@@ -203,7 +210,7 @@ pub fn run() {
                 let _ = window.set_theme(Some(tauri::Theme::Dark));
             }
             let handle = app.handle();
-            if let Ok(menu) = menu::build_menu(handle) {
+            if let Ok(menu) = menu::build_menu(handle, "en") {
                 app.set_menu(menu)?;
             }
 
@@ -243,6 +250,11 @@ pub fn run() {
                     let _ = app.emit("navigate-view", "library");
                 } else if event.id() == "view_settings" {
                     let _ = app.emit("navigate-view", "settings");
+                } else if event.id() == "quit_app" {
+                    rapidready_core::chunk_cache::shutdown_global_chunk_cache(
+                        std::time::Duration::from_millis(500),
+                    );
+                    app.exit(0);
                 }
             });
             Ok(())
@@ -552,7 +564,8 @@ pub fn run() {
             commands::cancel_sidecar_sync,
             commands::set_active_viewport_folder,
             commands::set_active_viewport_paths,
-            commands::start_archive_thumbnailing
+            commands::start_archive_thumbnailing,
+            set_app_language_cmd
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

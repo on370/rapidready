@@ -27,7 +27,7 @@ import { useCollectionsStore } from "./stores/collectionsStore";
 import "./App.css";
 
 function App() {
-  const { t } = useTranslation('settings');
+  const { t, i18n } = useTranslation('settings');
   const startupView = useSettingsStore(state => state.startupView);
   const { activeView, setActiveView } = useNavigationStore();
 
@@ -38,6 +38,11 @@ function App() {
     invoke("set_sidecar_mode_cmd", { mode: sidecarMode || "rrdata" }).catch(console.error);
     invoke("show_main_window").catch(() => {});
   }, []);
+
+  useEffect(() => {
+    const lang = i18n.resolvedLanguage || i18n.language || "en";
+    invoke("set_app_language_cmd", { lang }).catch(() => {});
+  }, [i18n.language, i18n.resolvedLanguage]);
 
   // Check for updates on startup after 3.5s (allowing splashscreen to dismiss first)
   useEffect(() => {

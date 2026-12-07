@@ -2,23 +2,33 @@ use tauri::AppHandle;
 use tauri::menu::{Menu, Submenu, MenuItem, PredefinedMenuItem};
 
 #[cfg(target_os = "linux")]
-pub fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+pub fn build_menu(app: &AppHandle, lang: &str) -> tauri::Result<Menu<tauri::Wry>> {
+    let is_de = lang.to_ascii_lowercase().starts_with("de");
+
     let view_settings = MenuItem::with_id(
         app,
         "view_settings",
-        "Settings",
+        if is_de { "Einstellungen…" } else { "Settings…" },
         true,
         Some("CmdOrCtrl+,"),
     )?;
 
+    let quit_item = MenuItem::with_id(
+        app,
+        "quit_app",
+        if is_de { "Beenden" } else { "Quit" },
+        true,
+        Some("CmdOrCtrl+Q"),
+    )?;
+
     let file_menu = Submenu::with_items(
         app,
-        "File",
+        if is_de { "Datei" } else { "File" },
         true,
         &[
             &view_settings,
             &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::quit(app, None)?,
+            &quit_item,
         ],
     )?;
 
@@ -33,14 +43,14 @@ pub fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let view_library = MenuItem::with_id(
         app,
         "view_library",
-        "Library",
+        if is_de { "Bibliothek" } else { "Library" },
         true,
         Some("CmdOrCtrl+2"),
     )?;
 
     let view_menu = Submenu::with_items(
         app,
-        "View",
+        if is_de { "Ansicht" } else { "View" },
         true,
         &[
             &view_import,
@@ -51,7 +61,7 @@ pub fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let help_item = MenuItem::with_id(
         app,
         "open_help",
-        "RapidReady Help",
+        if is_de { "RapidReady-Hilfe" } else { "RapidReady Help" },
         true,
         Some("CmdOrCtrl+Shift+?"),
     )?;
@@ -59,7 +69,7 @@ pub fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let start_tour_item = MenuItem::with_id(
         app,
         "start_guided_tour",
-        "Start Guided Tour...",
+        if is_de { "Geführte Tour starten…" } else { "Start Guided Tour..." },
         true,
         None::<&str>,
     )?;
@@ -67,7 +77,7 @@ pub fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let check_updates_help_item = MenuItem::with_id(
         app,
         "check_updates_help",
-        "Check for Updates...",
+        if is_de { "Nach Updates suchen…" } else { "Check for Updates..." },
         true,
         None::<&str>,
     )?;
@@ -75,14 +85,14 @@ pub fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let about_help_item = MenuItem::with_id(
         app,
         "open_about_help",
-        "About RapidReady",
+        if is_de { "Über RapidReady" } else { "About RapidReady" },
         true,
         None::<&str>,
     )?;
 
     let help_menu = Submenu::with_items(
         app,
-        "Help",
+        if is_de { "Hilfe" } else { "Help" },
         true,
         &[
             &help_item,
@@ -105,11 +115,13 @@ pub fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
 }
 
 #[cfg(not(target_os = "linux"))]
-pub fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+pub fn build_menu(app: &AppHandle, lang: &str) -> tauri::Result<Menu<tauri::Wry>> {
+    let is_de = lang.to_ascii_lowercase().starts_with("de");
+
     let about_item = MenuItem::with_id(
         app,
         "open_about",
-        "About RapidReady",
+        if is_de { "Über RapidReady" } else { "About RapidReady" },
         true,
         None::<&str>,
     )?;
@@ -117,7 +129,7 @@ pub fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let check_updates_item = MenuItem::with_id(
         app,
         "check_updates",
-        "Check for Updates...",
+        if is_de { "Nach Updates suchen…" } else { "Check for Updates..." },
         true,
         None::<&str>,
     )?;
@@ -130,37 +142,43 @@ pub fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
             &about_item,
             &check_updates_item,
             &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::services(app, None)?,
+            &PredefinedMenuItem::services(app, if is_de { Some("Dienste") } else { None })?,
             &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::hide(app, None)?,
-            &PredefinedMenuItem::hide_others(app, None)?,
-            &PredefinedMenuItem::show_all(app, None)?,
+            &PredefinedMenuItem::hide(app, if is_de { Some("RapidReady ausblenden") } else { None })?,
+            &PredefinedMenuItem::hide_others(app, if is_de { Some("Andere ausblenden") } else { None })?,
+            &PredefinedMenuItem::show_all(app, if is_de { Some("Alle einblenden") } else { None })?,
             &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::quit(app, None)?,
+            &PredefinedMenuItem::quit(app, if is_de { Some("RapidReady beenden") } else { None })?,
         ],
     )?;
 
+    let file_title = if is_de {
+        if cfg!(target_os = "macos") { "Ablage" } else { "Datei" }
+    } else {
+        "File"
+    };
+
     let file_menu = Submenu::with_items(
         app,
-        "File",
+        file_title,
         true,
         &[
-            &PredefinedMenuItem::close_window(app, None)?,
+            &PredefinedMenuItem::close_window(app, if is_de { Some("Fenster schließen") } else { None })?,
         ],
     )?;
 
     let edit_menu = Submenu::with_items(
         app,
-        "Edit",
+        if is_de { "Bearbeiten" } else { "Edit" },
         true,
         &[
-            &PredefinedMenuItem::undo(app, None)?,
-            &PredefinedMenuItem::redo(app, None)?,
+            &PredefinedMenuItem::undo(app, if is_de { Some("Widerrufen") } else { None })?,
+            &PredefinedMenuItem::redo(app, if is_de { Some("Wiederholen") } else { None })?,
             &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::cut(app, None)?,
-            &PredefinedMenuItem::copy(app, None)?,
-            &PredefinedMenuItem::paste(app, None)?,
-            &PredefinedMenuItem::select_all(app, None)?,
+            &PredefinedMenuItem::cut(app, if is_de { Some("Ausschneiden") } else { None })?,
+            &PredefinedMenuItem::copy(app, if is_de { Some("Kopieren") } else { None })?,
+            &PredefinedMenuItem::paste(app, if is_de { Some("Einsetzen") } else { None })?,
+            &PredefinedMenuItem::select_all(app, if is_de { Some("Alles auswählen") } else { None })?,
         ],
     )?;
 
@@ -175,7 +193,7 @@ pub fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let view_library = MenuItem::with_id(
         app,
         "view_library",
-        "Library",
+        if is_de { "Bibliothek" } else { "Library" },
         true,
         Some("CmdOrCtrl+2"),
     )?;
@@ -183,14 +201,14 @@ pub fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let view_settings = MenuItem::with_id(
         app,
         "view_settings",
-        "Settings",
+        if is_de { "Einstellungen…" } else { "Settings…" },
         true,
         Some("CmdOrCtrl+,"),
     )?;
 
     let view_menu = Submenu::with_items(
         app,
-        "View",
+        if is_de { "Ansicht" } else { "View" },
         true,
         &[
             &view_import,
@@ -198,25 +216,35 @@ pub fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
             &PredefinedMenuItem::separator(app)?,
             &view_settings,
             &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::fullscreen(app, None)?,
+            &PredefinedMenuItem::fullscreen(app, if is_de { Some("Vollbild ein/aus") } else { None })?,
         ],
     )?;
 
+    let minimize_label = if is_de {
+        if cfg!(target_os = "macos") {
+            Some("Im Dock ablegen")
+        } else {
+            Some("Minimieren")
+        }
+    } else {
+        None
+    };
+
     let window_menu = Submenu::with_items(
         app,
-        "Window",
+        if is_de { "Fenster" } else { "Window" },
         true,
         &[
-            &PredefinedMenuItem::minimize(app, None)?,
+            &PredefinedMenuItem::minimize(app, minimize_label)?,
             &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::bring_all_to_front(app, None)?,
+            &PredefinedMenuItem::bring_all_to_front(app, if is_de { Some("Alle nach vorne bringen") } else { None })?,
         ],
     )?;
 
     let help_item = MenuItem::with_id(
         app,
         "open_help",
-        "RapidReady Help",
+        if is_de { "RapidReady-Hilfe" } else { "RapidReady Help" },
         true,
         Some("CmdOrCtrl+Shift+?"),
     )?;
@@ -224,7 +252,7 @@ pub fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let start_tour_item = MenuItem::with_id(
         app,
         "start_guided_tour",
-        "Start Guided Tour...",
+        if is_de { "Geführte Tour starten…" } else { "Start Guided Tour..." },
         true,
         None::<&str>,
     )?;
@@ -232,7 +260,7 @@ pub fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let check_updates_help_item = MenuItem::with_id(
         app,
         "check_updates_help",
-        "Check for Updates...",
+        if is_de { "Nach Updates suchen…" } else { "Check for Updates..." },
         true,
         None::<&str>,
     )?;
@@ -240,14 +268,14 @@ pub fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let about_help_item = MenuItem::with_id(
         app,
         "open_about_help",
-        "About RapidReady",
+        if is_de { "Über RapidReady" } else { "About RapidReady" },
         true,
         None::<&str>,
     )?;
 
     let help_menu = Submenu::with_items(
         app,
-        "Help",
+        if is_de { "Hilfe" } else { "Help" },
         true,
         &[
             &help_item,
