@@ -40,56 +40,117 @@ function useSmoothedEta(
   bytes: number,
   isScanning: boolean,
   t: (key: string, options?: any) => string,
-  activeScanId?: number
+  activeScanId?: number,
+  phase?: string
 ): EtaStats {
   const samplesRef = useRef<Array<{ time: number; done: number; bytes: number }>>([]);
+  const phaseStartTimeRef = useRef<number | null>(null);
+  const phaseStartDoneRef = useRef<number>(0);
+  const smoothedRateRef = useRef<number | null>(null);
+  const lastEtaUpdateRef = useRef<number>(0);
+  const lastEtaTextRef = useRef<string | null>(null);
+  const pausedAtRef = useRef<number | null>(null);
   const prevScanIdRef = useRef<number | undefined>(activeScanId);
+  const prevPhaseRef = useRef<string | undefined>(phase);
   const [etaInfo, setEtaInfo] = useState<EtaStats>({ etaText: null, itemsPerSec: 0, mbPerSec: 0 });
 
   useEffect(() => {
-    if (prevScanIdRef.current !== activeScanId) {
+    if (prevScanIdRef.current !== activeScanId || prevPhaseRef.current !== phase) {
       samplesRef.current = [];
+      phaseStartTimeRef.current = null;
+      phaseStartDoneRef.current = 0;
+      smoothedRateRef.current = null;
+      lastEtaUpdateRef.current = 0;
+      lastEtaTextRef.current = null;
+      pausedAtRef.current = null;
       prevScanIdRef.current = activeScanId;
+      prevPhaseRef.current = phase;
       setEtaInfo({ etaText: null, itemsPerSec: 0, mbPerSec: 0 });
     }
-  }, [activeScanId]);
+  }, [activeScanId, phase]);
 
   useEffect(() => {
     if (!isScanning) {
+      if (pausedAtRef.current === null && phaseStartTimeRef.current !== null) {
+        pausedAtRef.current = Date.now();
+      }
       return;
     }
 
     const now = Date.now();
     const samples = samplesRef.current;
+
+    // Exclude paused wall-clock duration from phase elapsed time and rolling window samples
+    if (pausedAtRef.current !== null) {
+      const pausedDelta = Math.max(0, now - pausedAtRef.current);
+      pausedAtRef.current = null;
+      if (phaseStartTimeRef.current !== null) {
+        phaseStartTimeRef.current += pausedDelta;
+      }
+      for (const s of samples) {
+        s.time += pausedDelta;
+      }
+      if (lastEtaUpdateRef.current > 0) {
+        lastEtaUpdateRef.current += pausedDelta;
+      }
+    }
+
+    if (phaseStartTimeRef.current === null) {
+      phaseStartTimeRef.current = now;
+      phaseStartDoneRef.current = done;
+    }
+
     samples.push({ time: now, done, bytes });
 
-    // Keep samples within a rolling 8-second window for responsive yet smoothed estimation,
-    // preserving at least one older reference point if long-running files (e.g. video) exceed 8s
+    // Keep samples within a rolling 20-second window for responsive yet smoothed estimation,
+    // preserving at least one older reference point if long-running files (e.g. video) exceed 20s
     while (
       samples.length > 2 &&
-      now - samples[0].time > 8000 &&
+      now - samples[0].time > 20000 &&
       samples[1].done < done
     ) {
       samples.shift();
     }
 
-    // Require at least 0.8 seconds of sample history for an accurate rate
+    const phaseElapsedSec = Math.max(0, (now - phaseStartTimeRef.current) / 1000);
+    const phaseDoneDelta = Math.max(0, done - phaseStartDoneRef.current);
+    const overallRate = phaseElapsedSec > 0 ? phaseDoneDelta / phaseElapsedSec : 0;
+
     const oldest = samples[0];
     const durationSec = (now - oldest.time) / 1000;
+    const recentRate =
+      durationSec >= 0.8 && samples.length >= 2
+        ? Math.max(0, done - oldest.done) / durationSec
+        : 0;
+    const bytesPerSec =
+      durationSec >= 0.8 && samples.length >= 2
+        ? Math.max(0, bytes - oldest.bytes) / durationSec
+        : 0;
+    const mbPerSec = bytesPerSec / (1024 * 1024);
 
-    if (durationSec >= 0.8 && samples.length >= 2) {
-      const deltaDone = Math.max(0, done - oldest.done);
-      const deltaBytes = Math.max(0, bytes - oldest.bytes);
+    const blendedRate =
+      overallRate > 0 && recentRate > 0
+        ? 0.65 * overallRate + 0.35 * recentRate
+        : overallRate > 0
+          ? overallRate
+          : recentRate;
 
-      if (deltaDone > 0) {
-        const itemsPerSec = deltaDone / durationSec;
-        const bytesPerSec = deltaBytes / durationSec;
-        const mbPerSec = bytesPerSec / (1024 * 1024);
+    if (blendedRate > 0) {
+      const smoothedRate =
+        smoothedRateRef.current === null
+          ? blendedRate
+          : smoothedRateRef.current * 0.8 + blendedRate * 0.2;
+      smoothedRateRef.current = smoothedRate;
 
-        let etaText: string | null = null;
-        if (totalKnown && total > done) {
+      const warmupPassed =
+        (phaseElapsedSec >= 3.0 && phaseDoneDelta >= 5) ||
+        (phaseElapsedSec >= 5.0 && phaseDoneDelta >= 2);
+
+      let etaText: string | null = lastEtaTextRef.current;
+      if (totalKnown && total > done && warmupPassed && smoothedRate > 0) {
+        if (lastEtaTextRef.current === null || now - lastEtaUpdateRef.current >= 1500) {
           const remainingItems = total - done;
-          const etaSeconds = remainingItems / itemsPerSec;
+          const etaSeconds = remainingItems / smoothedRate;
 
           if (etaSeconds < 60) {
             etaText = t('loading.etaLessThanOneMin', 'weniger als 1 Min. verbleibend');
@@ -103,10 +164,16 @@ function useSmoothedEta(
               ? t('loading.etaHoursMinutes', { hours, mins, defaultValue: `ca. ${hours} Std. ${mins} Min. verbleibend` })
               : t('loading.etaHours', { hours, defaultValue: `ca. ${hours} Std. verbleibend` });
           }
-        }
 
-        setEtaInfo({ etaText, itemsPerSec, mbPerSec });
+          lastEtaTextRef.current = etaText;
+          lastEtaUpdateRef.current = now;
+        }
+      } else if (totalKnown && total <= done) {
+        etaText = null;
+        lastEtaTextRef.current = null;
       }
+
+      setEtaInfo({ etaText, itemsPerSec: smoothedRate, mbPerSec });
     }
   }, [done, total, totalKnown, bytes, isScanning, t]);
 
@@ -160,7 +227,8 @@ export function ArchiveScanBanner({ onRestartScan }: ArchiveScanBannerProps) {
     currentBytes,
     scanState === 'scanning',
     t,
-    activeScanId ?? undefined
+    activeScanId ?? undefined,
+    phase
   );
 
   // Only show banner if there are images in the grid and a scan is active, paused, stopped, or completed

@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import { HardDrive, FolderOpen, FolderInput, RotateCcw, RefreshCw, Trash2, AlertTriangle, ChevronDown } from "lucide-react";
 import { useDialogStore } from "../../../stores/dialogStore";
+import { useLibraryStore } from "../../../stores/libraryStore";
 import { CacheMigrationStatus, formatCacheBytes as formatBytes } from "../../ui/CacheMigrationNotice";
 
 interface CacheStats {
@@ -39,11 +40,14 @@ const LIMIT_CHOICES_GB = [5, 10, 25, 50, 100, 250, 500];
  * Settings → Disk cache: where thumbnails and previews of the archive are kept, how big that cache
  * may get, and clearing it.
  */
-export function CacheSettingsCard() {
+export function CacheSettingsCard({ isActive = true }: { isActive?: boolean }) {
   const { t } = useTranslation("settings");
   const [info, setInfo] = useState<CacheSettingsInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const scanState = useLibraryStore((s) => s.scanState);
+  const wasActiveRef = useRef(isActive);
+  const prevScanStateRef = useRef(scanState);
 
   const refresh = useCallback(async () => {
     try {
@@ -69,6 +73,20 @@ export function CacheSettingsCard() {
       unlistenMigration.then((u) => u());
     };
   }, [refresh]);
+
+  useEffect(() => {
+    if (isActive && !wasActiveRef.current) {
+      refresh();
+    }
+    wasActiveRef.current = isActive;
+  }, [isActive, refresh]);
+
+  useEffect(() => {
+    if (isActive && prevScanStateRef.current === "scanning" && scanState !== "scanning") {
+      refresh();
+    }
+    prevScanStateRef.current = scanState;
+  }, [isActive, scanState, refresh]);
 
   const run = async (action: () => Promise<CacheSettingsInfo | void>) => {
     setBusy(true);

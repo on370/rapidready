@@ -87,7 +87,7 @@ function EditableItem({
   );
 }
 
-export function SettingsView() {
+export function SettingsView({ isActive = true }: { isActive?: boolean }) {
   const { t, i18n } = useTranslation('settings');
   const { t: tOnboarding } = useTranslation('onboarding');
   const { invertScrollZoom, setInvertScrollZoom } = useLibraryUIStore();
@@ -441,7 +441,7 @@ export function SettingsView() {
 
         {/* Disk cache: location, size limit, clear */}
         <div id="settings-cache" className="scroll-mt-6">
-          <CacheSettingsCard />
+          <CacheSettingsCard isActive={isActive} />
         </div>
 
         {/* Data Safety & File Operations */}

@@ -368,7 +368,7 @@ function App() {
         <ToolsView />
       </div>
       <div className={`flex-1 flex flex-col h-full min-h-0 ${activeView === "settings" ? "" : "hidden"}`}>
-        <SettingsView />
+        <SettingsView isActive={activeView === "settings"} />
       </div>
       <HelpModal />
       <AboutModal />

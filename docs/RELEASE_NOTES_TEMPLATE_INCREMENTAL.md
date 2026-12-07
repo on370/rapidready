@@ -5,7 +5,7 @@
   - Key Achievements: NUR (!) für die aktuelle Version {{VERSION}}, nur 1 kurzer Satz/Statement pro Punkt.
   - "What's New Since v{{BASE_VERSION}}": Inkrementelle Gesamtzusammenfassung ab {{BASE_VERSION}} bis {{VERSION}}.
   - Keine "hausgemachten" Entwicklungs-Zwischenfehler erwähnen; nur echte Features & echte Bugfixes.
-  - Installationshinweise für macOS + Windows immer unverändert beibehalten (nur {{VERSION}} ersetzen).
+  - Installationshinweise für macOS, Windows + Linux immer unverändert beibehalten (nur {{VERSION}} ersetzen).
 -->
 
 ## RapidReady v{{VERSION}} — {{HEADLINE_KEYWORDS}}
@@ -45,3 +45,18 @@
 1. Download the setup executable (`RapidReady_{{VERSION}}_x64-setup.exe`).
 2. Run the installer (user-level install, no admin rights required).
 3. **SmartScreen Note:** Click **More info** → **Run anyway** if Windows SmartScreen prompts for an unsigned open-source binary.
+
+#### Linux (`AppImage` / `.deb` / `.rpm`)
+- **AppImage (Universal):** Download `RapidReady_{{VERSION}}_amd64.AppImage`, make it executable, and run it:
+  ```bash
+  chmod +x RapidReady_{{VERSION}}_amd64.AppImage
+  ./RapidReady_{{VERSION}}_amd64.AppImage
+  ```
+- **Debian / Ubuntu (`.deb`):**
+  ```bash
+  sudo apt install ./RapidReady_{{VERSION}}_amd64.deb
+  ```
+- **Fedora / openSUSE (`.rpm`):**
+  ```bash
+  sudo dnf install ./RapidReady-{{VERSION}}-1.x86_64.rpm
+  ```

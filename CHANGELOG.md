@@ -5,6 +5,26 @@ All notable changes to RapidReady will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.6] - 2026-12-07
+
+Feature, performance, and UX release introducing a configurable disk cache location and LRU size limit, 720 px grid thumbnail downscaling (~8–10× smaller caches), a configurable RAW+JPEG stack default master, additive `Ctrl/Cmd+Shift+Click` range selection, a Settings navigation sidebar with scroll-spy, live bilingual native menus, and Linux GTK menu & import-log fixes.
+
+### Added & Improved
+- **Configurable Disk Cache Location & Size Limit (PR #15 by @LoganNVegna, closes #47) (`cache_settings.rs`, `chunk_cache.rs`, `drives.rs`, `CacheSettingsCard.tsx`, `HelpArchive.tsx`):**
+  - Move the local thumbnail/preview cache from the system drive to any fast internal drive (network drives/NAS are automatically blocked) with free-space verification.
+  - Choose between **Move existing cache** (runs asynchronously in the background after restart while RapidReady stays usable) or **Start with an empty cache**.
+  - Set a **Maximum Cache Size** (1–500 GB or Unlimited) with automatic LRU eviction (oldest large previews first, then oldest thumbnail chunks) and a 1-click **Clear cache** action (photos and sidecars remain 100% untouched).
+  - Documented the new Disk Cache settings in the bilingual In-App Help (*Archive & Cache*).
+- **720 px Grid Thumbnail Downscaling (#48) (`thumbnail/mod.rs`, `thumbnail/tests.rs`):** Grid thumbnails (`scale < 100`) are now consistently downscaled to `<= 720 px` based on actual pixel dimensions (not only payloads `> 1.5 MB`), shrinking disk/RAM cache size by ~8–10× and speeding up WebKitGTK compositing on Linux/NVIDIA, while preserving full sensor resolution in Loupe View and 100% Zoom (`scale >= 100`).
+- **Configurable Default Master for RAW+JPEG Stacks (#59) (`settingsStore.ts`, `image.ts`, `SettingsView.tsx`, `GridThumbnailItem.tsx`, `FilmstripThumbnailItem.tsx`, `LoupeViewer.tsx`, `FullscreenViewer.tsx`, `LibraryCenter.tsx`):** Added *Settings → General → Default Preview for RAW+JPEG Stacks* (`RAW (Default)` vs. `JPEG / Derivative`) so Grid, Filmstrip, Inspector, Loupe View, and Fullscreen can default to developed subfolder derivatives or companion JPEGs, with a cyan grid badge and instant cycling via `J` in Loupe View.
+- **Additive Range Selection with `Ctrl+Shift+Click` / `Cmd+Shift+Click` (PR #21 by @LoganNVegna) (`selection.ts`, `selection.test.ts`, `LibraryCenter.tsx`, `useLibraryShortcuts.ts`):** Added a path-based selection anchor that survives filtering and sorting, enabling `Ctrl/Cmd+Shift+Click` to add a contiguous range to the existing multi-selection.
+- **Settings Navigation Sidebar & Help Search Polish (`SettingsNavSidebar.tsx`, `SettingsView.tsx`, `HelpModal.tsx`):** Added a sticky left-hand **Sections** table of contents with scroll-spy in *Settings* (including *Language*, *Disk Cache*, *Sidecars & RAW*, etc.), and updated In-App Help search to automatically switch to the first matching article as you type.
+
+### Fixed
+- **Linux `File → Quit` & Live Bilingual Native Menu (`menu.rs`, `lib.rs`, `App.tsx`):** Replaced `PredefinedMenuItem::quit` on Linux with an explicit `Quit` (`Ctrl+Q`) menu item that flushes open chunk-cache handles before exiting, and added live DE/EN localization for the native Tauri application menu across macOS, Windows, and Linux.
+- **Import Log Auto-Scroll (thanks to @sebastian-xyz / #58) (`ImportExecuteStep.tsx`):** Constrained the import log container height and added automatic scrolling to the latest entry during large imports.
+- **Cache & Platform Robustness (`drives.rs`, `chunk_cache.rs`):** Stripped Windows verbatim path prefixes (`\\?\`) in `mount_key` for drive free-space matching and isolated the Unix chunk-eviction unit test using `UF_IMMUTABLE` (`chflags`) on macOS and an atomic test hook on Linux.
+
 ## [0.6.5] - 2026-11-29
 
 Feature, data-safety, and Linux release adding full Canon `.CR3` EXIF & capture date support, Loupe Click-to-Zoom & Keep Zoom Lock, collision-safe import planning, bounded RAM/disk preview caches, `.rrdata` corruption protection, complete EN/DE i18n parity, and `.deb`/`.rpm` Linux packaging alongside NVIDIA WebKitGTK auto-fix.
