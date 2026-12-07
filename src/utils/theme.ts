@@ -1,3 +1,5 @@
+import { invoke } from '@tauri-apps/api/core';
+
 export type ThemeMode = 'dark' | 'light' | 'system';
 
 export type ResolvedTheme = 'dark' | 'light';
@@ -12,10 +14,13 @@ export function resolveTheme(mode: ThemeMode): ResolvedTheme {
 /**
  * Applies the theme to <html data-theme="..."> and (for 'system') keeps it in
  * sync with the OS-level prefers-color-scheme. Returns an unsubscribe function.
+ * Also syncs the native window titlebar via the `set_window_theme` command.
  */
 export function applyTheme(mode: ThemeMode): () => void {
   const apply = () => {
-    document.documentElement.dataset.theme = resolveTheme(mode);
+    const resolved = resolveTheme(mode);
+    document.documentElement.dataset.theme = resolved;
+    invoke('set_window_theme', { theme: resolved }).catch(() => {});
   };
   apply();
 

@@ -400,7 +400,7 @@ export function ZoomableImage({ src, previewSrc, alt, onContextMenu, resetZoomKe
             <span className="font-mono text-xs text-txt-primary truncate" title={alt}>
               {alt}
             </span>
-            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase tracking-wider bg-hi-10 text-white/90 border border-hi-15 shrink-0">
+            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase tracking-wider bg-black/60 text-white/90 border border-hi-15 shrink-0">
               {extension}
             </span>
           </div>

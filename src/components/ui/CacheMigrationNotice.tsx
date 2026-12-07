@@ -78,7 +78,7 @@ export function CacheMigrationNotice() {
 
   return (
     <div
-      className="fixed bottom-12 left-6 z-[390] w-80 rounded-lg border border-app-border bg-neutral-900/95 backdrop-blur-md shadow-2xl p-3 text-xs text-neutral-200"
+      className="fixed bottom-12 left-6 z-[390] w-80 rounded-lg border border-app-border bg-app-overlay/95 backdrop-blur-md shadow-2xl p-3 text-xs text-txt-primary"
       data-cache-migration
     >
       <div className="flex items-start gap-2">

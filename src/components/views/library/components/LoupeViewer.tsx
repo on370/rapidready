@@ -485,11 +485,11 @@ export const LoupeViewer = React.memo(function LoupeViewer({
                   {displayedVariant.name.split('.').pop()?.toUpperCase() || 'VID'}
                 </span>
               ) : isRaw ? (
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold tracking-wide bg-hi-10 text-white/95 border border-hi-20">
+                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold tracking-wide bg-black/60 text-white/95 border border-hi-20">
                   RAW
                 </span>
               ) : (
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold tracking-wide bg-hi-10 text-white/95 border border-hi-20">
+                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold tracking-wide bg-black/60 text-white/95 border border-hi-20">
                   {displayedVariant.name.split('.').pop()?.toUpperCase() || 'JPG'}
                 </span>
               )
@@ -501,7 +501,7 @@ export const LoupeViewer = React.memo(function LoupeViewer({
             <>
               {displayedVariant?.is_monochrome_sensor ? (
                 <span 
-                  className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] bg-hi-10 border border-hi-15 text-white/90 font-medium"
+                  className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] bg-black/60 border border-hi-15 text-white/90 font-medium"
                   title={t('inspector.monoSensorTooltip', 'Hardware-Monochromsensor. Das RAW enthält native Schwarz-Weiß-Sensordaten ohne Farbfilter.')}
                 >
                   <Camera className="w-3 h-3 text-white/80" />
