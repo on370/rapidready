@@ -105,6 +105,17 @@ export function HelpModal() {
           'scan',
           'caching',
           'cache',
+          'disk cache',
+          'festplatten-cache',
+          'speicherort',
+          'location',
+          'limit',
+          'size',
+          'größe',
+          'clear',
+          'leeren',
+          'move',
+          'verschieben',
           'nas',
           'ssd',
           'thumbnails',
@@ -363,6 +374,13 @@ export function HelpModal() {
     const active = sections.find((s) => s.id === activeSection);
     return active ? active.component : HelpShortcuts;
   }, [sections, activeSection]);
+
+  // Auto-switch to the first matching section when search filters out the current one
+  useEffect(() => {
+    if (filteredSections.length > 0 && !filteredSections.some((s) => s.id === activeSection)) {
+      setActiveSection(filteredSections[0].id);
+    }
+  }, [filteredSections, activeSection]);
 
   // Keyboard navigation: Cmd+?, F1, Escape, ArrowUp/Down for article scroll, ArrowLeft/Right for section switch
   useEffect(() => {

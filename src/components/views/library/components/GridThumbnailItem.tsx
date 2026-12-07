@@ -83,7 +83,9 @@ export const GridThumbnailItem = React.memo(function GridThumbnailItem({
           displayLabel = label;
         }
       }
-      stackBadgeText = `RAW + ${displayLabel}`;
+      stackBadgeText = stackDefaultMaster === 'jpeg'
+        ? `${displayLabel} + RAW`
+        : `RAW + ${displayLabel}`;
     } else {
       const exts = labels.length > 0
         ? labels.map((lbl) => {
@@ -92,7 +94,9 @@ export const GridThumbnailItem = React.memo(function GridThumbnailItem({
           })
         : img.stackMembers.slice(1).map((m) => m.name.split('.').pop()?.toUpperCase() || 'JPG');
       const uniqueExts = Array.from(new Set(exts));
-      if (uniqueExts.length === 1) {
+      if (stackDefaultMaster === 'jpeg') {
+        stackBadgeText = `${uniqueExts.join('/')} + RAW`;
+      } else if (uniqueExts.length === 1) {
         stackBadgeText = `RAW +${numJpegs} ${uniqueExts[0]}`;
       } else {
         stackBadgeText = `RAW +${numJpegs} ${uniqueExts.join('/')}`;
@@ -200,7 +204,11 @@ export const GridThumbnailItem = React.memo(function GridThumbnailItem({
           <span 
             title={stackTooltip}
             style={isStacked ? { maxWidth: `${maxPillWidth}px` } : undefined}
-            className="px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold tracking-wide bg-black/85 text-white border border-accent/50 shadow-sm backdrop-blur-xs pointer-events-auto cursor-help inline-block max-w-full truncate whitespace-nowrap align-bottom"
+            className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold tracking-wide bg-black/85 shadow-sm backdrop-blur-xs pointer-events-auto cursor-help inline-block max-w-full truncate whitespace-nowrap align-bottom border ${
+              stackDefaultMaster === 'jpeg'
+                ? 'text-cyan-300 border-cyan-400/40'
+                : 'text-white border-accent/50'
+            }`}
           >
             {stackBadgeText}
           </span>

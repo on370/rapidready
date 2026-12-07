@@ -5,7 +5,7 @@ import { ContextMenu } from "./ContextMenu";
 import { ArchiveConnectingOverlay } from "./components/ArchiveConnectingOverlay";
 import { ArchiveScanBanner } from "./components/ArchiveScanBanner";
 import { invoke } from "@tauri-apps/api/core";
-import { normalizePath, isRawFilename, isVideoFilename } from "../../../utils/image";
+import { normalizePath, getPreferredStackVariantIndex, isRawFilename, isVideoFilename } from "../../../utils/image";
 import { getTopLevelSelectedPaths } from "./LibraryLeftSidebar";
 import { resolveAnchorIndex, computeRangeSelection } from "../../../utils/selection";
 
@@ -20,7 +20,7 @@ import { useLibraryUIStore } from "../../../stores/libraryUIStore";
 import { useToastStore } from "../../../stores/toastStore";
 import { useDialogStore } from "../../../stores/dialogStore";
 import { useCollectionsStore, findAlbumById } from "../../../stores/collectionsStore";
-import { openInConfiguredRawDeveloper } from "../../../stores/settingsStore";
+import { useSettingsStore, openInConfiguredRawDeveloper } from "../../../stores/settingsStore";
 import { FolderHeart, Download, ArrowDownAZ, X } from "lucide-react";
 
 const numericCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
@@ -718,12 +718,24 @@ export function LibraryCenter({
     }
   }, [displayedImages, activeImageIndex, safeActiveIndex, setActiveImageIndex, setSelectedPaths, viewMode, setViewMode, selectedPaths]);
 
-  // In Grid or Fullscreen mode, keep activeDisplayedImage synced to activeImage
+  // In Grid or Fullscreen mode, keep activeDisplayedImage synced to activeImage (respecting stackDefaultMaster)
+  const stackDefaultMaster = useSettingsStore((s) => s.stackDefaultMaster);
   useEffect(() => {
     if (viewMode !== 'loupe') {
-      useLibraryStore.getState().setActiveDisplayedImage(activeImage ?? null);
+      if (activeImage?.stackMembers && activeImage.stackMembers.length > 1) {
+        const prefIdx = getPreferredStackVariantIndex(activeImage, stackDefaultMaster);
+        const masterMember = activeImage.stackMembers[prefIdx] || activeImage;
+        useLibraryStore.getState().setActiveDisplayedImage({
+          ...masterMember,
+          culling: activeImage.culling,
+          stackMembers: activeImage.stackMembers,
+          stackSubfolderLabels: activeImage.stackSubfolderLabels,
+        });
+      } else {
+        useLibraryStore.getState().setActiveDisplayedImage(activeImage ?? null);
+      }
     }
-  }, [viewMode, activeImage]);
+  }, [viewMode, activeImage, stackDefaultMaster]);
 
   const expandWithStackMembers = useCallback((paths: string[]): string[] => {
     if (!stackRawJpeg) return paths;

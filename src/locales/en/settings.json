@@ -233,5 +233,19 @@
       "confirmMessage": "This deletes {{size}} of cached thumbnails and previews. They are rebuilt from your original files as you browse, which is slow for archives on hard drives or a NAS.",
       "confirmButton": "Clear cache"
     }
+  },
+  "nav": {
+    "title": "Sections",
+    "language": "Language",
+    "locations": "Archive Locations",
+    "presets": "Import Presets",
+    "general": "General",
+    "sidecar": "Sidecars & RAW",
+    "editorial": "Metadata & Rights",
+    "cache": "Disk Cache",
+    "safety": "Data Safety",
+    "gps": "Map / GPS",
+    "updates": "Updates",
+    "tour": "Guided Tour"
   }
 }

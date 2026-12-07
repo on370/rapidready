@@ -233,5 +233,19 @@
       "confirmMessage": "Damit werden {{size}} an Vorschaubildern und Vorschauen gelöscht. Sie werden beim Durchblättern aus deinen Originaldateien neu erstellt, was bei Archiven auf Festplatten oder einem NAS langsam ist.",
       "confirmButton": "Cache leeren"
     }
+  },
+  "nav": {
+    "title": "Bereiche",
+    "language": "Sprache",
+    "locations": "Archiv-Standorte",
+    "presets": "Import-Presets",
+    "general": "Allgemein",
+    "sidecar": "Sidecars & RAW",
+    "editorial": "Metadaten & Rechte",
+    "cache": "Festplatten-Cache",
+    "safety": "Datensicherheit",
+    "gps": "Karte / GPS",
+    "updates": "Updates",
+    "tour": "Geführte Tour"
   }
 }

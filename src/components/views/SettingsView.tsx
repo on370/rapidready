@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Settings, Folder, Plus, Globe, Settings2, Trash2, Edit2, Check, MapPin, Sparkles, RefreshCw, ArrowUpRight, CheckCircle2, AlertCircle, ChevronDown, Compass, ShieldAlert } from "lucide-react";
+import { Settings, Folder, Plus, Globe, Settings2, Trash2, Edit2, Check, MapPin, Sparkles, RefreshCw, ArrowUpRight, CheckCircle2, AlertCircle, ChevronDown, Compass, ShieldAlert, FileCode2, Copyright, HardDrive } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -13,6 +13,7 @@ import buildInfo from "../../build-info.json";
 import { SidecarSettingsCard } from "./settings/SidecarSettingsCard";
 import { EditorialSettingsCard } from "./settings/EditorialSettingsCard";
 import { CacheSettingsCard } from "./settings/CacheSettingsCard";
+import { SettingsNavSidebar } from "./settings/SettingsNavSidebar";
 
 
 function EditableItem({ 
@@ -126,10 +127,82 @@ export function SettingsView() {
     }
   };
 
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const clickLockUntilRef = useRef<number>(0);
+  const [activeSection, setActiveSection] = useState<string>('settings-language');
+
+  const navSections = [
+    { id: 'settings-language', label: t('nav.language'), icon: <Globe className="w-3.5 h-3.5" /> },
+    { id: 'settings-locations', label: t('nav.locations'), icon: <Folder className="w-3.5 h-3.5" /> },
+    { id: 'settings-presets', label: t('nav.presets'), icon: <Settings2 className="w-3.5 h-3.5" /> },
+    { id: 'settings-general', label: t('nav.general'), icon: <Settings className="w-3.5 h-3.5" /> },
+    { id: 'settings-sidecar', label: t('nav.sidecar'), icon: <FileCode2 className="w-3.5 h-3.5" /> },
+    { id: 'settings-editorial', label: t('nav.editorial'), icon: <Copyright className="w-3.5 h-3.5" /> },
+    { id: 'settings-cache', label: t('nav.cache'), icon: <HardDrive className="w-3.5 h-3.5" /> },
+    { id: 'settings-safety', label: t('nav.safety'), icon: <ShieldAlert className="w-3.5 h-3.5" /> },
+    { id: 'settings-gps', label: t('nav.gps'), icon: <MapPin className="w-3.5 h-3.5" /> },
+    { id: 'settings-updates', label: t('nav.updates'), icon: <Sparkles className="w-3.5 h-3.5" /> },
+    { id: 'settings-tour', label: t('nav.tour'), icon: <Compass className="w-3.5 h-3.5" /> },
+  ];
+
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
+    const sectionIds = [
+      'settings-language',
+      'settings-locations',
+      'settings-presets',
+      'settings-general',
+      'settings-sidecar',
+      'settings-editorial',
+      'settings-cache',
+      'settings-safety',
+      'settings-gps',
+      'settings-updates',
+      'settings-tour',
+    ];
+
+    const handleScroll = () => {
+      if (Date.now() < clickLockUntilRef.current) return;
+      if (container.scrollTop + container.clientHeight >= container.scrollHeight - 24) {
+        setActiveSection(sectionIds[sectionIds.length - 1]);
+        return;
+      }
+      const containerTop = container.getBoundingClientRect().top;
+      let current = sectionIds[0];
+      for (const id of sectionIds) {
+        const el = document.getElementById(id);
+        if (el && el.getBoundingClientRect().top - containerTop <= 120) {
+          current = id;
+        }
+      }
+      setActiveSection(current);
+    };
+
+    container.addEventListener('scroll', handleScroll, { passive: true });
+    return () => container.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  const handleSelectSection = (id: string) => {
+    clickLockUntilRef.current = Date.now() + 750;
+    setActiveSection(id);
+    const target = document.getElementById(id);
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   return (
-    <div className="flex-1 overflow-auto">
-      <div className="max-w-2xl mx-auto p-8 space-y-6">
-        <div className="flex items-center justify-between mb-2">
+    <div className="flex-1 flex min-h-0 overflow-hidden">
+      <SettingsNavSidebar
+        sections={navSections}
+        activeId={activeSection}
+        onSelect={handleSelectSection}
+      />
+      <div ref={scrollContainerRef} className="flex-1 overflow-y-auto">
+        <div className="max-w-2xl mx-auto p-8 space-y-6">
+        <div id="settings-language" className="scroll-mt-6 flex items-center justify-between mb-2">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-2xl bg-app-card border border-app-border flex items-center justify-center">
               <Settings className="w-6 h-6 text-txt-secondary" />
@@ -156,7 +229,7 @@ export function SettingsView() {
         </div>
 
         {/* Archive Locations Section */}
-        <div className="bg-app-card border border-app-border rounded-xl overflow-hidden">
+        <div id="settings-locations" className="scroll-mt-6 bg-app-card border border-app-border rounded-xl overflow-hidden">
           <div className="px-5 py-3 border-b border-app-border">
             <h3 className="text-sm font-semibold text-txt-primary">{t('locations.title')}</h3>
             <p className="text-xs text-txt-secondary mt-0.5">{t('locations.subtitle')}</p>
@@ -195,7 +268,7 @@ export function SettingsView() {
         </div>
 
         {/* Import Presets Section */}
-        <div className="bg-app-card border border-app-border rounded-xl overflow-hidden">
+        <div id="settings-presets" className="scroll-mt-6 bg-app-card border border-app-border rounded-xl overflow-hidden">
           <div className="px-5 py-3 border-b border-app-border">
             <h3 className="text-sm font-semibold text-txt-primary">{t('presets.title')}</h3>
             <p className="text-xs text-txt-secondary mt-0.5">{t('presets.subtitle')}</p>
@@ -238,7 +311,7 @@ export function SettingsView() {
         </div>
 
         {/* General Settings */}
-        <div className="bg-app-card border border-app-border rounded-xl overflow-hidden">
+        <div id="settings-general" className="scroll-mt-6 bg-app-card border border-app-border rounded-xl overflow-hidden">
           <div className="px-5 py-3 border-b border-app-border">
             <h3 className="text-sm font-semibold text-txt-primary">{t('general.title')}</h3>
           </div>
@@ -357,16 +430,22 @@ export function SettingsView() {
         </div>
 
         {/* Sidecar Format & Coexistence (.rrdata / .xmp) */}
-        <SidecarSettingsCard />
+        <div id="settings-sidecar" className="scroll-mt-6">
+          <SidecarSettingsCard />
+        </div>
 
         {/* Standard Metadata & Copyright (Editorial) */}
-        <EditorialSettingsCard />
+        <div id="settings-editorial" className="scroll-mt-6">
+          <EditorialSettingsCard />
+        </div>
 
         {/* Disk cache: location, size limit, clear */}
-        <CacheSettingsCard />
+        <div id="settings-cache" className="scroll-mt-6">
+          <CacheSettingsCard />
+        </div>
 
         {/* Data Safety & File Operations */}
-        <div className="bg-app-card border border-app-border rounded-xl overflow-hidden">
+        <div id="settings-safety" className="scroll-mt-6 bg-app-card border border-app-border rounded-xl overflow-hidden">
           <div className="px-5 py-3 border-b border-app-border flex items-center justify-between">
             <div className="flex items-center gap-2">
               <ShieldAlert className="w-4 h-4 text-txt-secondary" />
@@ -417,7 +496,7 @@ export function SettingsView() {
         </div>
 
         {/* View GPS Location in */}
-        <div className="bg-app-card border border-app-border rounded-xl overflow-hidden">
+        <div id="settings-gps" className="scroll-mt-6 bg-app-card border border-app-border rounded-xl overflow-hidden">
           <div className="px-5 py-3 border-b border-app-border flex items-center justify-between">
             <div>
               <h3 className="text-sm font-semibold text-txt-primary flex items-center gap-2">
@@ -459,7 +538,7 @@ export function SettingsView() {
         </div>
 
         {/* Software Updates Section */}
-        <div className="bg-app-card border border-app-border rounded-xl overflow-hidden">
+        <div id="settings-updates" className="scroll-mt-6 bg-app-card border border-app-border rounded-xl overflow-hidden">
           <div className="px-5 py-3 border-b border-app-border flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-txt-secondary" />
@@ -566,7 +645,7 @@ export function SettingsView() {
         </div>
 
         {/* Guided Tour Section */}
-        <div className="bg-app-card border border-app-border rounded-xl overflow-hidden">
+        <div id="settings-tour" className="scroll-mt-6 bg-app-card border border-app-border rounded-xl overflow-hidden">
           <div className="px-5 py-4 flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-lg bg-accent/10 border border-accent/20 flex items-center justify-center flex-shrink-0">
@@ -591,6 +670,7 @@ export function SettingsView() {
         </div>
 
         </div>
+      </div>
     </div>
   );
 }
