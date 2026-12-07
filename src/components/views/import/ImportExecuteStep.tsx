@@ -40,6 +40,14 @@ export function ImportExecuteStep({ onReset }: ImportExecuteStepProps) {
   const [isOpeningRapidRaw, setIsOpeningRapidRaw] = useState(false);
   
   const hasStarted = useRef(false);
+  const logScrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = logScrollRef.current;
+    if (el) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [logs]);
   
   const { scannedFiles, destinationDirectory, directoryTemplate, setScannedFiles, setSourceDirectory } = useImportStore();
   const { setActiveView } = useNavigationStore();
@@ -363,12 +371,15 @@ export function ImportExecuteStep({ onReset }: ImportExecuteStepProps) {
             </div>
 
             {/* Log Area */}
-            <div className="w-full flex-1 bg-app-card border border-app-border rounded-xl overflow-hidden flex flex-col" style={{ minHeight: '150px' }}>
-              <div className="px-3 py-2 border-b border-app-border flex items-center gap-2">
+            <div className="w-full h-60 flex-shrink-0 bg-app-card border border-app-border rounded-xl overflow-hidden flex flex-col">
+              <div className="px-3 py-2 border-b border-app-border flex items-center gap-2 flex-shrink-0">
                 <Terminal className="w-3.5 h-3.5 text-txt-tertiary" />
                 <span className="text-xs font-medium text-txt-secondary">{t('execute.importLog')}</span>
               </div>
-              <div className="flex-1 overflow-auto p-3 space-y-1 font-mono text-[11px] text-txt-tertiary flex flex-col">
+              <div
+                ref={logScrollRef}
+                className="flex-1 min-h-0 overflow-y-auto p-3 space-y-1 font-mono text-[11px] text-txt-tertiary flex flex-col"
+              >
                 {logs.map((log, i) => (
                   <div key={i} className={`log-entry ${i === logs.length - 1 && !log.endsWith('OK') ? 'text-txt-primary' : ''}`}>{log}</div>
                 ))}
