@@ -10,6 +10,26 @@ pub use crate::culling_xmp::{
 
 pub const TAG_PICK: &str = "rr:pick";
 pub const TAG_REJECT: &str = "rr:reject";
+/// RapidRAW (and RapidRoom) keep the colour label as a `color:<name>` tag in `tags`.
+pub const COLOR_TAG_PREFIX: &str = "color:";
+
+/// The label name in a RapidRAW colour tag, `color:<name>` or (as older RapidReady saves wrote it)
+/// `user:color:<name>`. `None` for any other tag.
+fn color_label_in_tag(tag: &str) -> Option<&str> {
+    let tag = tag.trim();
+    let tag = tag.strip_prefix("user:").unwrap_or(tag);
+    let prefix = tag.get(..COLOR_TAG_PREFIX.len())?;
+    if !prefix.eq_ignore_ascii_case(COLOR_TAG_PREFIX) {
+        return None;
+    }
+    let name = tag[COLOR_TAG_PREFIX.len()..].trim();
+    (!name.is_empty()).then_some(name)
+}
+
+/// True for RapidRAW's own unprefixed `color:<name>` tag.
+fn is_native_color_tag(tag: &str) -> bool {
+    !tag.trim().starts_with("user:") && color_label_in_tag(tag).is_some()
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
@@ -78,6 +98,12 @@ pub struct CullingState {
     pub rating: u8,       // 0 to 5
     #[serde(default)]
     pub color: Option<String>,
+    /// Set by a command that changes the rating for the user (set or cleared). Saves then write
+    /// `"rating_is_explicit": true` to `.rrdata`; RapidRoom uses it to let a rating the user
+    /// chose, including 0, override the camera's in-file rating (RapidRAW ignores it). Never
+    /// read from disk; other saves leave the stored field as it is.
+    #[serde(skip)]
+    pub rating_set_by_user: bool,
     #[serde(default)]
     pub tags: Vec<String>,
     #[serde(default)]
@@ -220,10 +246,26 @@ pub fn parse_sidecar_json(contents: &str) -> CullingState {
             state.rating = r.min(5) as u8;
         }
 
-        // 2. Color (if present)
-        if let Some(c) = val.get("color").and_then(|v| v.as_str()) {
-            state.color = Some(c.to_string());
-        }
+        // 2. Color: RapidRAW's `color:<name>` tag first (RapidRAW edits only the tag, so a
+        //    top-level field can be stale), then the top-level field, then the
+        //    `user:color:<name>` form older RapidReady saves left behind
+        let tag_strs: Vec<&str> = val
+            .get("tags")
+            .and_then(|v| v.as_array())
+            .map(|a| a.iter().filter_map(|t| t.as_str()).collect())
+            .unwrap_or_default();
+        let top_level = val
+            .get("color")
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|c| !c.is_empty());
+        state.color = tag_strs
+            .iter()
+            .filter(|t| is_native_color_tag(t))
+            .find_map(|t| color_label_in_tag(t))
+            .or(top_level)
+            .or_else(|| tag_strs.iter().find_map(|t| color_label_in_tag(t)))
+            .map(str::to_string);
 
         // 3. Orientation override (1, 3, 6, 8)
         if let Some(o) = val.get("orientation").and_then(|v| v.as_u64()) {
@@ -261,6 +303,8 @@ pub fn parse_sidecar_json(contents: &str) -> CullingState {
                         if !has_explicit_flag_key {
                             state.flag = Some(-1);
                         }
+                    } else if color_label_in_tag(s).is_some() {
+                        // The colour label, read above; not an ordinary tag
                     } else {
                         let clean = s.strip_prefix("user:").unwrap_or(s);
                         if !clean.is_empty() && !clean_tags.iter().any(|t| t == clean) {
@@ -353,6 +397,7 @@ pub fn rrdata_needs_flag_migration(rr_path: &Path) -> bool {
                         && trimmed != TAG_REJECT
                         && !trimmed.starts_with("user:")
                         && !trimmed.starts_with("ai:")
+                        && !is_native_color_tag(trimmed)
                     {
                         return true;
                     }
@@ -415,8 +460,11 @@ pub fn write_sidecar_rrdata(original_path: &Path, state: &CullingState) -> anyho
         obj.insert("version".to_string(), serde_json::json!(1));
     }
 
-    // 2. Patch rating
+    // 2. Patch rating, and mark it as the user's when a command set or cleared it
     obj.insert("rating".to_string(), serde_json::json!(state.rating));
+    if state.rating_set_by_user {
+        obj.insert("rating_is_explicit".to_string(), serde_json::json!(true));
+    }
 
     // 3. If adjustments does not exist, initialize with null (RapidRAW format)
     if !obj.contains_key("adjustments") {
@@ -425,12 +473,23 @@ pub fn write_sidecar_rrdata(original_path: &Path, state: &CullingState) -> anyho
 
     // 4. Clean tags (strip legacy rr:pick / rr:reject, format with "user:" prefix) and write native "flag" field
     let had_tags_array = matches!(obj.get("tags"), Some(serde_json::Value::Array(_)));
-    let updated_tags: Vec<String> = state
+    let mut updated_tags: Vec<String> = state
         .tags
         .iter()
         .filter(|s| *s != TAG_PICK && *s != TAG_REJECT && !s.trim().is_empty())
+        .filter(|s| color_label_in_tag(s).is_none())
         .map(|s| format_rrdata_tag(s))
         .collect();
+    // RapidRAW reads the label only from a `color:<name>` tag, so keep exactly one, matching
+    // the label; clearing or changing the label drops the old tag
+    if let Some(c) = state
+        .color
+        .as_deref()
+        .map(str::trim)
+        .filter(|c| !c.is_empty())
+    {
+        updated_tags.insert(0, format!("{}{}", COLOR_TAG_PREFIX, c));
+    }
 
     match state.flag {
         Some(1) => {
@@ -455,7 +514,12 @@ pub fn write_sidecar_rrdata(original_path: &Path, state: &CullingState) -> anyho
     }
 
     // 5. Update color if provided
-    if let Some(ref c) = state.color {
+    if let Some(c) = state
+        .color
+        .as_deref()
+        .map(str::trim)
+        .filter(|c| !c.is_empty())
+    {
         obj.insert("color".to_string(), serde_json::json!(c));
     } else if obj.contains_key("color") {
         obj.remove("color");
@@ -1425,5 +1489,183 @@ mod rrdata_safety_tests {
         let v: serde_json::Value = serde_json::from_str(&fs::read_to_string(get_sidecar_path(&img)).unwrap()).unwrap();
         assert_eq!(v["rating"], 3);
         let _ = fs::remove_dir_all(&dir);
+    }
+}
+
+/// Round trips with RapidRAW/RapidRoom: the colour label they keep as a `color:<name>` tag, and
+/// the `rating_is_explicit` marker RapidRoom uses to tell a cleared rating from an untouched one.
+#[cfg(test)]
+mod rapidraw_interop_tests {
+    use super::*;
+
+    fn setup(
+        name: &str,
+        sidecar_contents: Option<&str>,
+    ) -> (std::path::PathBuf, std::path::PathBuf) {
+        let dir = std::env::temp_dir().join(format!("rr_interop_{}_{}", name, std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let img = dir.join("DSC00042.ARW");
+        fs::write(&img, b"raw").unwrap();
+        if let Some(c) = sidecar_contents {
+            fs::write(get_sidecar_path(&img), c).unwrap();
+        }
+        (dir, img)
+    }
+
+    fn saved(img: &Path) -> serde_json::Value {
+        serde_json::from_str(&fs::read_to_string(get_sidecar_path(img)).unwrap()).unwrap()
+    }
+
+    fn reload(img: &Path) -> CullingState {
+        parse_sidecar_json(&fs::read_to_string(get_sidecar_path(img)).unwrap())
+    }
+
+    #[test]
+    fn rapidraw_color_tag_is_read_as_the_label() {
+        let s = parse_sidecar_json(r#"{"rating":2,"tags":["user:trip","color:green"]}"#);
+        assert_eq!(s.color.as_deref(), Some("green"));
+        assert_eq!(s.tags, vec!["trip"]);
+
+        // the form older RapidReady saves left behind
+        let s = parse_sidecar_json(r#"{"tags":["user:color:purple","user:trip"]}"#);
+        assert_eq!(s.color.as_deref(), Some("purple"));
+        assert_eq!(s.tags, vec!["trip"]);
+
+        // RapidRAW's own tag comes first: RapidRAW edits only the tag, so the top-level field
+        // may be stale. The top-level field still wins over the older prefixed form.
+        let s = parse_sidecar_json(r#"{"tags":["user:color:purple","color:green"]}"#);
+        assert_eq!(s.color.as_deref(), Some("green"));
+        let s = parse_sidecar_json(r#"{"color":"blue","tags":["color:green"]}"#);
+        assert_eq!(s.color.as_deref(), Some("green"));
+        assert!(s.tags.is_empty());
+        let s = parse_sidecar_json(r#"{"color":"blue","tags":["user:color:green"]}"#);
+        assert_eq!(s.color.as_deref(), Some("blue"));
+        assert!(s.tags.is_empty());
+
+        // prefix case and whitespace; an empty name is no label
+        let s = parse_sidecar_json(r#"{"tags":[" Color: red ","color:"]}"#);
+        assert_eq!(s.color.as_deref(), Some("red"));
+        assert_eq!(s.tags, vec!["color:"]);
+    }
+
+    #[test]
+    fn rapidraw_label_survives_a_save_and_follows_changes() {
+        let (dir, img) = setup(
+            "label",
+            Some(
+                r#"{"version":1,"rating":2,"adjustments":{"exposure":0.5},"tags":["user:trip","color:green"]}"#,
+            ),
+        );
+
+        // A flag-only save keeps the label where RapidRAW reads it, once, and never as a user tag
+        let mut state = reload(&img);
+        state.flag = Some(1);
+        write_sidecar_rrdata(&img, &state).unwrap();
+        let v = saved(&img);
+        assert_eq!(v["tags"], serde_json::json!(["color:green", "user:trip"]));
+        assert_eq!(v["color"], "green");
+        assert_eq!(v["adjustments"]["exposure"], 0.5);
+        assert_eq!(reload(&img).color.as_deref(), Some("green"));
+        assert_eq!(reload(&img).tags, vec!["trip"]);
+
+        // Changing the label replaces the tag
+        let mut state = reload(&img);
+        state.color = Some("red".to_string());
+        write_sidecar_rrdata(&img, &state).unwrap();
+        assert_eq!(
+            saved(&img)["tags"],
+            serde_json::json!(["color:red", "user:trip"])
+        );
+        assert_eq!(saved(&img)["color"], "red");
+
+        // Clearing it removes both, so RapidRAW shows no label either
+        let mut state = reload(&img);
+        state.color = None;
+        write_sidecar_rrdata(&img, &state).unwrap();
+        let v = saved(&img);
+        assert_eq!(v["tags"], serde_json::json!(["user:trip"]));
+        assert!(v.get("color").is_none());
+        assert_eq!(reload(&img).color, None);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn clearing_the_label_removes_an_old_prefixed_label_tag() {
+        let (dir, img) = setup(
+            "prefixed",
+            Some(r#"{"version":1,"rating":0,"tags":["user:color:green","user:trip"]}"#),
+        );
+        let mut state = reload(&img);
+        assert_eq!(state.color.as_deref(), Some("green"));
+        state.color = None;
+        write_sidecar_rrdata(&img, &state).unwrap();
+        assert_eq!(saved(&img)["tags"], serde_json::json!(["user:trip"]));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn color_tag_does_not_need_migration() {
+        let (dir, img) = setup(
+            "migration",
+            Some(r#"{"version":1,"flag":null,"tags":["color:red","user:x","ai:dog"]}"#),
+        );
+        assert!(!rrdata_needs_flag_migration(&get_sidecar_path(&img)));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn rating_is_explicit_only_when_the_user_sets_it() {
+        // Setting a rating marks it, on a new file too
+        let (dir, img) = setup("explicit_new", None);
+        let set = CullingState {
+            rating: 3,
+            rating_set_by_user: true,
+            ..Default::default()
+        };
+        write_sidecar_rrdata(&img, &set).unwrap();
+        assert_eq!(saved(&img)["rating"], 3);
+        assert_eq!(saved(&img)["rating_is_explicit"], true);
+
+        // A flag-only save does not, even when the rating it carries came from an XMP sidecar
+        // and differs from the one in the .rrdata
+        let (dir2, img2) = setup(
+            "explicit_xmp",
+            Some(r#"{"version":1,"rating":0,"adjustments":null}"#),
+        );
+        let from_xmp = CullingState {
+            rating: 4,
+            flag: Some(1),
+            ..Default::default()
+        };
+        write_sidecar_rrdata(&img2, &from_xmp).unwrap();
+        assert_eq!(saved(&img2)["rating"], 4);
+        assert!(saved(&img2).get("rating_is_explicit").is_none());
+
+        // Clearing a rating marks the 0 as the user's...
+        let (dir3, img3) = setup(
+            "explicit_clear",
+            Some(r#"{"version":1,"rating":2,"adjustments":null}"#),
+        );
+        let mut state = reload(&img3);
+        state.rating = 0;
+        state.rating_set_by_user = true;
+        write_sidecar_rrdata(&img3, &state).unwrap();
+        assert_eq!(saved(&img3)["rating"], 0);
+        assert_eq!(saved(&img3)["rating_is_explicit"], true);
+
+        // ...and later saves that leave the rating alone keep the marker
+        let mut state = reload(&img3);
+        assert!(
+            !state.rating_set_by_user,
+            "the marker is never read back into the state"
+        );
+        state.color = Some("yellow".to_string());
+        write_sidecar_rrdata(&img3, &state).unwrap();
+        assert_eq!(saved(&img3)["rating_is_explicit"], true);
+
+        for d in [dir, dir2, dir3] {
+            let _ = fs::remove_dir_all(&d);
+        }
     }
 }

@@ -71,6 +71,7 @@ pub async fn set_culling_state(
     // Read existing
     let mut state = rapidready_core::culling::read_sidecar(&p);
     state.flag = flag;
+    state.rating_set_by_user = rating != state.rating;
     state.rating = rating;
     state.color = if let Some(ref c) = color {
         if c == "none" || c.is_empty() {
@@ -122,6 +123,7 @@ pub async fn set_culling_state_batch(
             }
             if let Some(r) = rating {
                 state.rating = r;
+                state.rating_set_by_user = true;
             }
             if let Some(ref c) = color {
                 if c == "none" || c.is_empty() {
