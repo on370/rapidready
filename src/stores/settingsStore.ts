@@ -67,6 +67,11 @@ interface SettingsState {
   launchSystem: boolean;
   openRapidRaw: boolean;
   startupView: 'import' | 'library';
+  rememberLastFolder: boolean;
+  lastActiveFolder: { rootPath: string; folderPath: string } | null;
+  lastActiveImagePath: { rootPath: string; path: string } | null;
+  rememberLastViewMode: boolean;
+  lastLibraryViewMode: 'grid' | 'loupe' | 'fullscreen';
   lastLibraryPath: string | null;
   gpsMapProvider: 'google' | 'osm';
   locations: ArchiveLocation[];
@@ -108,6 +113,11 @@ interface SettingsState {
   setLaunchSystem: (val: boolean) => void;
   setOpenRapidRaw: (val: boolean) => void;
   setStartupView: (val: 'import' | 'library') => void;
+  setRememberLastFolder: (val: boolean) => void;
+  setLastActiveFolder: (val: { rootPath: string; folderPath: string } | null) => void;
+  setLastActiveImagePath: (val: { rootPath: string; path: string } | null) => void;
+  setRememberLastViewMode: (val: boolean) => void;
+  setLastLibraryViewMode: (val: 'grid' | 'loupe' | 'fullscreen') => void;
   setLastLibraryPath: (val: string | null) => void;
   setGpsMapProvider: (val: 'google' | 'osm') => void;
   setShortcutPreset: (val: 'lightroom' | 'darktable') => void;
@@ -135,6 +145,11 @@ export const useSettingsStore = create<SettingsState>()(
       launchSystem: false,
       openRapidRaw: false,
       startupView: 'library',
+      rememberLastFolder: false,
+      lastActiveFolder: null,
+      lastActiveImagePath: null,
+      rememberLastViewMode: false,
+      lastLibraryViewMode: 'grid',
       lastLibraryPath: null,
       gpsMapProvider: 'google',
       locations: [],
@@ -174,6 +189,11 @@ export const useSettingsStore = create<SettingsState>()(
       setLaunchSystem: (launchSystem) => set({ launchSystem }),
       setOpenRapidRaw: (openRapidRaw) => set({ openRapidRaw }),
       setStartupView: (startupView) => set({ startupView }),
+      setRememberLastFolder: (rememberLastFolder) => set({ rememberLastFolder }),
+      setLastActiveFolder: (lastActiveFolder) => set({ lastActiveFolder }),
+      setLastActiveImagePath: (lastActiveImagePath) => set({ lastActiveImagePath }),
+      setRememberLastViewMode: (rememberLastViewMode) => set({ rememberLastViewMode }),
+      setLastLibraryViewMode: (lastLibraryViewMode) => set({ lastLibraryViewMode }),
       setTheme: (theme) => set({ theme }),
       setSidebarExpanded: (sidebarExpanded) => set({ sidebarExpanded }),
       setLastLibraryPath: (lastLibraryPath) => set({ lastLibraryPath }),

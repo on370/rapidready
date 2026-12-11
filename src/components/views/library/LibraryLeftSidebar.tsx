@@ -671,6 +671,38 @@ export function LibraryLeftSidebar() {
     const allKnown = store.discoveredFolders;
     return (store.images.length > 0 || allKnown.size > 0) ? buildTree(store.images, store.rootPath, allKnown) : null;
   });
+
+  // Auto-expand ancestor folders when activeFolderPath is restored or selected
+  useEffect(() => {
+    if (!activeFolderPath || !tree) return;
+    const targetNorm = normalizePath(activeFolderPath);
+    const ancestors: string[] = [];
+    const findAncestors = (node: TreeNode): boolean => {
+      if (normalizePath(node.path) === targetNorm) {
+        return true;
+      }
+      for (const child of Object.values(node.children)) {
+        if (findAncestors(child)) {
+          ancestors.push(node.path);
+          return true;
+        }
+      }
+      return false;
+    };
+    if (findAncestors(tree) && ancestors.length > 0) {
+      setExpandedMap((prev) => {
+        let changed = false;
+        const next = { ...prev };
+        for (const p of ancestors) {
+          if (next[p] !== true) {
+            next[p] = true;
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    }
+  }, [activeFolderPath, tree]);
   const lastTreeUpdateRef = useRef<number>(0);
   const throttleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 

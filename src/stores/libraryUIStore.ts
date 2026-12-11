@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { useSettingsStore } from './settingsStore';
 
 const resetOsFullscreenIfActive = async () => {
   try {
@@ -229,30 +230,38 @@ const getSavedStackRawJpeg = (): boolean => {
 export const useLibraryUIStore = create<LibraryUIStore>((set) => ({
   viewMode: 'grid',
   previousViewMode: 'grid',
-  setViewMode: (mode) => set((state) => {
-    if (mode === 'fullscreen') {
+  setViewMode: (mode) => {
+    useSettingsStore.getState().setLastLibraryViewMode(mode);
+    set((state) => {
+      if (mode === 'fullscreen') {
+        const prev = (state.viewMode === 'fullscreen' ? state.previousViewMode : state.viewMode) as 'grid' | 'loupe';
+        return {
+          viewMode: 'fullscreen',
+          previousViewMode: prev || 'grid',
+        };
+      } else {
+        resetOsFullscreenIfActive();
+        return {
+          viewMode: mode,
+          isSlideshowPlaying: false,
+        };
+      }
+    });
+  },
+  enterFullscreen: () => {
+    useSettingsStore.getState().setLastLibraryViewMode('fullscreen');
+    set((state) => {
       const prev = (state.viewMode === 'fullscreen' ? state.previousViewMode : state.viewMode) as 'grid' | 'loupe';
       return {
         viewMode: 'fullscreen',
         previousViewMode: prev || 'grid',
       };
-    } else {
-      resetOsFullscreenIfActive();
-      return {
-        viewMode: mode,
-        isSlideshowPlaying: false,
-      };
-    }
-  }),
-  enterFullscreen: () => set((state) => {
-    const prev = (state.viewMode === 'fullscreen' ? state.previousViewMode : state.viewMode) as 'grid' | 'loupe';
-    return {
-      viewMode: 'fullscreen',
-      previousViewMode: prev || 'grid',
-    };
-  }),
+    });
+  },
   exitFullscreen: () => {
     resetOsFullscreenIfActive();
+    const targetMode = useLibraryUIStore.getState().previousViewMode || 'grid';
+    useSettingsStore.getState().setLastLibraryViewMode(targetMode);
     set((state) => ({
       viewMode: state.previousViewMode || 'grid',
       isSlideshowPlaying: false,

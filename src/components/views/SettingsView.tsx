@@ -100,6 +100,8 @@ export function SettingsView({ isActive = true }: { isActive?: boolean }) {
     openRapidRaw, setOpenRapidRaw,
     */
     startupView, setStartupView,
+    rememberLastFolder, setRememberLastFolder,
+    rememberLastViewMode, setRememberLastViewMode,
     theme, setTheme,
     shortcutPreset, setShortcutPreset,
     stackDefaultMaster, setStackDefaultMaster,
@@ -403,6 +405,24 @@ export function SettingsView({ isActive = true }: { isActive?: boolean }) {
                 <p className="text-xs text-txt-tertiary">{t('general.startupView.desc')}</p>
               </div>
               <div className={`toggle-track ${startupView === 'import' ? 'on' : ''}`} onClick={() => setStartupView(startupView === 'import' ? 'library' : 'import')}>
+                <div className="toggle-knob"></div>
+              </div>
+            </div>
+            <div className="px-5 py-4 flex items-center justify-between">
+              <div>
+                <p className="text-sm text-txt-primary">{t('general.rememberLastFolder.title')}</p>
+                <p className="text-xs text-txt-tertiary">{t('general.rememberLastFolder.desc')}</p>
+              </div>
+              <div className={`toggle-track ${rememberLastFolder ? 'on' : ''}`} onClick={() => setRememberLastFolder(!rememberLastFolder)}>
+                <div className="toggle-knob"></div>
+              </div>
+            </div>
+            <div className="px-5 py-4 flex items-center justify-between">
+              <div>
+                <p className="text-sm text-txt-primary">{t('general.rememberLastViewMode.title')}</p>
+                <p className="text-xs text-txt-tertiary">{t('general.rememberLastViewMode.desc')}</p>
+              </div>
+              <div className={`toggle-track ${rememberLastViewMode ? 'on' : ''}`} onClick={() => setRememberLastViewMode(!rememberLastViewMode)}>
                 <div className="toggle-knob"></div>
               </div>
             </div>

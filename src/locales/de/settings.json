@@ -31,6 +31,14 @@
       "title": "Immer im Import-Modus starten",
       "desc": "Öffnet beim App-Start die Import-Ansicht anstelle der Bibliothek"
     },
+    "rememberLastFolder": {
+      "title": "Letzten Ordner & Foto merken",
+      "desc": "Öffnet nach dem Neustart automatisch wieder den zuletzt ausgewählten Unterordner und das aktive Foto."
+    },
+    "rememberLastViewMode": {
+      "title": "Letzte Bibliotheksansicht merken",
+      "desc": "Stellt nach dem Neustart die zuletzt genutzte Ansicht (Raster, Lupe oder Vollbildfenster) wieder her."
+    },
     "shortcutPreset": {
       "title": "Tastaturkürzel-Schema",
       "desc": "Wähle zwischen dem Lightroom-Standard oder darktable-kompatiblen Shortcuts.",

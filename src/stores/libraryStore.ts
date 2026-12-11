@@ -2,8 +2,56 @@ import { create } from 'zustand';
 import { invoke } from '@tauri-apps/api/core';
 import { normalizePath, normalizeSlash, foldPathCase } from '../utils/image';
 import { useLibraryUIStore } from './libraryUIStore';
+import { useSettingsStore } from './settingsStore';
 import { useToastStore } from './toastStore';
 import i18n from '../i18n';
+
+let hasRestoredInitialFolder = false;
+let hasRestoredInitialViewMode = false;
+
+function resolveRestoredFolderPath(
+  rootPath: string,
+  images: LibraryImage[],
+  discoveredFolders: Set<string>
+): string | null {
+  if (hasRestoredInitialFolder) return null;
+  hasRestoredInitialFolder = true;
+
+  const { rememberLastFolder, lastActiveFolder } = useSettingsStore.getState();
+  if (!rememberLastFolder || !lastActiveFolder) return null;
+  if (normalizePath(lastActiveFolder.rootPath) !== normalizePath(rootPath)) return null;
+
+  const targetNorm = normalizePath(lastActiveFolder.folderPath);
+  if (!targetNorm || targetNorm === normalizePath(rootPath)) return null;
+
+  for (const folder of discoveredFolders) {
+    if (normalizePath(folder) === targetNorm) {
+      return folder;
+    }
+  }
+  for (const img of images) {
+    const slash = img.path.replace(/\\/g, '/');
+    const lastIdx = slash.lastIndexOf('/');
+    if (lastIdx > 0) {
+      const parent = slash.slice(0, lastIdx);
+      if (normalizePath(parent) === targetNorm) {
+        return parent;
+      }
+    }
+  }
+  return null;
+}
+
+function restoreInitialViewModeIfNeeded(
+  hasImages: boolean,
+  preferredViewMode: 'grid' | 'loupe' | 'fullscreen' | null
+) {
+  if (hasRestoredInitialViewMode) return;
+  hasRestoredInitialViewMode = true;
+  if (preferredViewMode && preferredViewMode !== 'grid' && hasImages) {
+    useLibraryUIStore.getState().setViewMode(preferredViewMode);
+  }
+}
 
 export interface CullingState {
   flag: number | null; // 1 = Pick, -1 = Reject, null = Unrated
@@ -915,6 +963,10 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
     const scanId = nextScanCounter++;
     const currentImages = useLibraryStore.getState().images;
     const isContinuing = preserveExisting && currentImages.length > 0;
+    const { rememberLastViewMode, lastLibraryViewMode } = useSettingsStore.getState();
+    const initialTargetViewMode = !hasRestoredInitialViewMode && rememberLastViewMode
+      ? lastLibraryViewMode
+      : null;
 
     if (!isContinuing) {
       // Phase 1 (< 30 ms): Try loading cached metadata from local SQLite archive_catalog.db
@@ -934,12 +986,22 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
           const isFullyIndexed = cached.is_fully_indexed === true;
           const initialBytes = sorted.reduce((sum, img) => sum + (img.size || 0), 0);
 
-          useLibraryUIStore.getState().setViewMode('grid');
+          const restoredFolder = resolveRestoredFolderPath(path, sorted, nextFolders);
+          const effectiveFolder = restoredFolder || path;
+          if (restoredFolder) {
+            invoke('set_active_viewport_folder', { folderPath: restoredFolder }).catch(() => {});
+          }
+
+          if (hasRestoredInitialViewMode) {
+            useLibraryUIStore.getState().setViewMode('grid');
+          } else {
+            useLibraryUIStore.setState({ viewMode: 'grid', previousViewMode: 'grid', isSlideshowPlaying: false });
+          }
           set({
             activeScanId: scanId,
             rootPath: path,
-            activeFolderPath: path,
-            selectedFolderPaths: path ? new Set([normalizePath(path)]) : new Set(),
+            activeFolderPath: effectiveFolder,
+            selectedFolderPaths: effectiveFolder ? new Set([normalizePath(effectiveFolder)]) : new Set(),
             stagedDeleteFolderPaths: new Set(),
             discoveredFolders: nextFolders,
             viewMode: 'grid',
@@ -962,6 +1024,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
             images: sorted,
             imageIndexMap,
           });
+          restoreInitialViewModeIfNeeded(sorted.length > 0, initialTargetViewMode);
 
           if (isFullyIndexed) {
             // Phase 2: Start background delta-sync silently without blocking UI
@@ -985,7 +1048,11 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
     const existingPaths = isContinuing ? currentImages.map(i => i.path) : null;
     const initialBytes = isContinuing ? currentImages.reduce((sum, img) => sum + (img.size || 0), 0) : 0;
 
-    useLibraryUIStore.getState().setViewMode('grid');
+    if (hasRestoredInitialViewMode) {
+      useLibraryUIStore.getState().setViewMode('grid');
+    } else {
+      useLibraryUIStore.setState({ viewMode: 'grid', previousViewMode: 'grid', isSlideshowPlaying: false });
+    }
     set((s) => ({
       activeScanId: scanId,
       rootPath: path,
@@ -1079,11 +1146,19 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
           initialFolders.add(normalizeSlash(path));
         }
         const { next: nextFolders } = mergeFoldersDeduped(initialFolders, loadedDirs);
+        const restoredFolder = resolveRestoredFolderPath(path, sorted, nextFolders);
+        if (restoredFolder) {
+          invoke('set_active_viewport_folder', { folderPath: restoredFolder }).catch(() => {});
+        }
         const prevProg = useLibraryStore.getState().scanProgress;
         set({
           images: sorted,
           imageIndexMap,
           discoveredFolders: nextFolders,
+          ...(restoredFolder ? {
+            activeFolderPath: restoredFolder,
+            selectedFolderPaths: new Set([normalizePath(restoredFolder)]),
+          } : {}),
           isLoading: false,
           scanState: nextScanState,
           isInitialScan: shouldStartPhase2,
@@ -1100,6 +1175,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
           } : null,
           isFullyIndexed,
         });
+        restoreInitialViewModeIfNeeded(sorted.length > 0, initialTargetViewMode);
       }
 
       if (shouldStartPhase2) {
@@ -1131,6 +1207,10 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
   setPendingSelectAll: (val) => set({ pendingSelectAll: val }),
   setActiveFolderPath: (path) => {
     invoke('set_active_viewport_folder', { folderPath: path || null }).catch(() => {});
+    const rootPath = get().rootPath;
+    if (rootPath && path) {
+      useSettingsStore.getState().setLastActiveFolder({ rootPath, folderPath: path });
+    }
     const norm = path ? normalizePath(path) : null;
     set((state) => ({
       activeFolderPath: path,
@@ -1151,6 +1231,10 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
         ? resolveRealFolderPath(Array.from(normPaths)[0], get())
         : null;
     invoke('set_active_viewport_folder', { folderPath: activePath }).catch(() => {});
+    const rootPath = get().rootPath;
+    if (rootPath && activePath) {
+      useSettingsStore.getState().setLastActiveFolder({ rootPath, folderPath: activePath });
+    }
     set((state) => ({
       selectedFolderPaths: normPaths,
       activeFolderPath: activePath,

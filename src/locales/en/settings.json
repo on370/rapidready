@@ -31,6 +31,14 @@
       "title": "Always start in Import Mode",
       "desc": "Opens the app in Import Mode rather than Library upon startup"
     },
+    "rememberLastFolder": {
+      "title": "Remember last folder & photo",
+      "desc": "Automatically reopen the last selected subfolder and active photo on startup."
+    },
+    "rememberLastViewMode": {
+      "title": "Remember last library view",
+      "desc": "Restore the last used view mode (Grid, Loupe, or Full-Window) on startup."
+    },
     "shortcutPreset": {
       "title": "Keyboard Shortcut Preset",
       "desc": "Choose between Lightroom standard and darktable-compatible keyboard shortcuts.",

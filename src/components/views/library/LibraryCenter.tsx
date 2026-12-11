@@ -720,6 +720,42 @@ export function LibraryCenter({
 
   // In Grid or Fullscreen mode, keep activeDisplayedImage synced to activeImage (respecting stackDefaultMaster)
   const stackDefaultMaster = useSettingsStore((s) => s.stackDefaultMaster);
+  const isLoading = useLibraryStore((s) => s.isLoading);
+  const hasRestoredInitialPhotoRef = useRef(false);
+
+  // Restore last active photo once after initial archive load when rememberLastFolder is enabled
+  useEffect(() => {
+    if (hasRestoredInitialPhotoRef.current || !rootPath || isLoading || displayedImages.length === 0) {
+      return;
+    }
+    hasRestoredInitialPhotoRef.current = true;
+
+    const { rememberLastFolder, lastActiveImagePath } = useSettingsStore.getState();
+    if (!rememberLastFolder || !lastActiveImagePath) return;
+    if (normalizePath(lastActiveImagePath.rootPath) !== normalizePath(rootPath)) return;
+
+    const targetNorm = normalizePath(lastActiveImagePath.path);
+    const foundIdx = displayedImages.findIndex(
+      (img) =>
+        normalizePath(img.path) === targetNorm ||
+        (img.stackMembers?.some((m) => normalizePath(m.path) === targetNorm) ?? false)
+    );
+    if (foundIdx !== -1) {
+      const targetImg = displayedImages[foundIdx];
+      setActiveImageIndex(foundIdx);
+      setSelectedPaths(new Set([targetImg.path]));
+    }
+  }, [rootPath, isLoading, displayedImages, setActiveImageIndex, setSelectedPaths]);
+
+  // Persist last active photo whenever the active selection changes (after initial restore check)
+  useEffect(() => {
+    if (!hasRestoredInitialPhotoRef.current || !rootPath) return;
+    const activeImg = activeImage ?? (displayedImages.length > 0 && selectedPaths.size > 0 ? displayedImages[safeActiveIndex] : undefined);
+    if (activeImg) {
+      useSettingsStore.getState().setLastActiveImagePath({ rootPath, path: activeImg.path });
+    }
+  }, [rootPath, activeImage, displayedImages, safeActiveIndex, selectedPaths.size]);
+
   useEffect(() => {
     if (viewMode !== 'loupe') {
       if (activeImage?.stackMembers && activeImage.stackMembers.length > 1) {
