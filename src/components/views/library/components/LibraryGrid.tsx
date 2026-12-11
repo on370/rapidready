@@ -504,7 +504,7 @@ export const LibraryGrid = React.memo(function LibraryGrid({
       if (visiblePaths.length > 0) {
         invoke('set_active_viewport_paths', { paths: visiblePaths }).catch(() => {});
       }
-    }, 150);
+    }, 80);
 
     return () => window.clearTimeout(timer);
   }, [firstRow, lastRow, numColumns, displayedImages, viewMode, scanState]);
@@ -713,6 +713,7 @@ export const LibraryGrid = React.memo(function LibraryGrid({
           {rowVirtualizer.getVirtualItems().map((virtualRow) => {
             const startIndex = virtualRow.index * numColumns;
             const rowImages = displayedImages.slice(startIndex, startIndex + numColumns);
+            const deferUncachedLoad = rowVirtualizer.isScrolling && (scanState === 'scanning' || scanState === 'connecting');
 
             return (
               <div
@@ -739,6 +740,7 @@ export const LibraryGrid = React.memo(function LibraryGrid({
                       img={img}
                       isActive={isActive}
                       isSelected={isSelected}
+                      deferUncachedLoad={deferUncachedLoad}
                       onClick={(e) => {
                         isMouseSelectionRef.current = true;
                         mouseSelectionTimeRef.current = Date.now();

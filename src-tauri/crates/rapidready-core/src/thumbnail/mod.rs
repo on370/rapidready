@@ -121,6 +121,11 @@ pub(super) struct ActiveViewport {
 }
 
 pub(super) static ACTIVE_VIEWPORT_PATHS: LazyLock<Mutex<Option<ActiveViewport>>> = LazyLock::new(|| Mutex::new(None));
+static ACTIVE_VIEWPORT_GENERATION: AtomicU64 = AtomicU64::new(0);
+
+pub fn get_active_viewport_generation() -> u64 {
+    ACTIVE_VIEWPORT_GENERATION.load(Ordering::SeqCst)
+}
 
 pub fn set_active_viewport_paths(paths: Vec<String>) {
     let normalized_paths: Vec<String> = paths
@@ -134,6 +139,7 @@ pub fn set_active_viewport_paths(paths: Vec<String>) {
             set,
         });
     }
+    ACTIVE_VIEWPORT_GENERATION.fetch_add(1, Ordering::SeqCst);
 }
 
 pub fn get_active_viewport_paths() -> Option<Vec<String>> {

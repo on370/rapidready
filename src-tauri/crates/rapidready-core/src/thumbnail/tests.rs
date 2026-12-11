@@ -1139,3 +1139,14 @@ fn grid_thumbnails_downscale_to_720px_while_loupe_preserves_full_resolution() {
 
     let _ = std::fs::remove_dir_all(&temp_dir);
 }
+
+#[test]
+fn active_viewport_generation_increments_monotonically() {
+    let g0 = get_active_viewport_generation();
+    set_active_viewport_paths(vec!["/tmp/a.jpg".to_string()]);
+    let g1 = get_active_viewport_generation();
+    set_active_viewport_paths(vec!["/tmp/b.jpg".to_string(), "/tmp/c.jpg".to_string()]);
+    let g2 = get_active_viewport_generation();
+    assert!(g1 > g0, "generation must increment on first update ({} -> {})", g0, g1);
+    assert!(g2 > g1, "generation must increment on second update ({} -> {})", g1, g2);
+}

@@ -364,6 +364,14 @@ pub fn run() {
                     SLOW_DECODE_SEMAPHORE.get_or_init(|| tokio::sync::Semaphore::new(8))
                 };
 
+                // Pre-acquire stale check: if > 64 newer thumbnail requests already arrived,
+                // drop immediately before waiting on the semaphore so background workers stay unblocked.
+                if !is_fullres && SLOW_REQ_SEQ.load(std::sync::atomic::Ordering::Relaxed).saturating_sub(my_seq) > 64 {
+                    drop(_vp_guard);
+                    responder.respond(Response::builder().status(499).body(Vec::new()).unwrap());
+                    return;
+                }
+
                 let permit = match sem.acquire().await {
                     Ok(p) => p,
                     Err(_) => {
@@ -395,11 +403,12 @@ pub fn run() {
                     }
                 }
 
-                // If more than 256 newer thumbnail requests arrived while this request was waiting
+                // If more than 64 newer thumbnail requests arrived while this request was waiting
                 // for a semaphore permit, the user has already scrolled past this row:
                 // drop immediately in 0ms without touching the NAS!
-                if !is_fullres && SLOW_REQ_SEQ.load(std::sync::atomic::Ordering::Relaxed).saturating_sub(my_seq) > 256 {
+                if !is_fullres && SLOW_REQ_SEQ.load(std::sync::atomic::Ordering::Relaxed).saturating_sub(my_seq) > 64 {
                     drop(permit);
+                    drop(_vp_guard);
                     responder.respond(Response::builder().status(499).body(Vec::new()).unwrap());
                     return;
                 }

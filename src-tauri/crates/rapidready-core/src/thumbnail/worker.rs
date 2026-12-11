@@ -107,6 +107,54 @@ where
     let total_archive_files = candidates.len();
 
     // Identify candidate files missing from chunk cache
+    struct QueueEntry {
+        cand: crate::archive_catalog::ThumbnailCandidate,
+        norm_path: String,
+    }
+
+    struct WorkerQueueState {
+        main_queue: Vec<QueueEntry>,
+        viewport_queue: Vec<QueueEntry>,
+        last_vp_gen: u64,
+    }
+
+    impl WorkerQueueState {
+        fn is_empty(&self) -> bool {
+            self.viewport_queue.is_empty() && self.main_queue.is_empty()
+        }
+
+        fn total_len(&self) -> usize {
+            self.viewport_queue.len() + self.main_queue.len()
+        }
+
+        fn sync_viewport_queue_if_changed(&mut self) {
+            let cur_gen = get_active_viewport_generation();
+            if cur_gen == self.last_vp_gen {
+                return;
+            }
+            self.last_vp_gen = cur_gen;
+
+            if !self.viewport_queue.is_empty() {
+                self.main_queue.append(&mut self.viewport_queue);
+            }
+
+            let vp_opt = ACTIVE_VIEWPORT_PATHS.lock().ok().and_then(|g| g.clone());
+            let Some(vp) = vp_opt else { return; };
+            if vp.set.is_empty() {
+                return;
+            }
+
+            let mut i = self.main_queue.len();
+            while i > 0 {
+                i -= 1;
+                if vp.set.contains(&self.main_queue[i].norm_path) {
+                    let entry = self.main_queue.swap_remove(i);
+                    self.viewport_queue.push(entry);
+                }
+            }
+        }
+    }
+
     let mut missing = Vec::new();
     for cand in candidates {
         let path_obj = Path::new(&cand.path);
@@ -118,7 +166,8 @@ where
             cand.orientation.unwrap_or(1),
         );
         if !chunk_cache.has_thumbnail(&key, scale) {
-            missing.push(cand);
+            let norm_path = crate::archive_catalog::normalize_canonical_path(&cand.path);
+            missing.push(QueueEntry { cand, norm_path });
         }
     }
 
@@ -138,19 +187,23 @@ where
     if let Some(active_folder) = get_active_folder() {
         let folder_str = active_folder.as_str();
         missing.sort_by(|a, b| {
-            let key_a = (!a.is_video, a.path.starts_with(folder_str), std::cmp::Reverse(&a.path));
-            let key_b = (!b.is_video, b.path.starts_with(folder_str), std::cmp::Reverse(&b.path));
+            let key_a = (!a.cand.is_video, a.cand.path.starts_with(folder_str), std::cmp::Reverse(&a.cand.path));
+            let key_b = (!b.cand.is_video, b.cand.path.starts_with(folder_str), std::cmp::Reverse(&b.cand.path));
             key_a.cmp(&key_b)
         });
     } else {
         missing.sort_by(|a, b| {
-            let key_a = (!a.is_video, std::cmp::Reverse(&a.path));
-            let key_b = (!b.is_video, std::cmp::Reverse(&b.path));
+            let key_a = (!a.cand.is_video, std::cmp::Reverse(&a.cand.path));
+            let key_b = (!b.cand.is_video, std::cmp::Reverse(&b.cand.path));
             key_a.cmp(&key_b)
         });
     }
 
-    let queue = Mutex::new(missing);
+    let queue = Mutex::new(WorkerQueueState {
+        main_queue: missing,
+        viewport_queue: Vec::new(),
+        last_vp_gen: 0,
+    });
     let completed = AtomicUsize::new(0);
     let processed_bytes = AtomicU64::new(0);
     let on_progress_mutex = Mutex::new(on_progress);
@@ -175,36 +228,32 @@ where
             if q.is_empty() {
                 return;
             }
-            let vp_opt = ACTIVE_VIEWPORT_PATHS.lock().ok().and_then(|g| g.clone());
-            let Some(vp) = vp_opt else { return; };
-            if vp.set.is_empty() {
+            q.sync_viewport_queue_if_changed();
+            if q.viewport_queue.is_empty() {
                 return;
             }
 
-            let mut i = q.len();
+            let mut i = q.viewport_queue.len();
             let mut newly_completed = 0;
             let mut newly_bytes = 0u64;
             let mut last_path = String::new();
 
             while i > 0 {
                 i -= 1;
-                let norm_q = crate::archive_catalog::normalize_canonical_path(&q[i].path);
-                if vp.set.contains(&norm_q) {
-                    let cand = &q[i];
-                    let path_obj = Path::new(&cand.path);
-                    let key = crate::chunk_cache::compute_cache_key(
-                        path_obj,
-                        cand.size,
-                        cand.mtime,
-                        scale,
-                        cand.orientation.unwrap_or(1),
-                    );
-                    if chunk_cache.has_thumbnail(&key, scale) {
-                        let item = q.swap_remove(i);
-                        newly_completed += 1;
-                        newly_bytes += item.size;
-                        last_path = item.path;
-                    }
+                let cand = &q.viewport_queue[i].cand;
+                let path_obj = Path::new(&cand.path);
+                let key = crate::chunk_cache::compute_cache_key(
+                    path_obj,
+                    cand.size,
+                    cand.mtime,
+                    scale,
+                    cand.orientation.unwrap_or(1),
+                );
+                if chunk_cache.has_thumbnail(&key, scale) {
+                    let entry = q.viewport_queue.swap_remove(i);
+                    newly_completed += 1;
+                    newly_bytes += entry.cand.size;
+                    last_path = entry.cand.path;
                 }
             }
 
@@ -246,45 +295,40 @@ where
                         if q.is_empty() {
                             Vec::new()
                         } else {
-                            // Dynamic folder re-prioritization: if active folder changed, sort remaining items
+                            // Dynamic folder re-prioritization: if active folder changed, sort remaining main_queue items
                             let cur_folder = get_active_folder();
                             if let Ok(mut tracker) = active_folder_tracker.try_lock() {
                                 if *tracker != cur_folder {
                                     *tracker = cur_folder.clone();
                                     if let Some(ref folder) = cur_folder {
                                         let folder_str = folder.as_str();
-                                        q.sort_by(|a, b| {
-                                            let key_a = (!a.is_video, a.path.starts_with(folder_str), std::cmp::Reverse(&a.path));
-                                            let key_b = (!b.is_video, b.path.starts_with(folder_str), std::cmp::Reverse(&b.path));
+                                        q.main_queue.sort_by(|a, b| {
+                                            let key_a = (!a.cand.is_video, a.cand.path.starts_with(folder_str), std::cmp::Reverse(&a.cand.path));
+                                            let key_b = (!b.cand.is_video, b.cand.path.starts_with(folder_str), std::cmp::Reverse(&b.cand.path));
                                             key_a.cmp(&key_b)
                                         });
                                     }
                                 }
                             }
 
-                            let batch_size = 8.min(q.len());
+                            q.sync_viewport_queue_if_changed();
+
+                            let batch_size = 8.min(q.total_len());
                             let mut b = Vec::with_capacity(batch_size);
 
-                            // Viewport priority: immediately take visible items first
-                            if let Ok(lock) = ACTIVE_VIEWPORT_PATHS.lock() {
-                                if let Some(ref vp) = *lock {
-                                    if !vp.set.is_empty() {
-                                        let mut i = q.len();
-                                        while i > 0 && b.len() < batch_size {
-                                            i -= 1;
-                                            let norm_q = crate::archive_catalog::normalize_canonical_path(&q[i].path);
-                                            if vp.set.contains(&norm_q) {
-                                                b.push(q.swap_remove(i));
-                                            }
-                                        }
-                                    }
+                            // Viewport priority: pop visible items first in O(1)
+                            while b.len() < batch_size {
+                                if let Some(entry) = q.viewport_queue.pop() {
+                                    b.push(entry.cand);
+                                } else {
+                                    break;
                                 }
                             }
 
-                            // Fill remaining batch slots from the end of the queue
+                            // Fill remaining batch slots from the end of main_queue in O(1)
                             while b.len() < batch_size {
-                                if let Some(item) = q.pop() {
-                                    b.push(item);
+                                if let Some(entry) = q.main_queue.pop() {
+                                    b.push(entry.cand);
                                 } else {
                                     break;
                                 }

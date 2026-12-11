@@ -23,6 +23,7 @@ export interface GridThumbnailItemProps {
   onDragEnd?: (e: React.DragEvent) => void;
   isDropTarget?: boolean;
   dropPosition?: 'before' | 'after' | null;
+  deferUncachedLoad?: boolean;
 }
 
 export const GridThumbnailItem = React.memo(function GridThumbnailItem({
@@ -41,6 +42,7 @@ export const GridThumbnailItem = React.memo(function GridThumbnailItem({
   onDragEnd,
   isDropTarget = false,
   dropPosition = null,
+  deferUncachedLoad = false,
 }: GridThumbnailItemProps) {
   const isVideo = img.is_video ?? isVideoFilename(img.name);
   const isRaw = !isVideo && (img.is_raw ?? isRawFilename(img.name));
@@ -115,6 +117,7 @@ export const GridThumbnailItem = React.memo(function GridThumbnailItem({
   const scale = 1;
   const cacheKey = `${previewMember.path}:${previewOrient || 1}:${scale}`;
   const isCached = loadedThumbnailCache.has(cacheKey);
+  const shouldDefer = deferUncachedLoad && !isCached;
   const imgRef = useRef<HTMLImageElement>(null);
   const placeholderRef = useRef<HTMLDivElement>(null);
 
@@ -125,7 +128,7 @@ export const GridThumbnailItem = React.memo(function GridThumbnailItem({
         imgEl.src = '';
       }
     };
-  }, []);
+  }, [shouldDefer]);
 
   return (
     <div 
@@ -154,38 +157,40 @@ export const GridThumbnailItem = React.memo(function GridThumbnailItem({
       {isDropTarget && dropPosition === 'after' && (
         <div className="absolute right-0 top-0 bottom-0 w-1.5 bg-accent z-30 rounded-l shadow-lg shadow-accent/50 pointer-events-none animate-pulse" />
       )}
-      <img 
-        ref={imgRef}
-        draggable={false}
-        loading="eager"
-        decoding="async"
-        crossOrigin="anonymous"
-        src={getRrImageUrl(previewMember.path, false, previewOrient, scale, previewMember.size, previewMember.mtime)} 
-        style={{ opacity: isCached ? 1 : 0 }}
-        className="w-full h-full object-contain relative z-10 pointer-events-none" 
-        alt="" 
-        onLoad={(e) => {
-          loadedThumbnailCache.add(cacheKey);
-          e.currentTarget.style.opacity = '1';
-          if (placeholderRef.current) {
-            placeholderRef.current.style.display = 'none';
-          }
-        }}
-        onError={(e) => {
-          const target = e.currentTarget as HTMLImageElement;
-          target.style.opacity = '0';
-          const retryCount = Number(target.dataset.retryCount || 0);
-          if (retryCount < 25) {
-            target.dataset.retryCount = String(retryCount + 1);
-            setTimeout(() => {
-              if (imgRef.current) {
-                const baseSrc = getRrImageUrl(previewMember.path, false, previewOrient, scale, previewMember.size, previewMember.mtime);
-                imgRef.current.src = `${baseSrc}&retry=${Date.now()}`;
-              }
-            }, Math.min(1500, 350 * (retryCount + 1)));
-          }
-        }}
-      />
+      {!shouldDefer && (
+        <img 
+          ref={imgRef}
+          draggable={false}
+          loading="eager"
+          decoding="async"
+          crossOrigin="anonymous"
+          src={getRrImageUrl(previewMember.path, false, previewOrient, scale, previewMember.size, previewMember.mtime)} 
+          style={{ opacity: isCached ? 1 : 0 }}
+          className="w-full h-full object-contain relative z-10 pointer-events-none" 
+          alt="" 
+          onLoad={(e) => {
+            loadedThumbnailCache.add(cacheKey);
+            e.currentTarget.style.opacity = '1';
+            if (placeholderRef.current) {
+              placeholderRef.current.style.display = 'none';
+            }
+          }}
+          onError={(e) => {
+            const target = e.currentTarget as HTMLImageElement;
+            target.style.opacity = '0';
+            const retryCount = Number(target.dataset.retryCount || 0);
+            if (retryCount < 25) {
+              target.dataset.retryCount = String(retryCount + 1);
+              setTimeout(() => {
+                if (imgRef.current) {
+                  const baseSrc = getRrImageUrl(previewMember.path, false, previewOrient, scale, previewMember.size, previewMember.mtime);
+                  imgRef.current.src = `${baseSrc}&retry=${Date.now()}`;
+                }
+              }, Math.min(1500, 350 * (retryCount + 1)));
+            }
+          }}
+        />
+      )}
       <div 
         ref={placeholderRef}
         style={{ display: isCached ? 'none' : 'flex' }}
