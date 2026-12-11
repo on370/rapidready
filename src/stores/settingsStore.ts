@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { invoke } from '@tauri-apps/api/core';
 import { normalizePath } from '../utils/image';
+import { ThemeMode } from '../utils/theme';
 import { useLibraryStore } from './libraryStore';
 
 export type RawDeveloperId = 'rapidraw' | 'darktable' | 'lightroom' | 'system' | 'custom';
@@ -88,7 +89,9 @@ interface SettingsState {
   defaultUsageTerms: string;
   autoApplyEditorialOnImport: boolean;
   sidebarExpanded: boolean;
-  
+  theme: ThemeMode;
+
+  setTheme: (theme: ThemeMode) => void;
   setSidebarExpanded: (expanded: boolean) => void;
   setDefaultArtist: (val: string) => void;
   setDefaultCopyright: (val: string) => void;
@@ -152,6 +155,7 @@ export const useSettingsStore = create<SettingsState>()(
       defaultUsageTerms: '',
       autoApplyEditorialOnImport: true,
       sidebarExpanded: true,
+      theme: 'dark',
       presets: [
         {
           id: 'default-std',
@@ -170,6 +174,7 @@ export const useSettingsStore = create<SettingsState>()(
       setLaunchSystem: (launchSystem) => set({ launchSystem }),
       setOpenRapidRaw: (openRapidRaw) => set({ openRapidRaw }),
       setStartupView: (startupView) => set({ startupView }),
+      setTheme: (theme) => set({ theme }),
       setSidebarExpanded: (sidebarExpanded) => set({ sidebarExpanded }),
       setLastLibraryPath: (lastLibraryPath) => set({ lastLibraryPath }),
       setGpsMapProvider: (gpsMapProvider) => set({ gpsMapProvider }),

@@ -523,13 +523,13 @@ export function ExportCollectionModal() {
           {/* Floating Scroll Indicator Overlay (hidden when exporting) */}
           {canScrollDown && !isExporting && (
             <>
-              <div className="absolute bottom-0 left-0 right-0 h-14 bg-gradient-to-t from-[#151518] via-[#151518]/85 to-transparent pointer-events-none z-10" />
+              <div className="absolute bottom-0 left-0 right-0 h-14 bg-gradient-to-t from-app-panel via-app-panel/85 to-transparent pointer-events-none z-10" />
               <div className="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 animate-in fade-in zoom-in-90 duration-150">
                 <button
                   type="button"
                   onClick={handleScrollToBottom}
                   title={t('exportModal.scrollDownHint', { defaultValue: 'Nach unten scrollen (weitere Einstellungen)' })}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#1c1c21]/95 border border-app-border text-xs text-txt-secondary hover:text-white hover:border-accent shadow-xl backdrop-blur-md transition-all cursor-pointer group active:scale-95"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-app-card/95 border border-app-border text-xs text-txt-secondary hover:text-txt-primary hover:border-accent shadow-xl backdrop-blur-md transition-all cursor-pointer group active:scale-95"
                 >
                   <span className="text-[11px] font-medium">
                     {t('exportModal.moreOptions', { defaultValue: 'Weitere Einstellungen' })}

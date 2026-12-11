@@ -177,13 +177,13 @@ export function InspectorHistogram({ imageRef, triggerUpdate, mode, hasFlag = fa
     <div
       className={
         isFull
-          ? "absolute inset-0 bg-[#121215] p-3 flex flex-col justify-between z-20 select-none animate-in fade-in duration-150"
-          : `absolute top-2 left-2 ${hasFlag ? 'right-9' : 'right-2'} h-13 bg-black/70 backdrop-blur-md border border-white/15 rounded-lg p-1.5 flex flex-col justify-between z-20 pointer-events-none select-none shadow-xl overflow-hidden animate-in fade-in duration-150`
+          ? "absolute inset-0 bg-app-overlay p-3 flex flex-col justify-between z-20 select-none animate-in fade-in duration-150"
+          : `absolute top-2 left-2 ${hasFlag ? 'right-9' : 'right-2'} h-13 bg-black/70 backdrop-blur-md border border-hi-15 rounded-lg p-1.5 flex flex-col justify-between z-20 pointer-events-none select-none shadow-xl overflow-hidden animate-in fade-in duration-150`
       }
     >
       {/* Full Mode Header with Clipping Badges */}
       {isFull && (
-        <div className="flex items-center justify-between text-[10px] font-mono border-b border-white/10 pb-1.5 mb-1 flex-shrink-0">
+        <div className="flex items-center justify-between text-[10px] font-mono border-b border-hi-10 pb-1.5 mb-1 flex-shrink-0">
           <div className="flex items-center gap-1.5">
             <span
               className={`flex items-center gap-1 font-medium transition-colors ${
@@ -248,12 +248,12 @@ export function InspectorHistogram({ imageRef, triggerUpdate, mode, hasFlag = fa
           className="w-full h-full overflow-hidden block"
         >
           {/* Subtle Vertical Zone Grid Lines (25%, 50%, 75%) */}
-          <line x1="64" y1="0" x2="64" y2="100" stroke="rgba(255,255,255,0.08)" strokeDasharray="3 3" />
-          <line x1="128" y1="0" x2="128" y2="100" stroke="rgba(255,255,255,0.12)" strokeDasharray="3 3" />
-          <line x1="192" y1="0" x2="192" y2="100" stroke="rgba(255,255,255,0.08)" strokeDasharray="3 3" />
+          <line x1="64" y1="0" x2="64" y2="100" style={{ stroke: 'var(--color-hi-10)' }} strokeDasharray="3 3" />
+          <line x1="128" y1="0" x2="128" y2="100" style={{ stroke: 'var(--color-hi-15)' }} strokeDasharray="3 3" />
+          <line x1="192" y1="0" x2="192" y2="100" style={{ stroke: 'var(--color-hi-10)' }} strokeDasharray="3 3" />
 
           {data && (
-            <g style={{ mixBlendMode: 'screen' }}>
+            <g className="hist-blend">
               {/* Red Channel */}
               <path d={rPath} fill="rgba(239, 68, 68, 0.4)" />
               {/* Green Channel */}
@@ -266,11 +266,11 @@ export function InspectorHistogram({ imageRef, triggerUpdate, mode, hasFlag = fa
           {data && (
             <>
               {/* Luminance Fill & Stroke */}
-              <path d={lumPath} fill="rgba(255, 255, 255, 0.12)" />
+              <path d={lumPath} style={{ fill: 'var(--color-hi-15)' }} />
               <path
                 d={lumStroke}
                 fill="none"
-                stroke="rgba(255, 255, 255, 0.9)"
+                style={{ stroke: 'var(--color-txt-primary)' }}
                 strokeWidth="1.2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -282,7 +282,7 @@ export function InspectorHistogram({ imageRef, triggerUpdate, mode, hasFlag = fa
 
       {/* Full Mode Footer Labels */}
       {isFull && (
-        <div className="flex items-center justify-between text-[9px] font-mono text-txt-tertiary pt-1 border-t border-white/5 flex-shrink-0">
+        <div className="flex items-center justify-between text-[9px] font-mono text-txt-tertiary pt-1 border-t border-hi-5 flex-shrink-0">
           <span>{t('inspector.histogramBlack')}</span>
           <span>64</span>
           <span>128</span>

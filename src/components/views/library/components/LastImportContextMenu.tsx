@@ -67,7 +67,7 @@ export const LastImportContextMenu: React.FC<LastImportContextMenuProps> = ({
     <div
       ref={menuRef}
       style={{ left: `${adjX}px`, top: `${adjY}px` }}
-      className="fixed z-[9999] w-64 bg-[#18181c]/95 backdrop-blur-md border border-app-border rounded-xl shadow-2xl py-1.5 text-xs text-txt-primary select-none animate-in fade-in zoom-in-95 duration-100 font-sans"
+      className="fixed z-[9999] w-64 bg-app-menu/95 backdrop-blur-md border border-app-border rounded-xl shadow-2xl py-1.5 text-xs text-txt-primary select-none animate-in fade-in zoom-in-95 duration-100 font-sans"
     >
       <div className="px-3 py-1.5 text-[11px] font-medium text-txt-tertiary border-b border-app-border/50 mb-1">
         {t('sidebar.lastImportCount', {
@@ -79,13 +79,13 @@ export const LastImportContextMenu: React.FC<LastImportContextMenuProps> = ({
       <div className="px-1 relative">
         <button
           onClick={() => setOpenSubmenu(prev => !prev)}
-          className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-accent hover:text-white transition-colors cursor-pointer group"
+          className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-accent hover:text-txt-primary transition-colors cursor-pointer group"
         >
           <div className="flex items-center gap-2 truncate">
-            <BookmarkPlus className="w-3.5 h-3.5 text-accent group-hover:text-white flex-shrink-0" />
+            <BookmarkPlus className="w-3.5 h-3.5 text-accent group-hover:text-txt-primary flex-shrink-0" />
             <span className="truncate">{t('collections.addToCollection', { defaultValue: 'Zu Sammlung hinzufügen' })}</span>
           </div>
-          <ChevronRight className={`w-3.5 h-3.5 text-txt-tertiary group-hover:text-white transition-transform ${openSubmenu ? 'rotate-90' : ''}`} />
+          <ChevronRight className={`w-3.5 h-3.5 text-txt-tertiary group-hover:text-txt-primary transition-transform ${openSubmenu ? 'rotate-90' : ''}`} />
         </button>
 
         {openSubmenu && (
@@ -114,7 +114,7 @@ export const LastImportContextMenu: React.FC<LastImportContextMenuProps> = ({
                       setIsCreatingInline(false);
                     }
                   }}
-                  className="w-full px-2 py-1 rounded bg-[#101012] border border-accent text-xs text-txt-primary focus:outline-none"
+                  className="w-full px-2 py-1 rounded bg-app-input border border-accent text-xs text-txt-primary focus:outline-none"
                 />
                 <div className="flex items-center justify-end gap-1.5">
                   <button
@@ -136,10 +136,10 @@ export const LastImportContextMenu: React.FC<LastImportContextMenuProps> = ({
             ) : (
               <button
                 onClick={() => setIsCreatingInline(true)}
-                className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-accent hover:text-white transition-colors cursor-pointer text-accent group"
+                className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-accent hover:text-txt-primary transition-colors cursor-pointer text-accent group"
               >
                 <Plus className="w-3.5 h-3.5 flex-shrink-0" />
-                <span className="group-hover:text-white font-medium">
+                <span className="group-hover:text-txt-primary font-medium">
                   {t('collections.newCollection', { defaultValue: 'Neue Sammlung...' })}
                 </span>
               </button>
@@ -157,13 +157,13 @@ export const LastImportContextMenu: React.FC<LastImportContextMenuProps> = ({
                         onAddToCollection(album.id);
                         onClose();
                       }}
-                      className="w-full flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-accent hover:text-white transition-colors cursor-pointer group text-left"
+                      className="w-full flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-accent hover:text-txt-primary transition-colors cursor-pointer group text-left"
                     >
                       <div className="flex items-center gap-2 truncate">
-                        <Bookmark className="w-3.5 h-3.5 text-txt-secondary group-hover:text-white flex-shrink-0" />
+                        <Bookmark className="w-3.5 h-3.5 text-txt-secondary group-hover:text-txt-primary flex-shrink-0" />
                         <span className="truncate">{album.name}</span>
                       </div>
-                      <span className="text-[10px] text-txt-tertiary group-hover:text-white/80 font-mono ml-2 flex-shrink-0">
+                      <span className="text-[10px] text-txt-tertiary group-hover:text-txt-primary/80 font-mono ml-2 flex-shrink-0">
                         {album.count}
                       </span>
                     </button>

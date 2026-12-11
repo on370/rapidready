@@ -107,7 +107,7 @@ export const FilmstripThumbnailItem = React.memo(function FilmstripThumbnailItem
         }}
       />
       {!loaded && (
-        <div className="absolute inset-0 bg-[#161619] flex items-center justify-center pointer-events-none z-10">
+        <div className="absolute inset-0 bg-app-overlay flex items-center justify-center pointer-events-none z-10">
           <div className="w-5 h-5 rounded bg-white/[0.04] animate-pulse" />
         </div>
       )}
@@ -123,11 +123,11 @@ export const FilmstripThumbnailItem = React.memo(function FilmstripThumbnailItem
             {filmstripStackLabel}
           </span>
         ) : isRaw ? (
-          <span className="px-1 py-0.2 rounded text-[8px] font-mono font-semibold tracking-wider bg-black/80 text-white/95 border border-white/20 shadow-sm leading-tight inline-block">
+          <span className="px-1 py-0.2 rounded text-[8px] font-mono font-semibold tracking-wider bg-black/80 text-white/95 border border-hi-20 shadow-sm leading-tight inline-block">
             RAW
           </span>
         ) : (
-          <span className="px-1 py-0.2 rounded text-[8px] font-mono font-semibold tracking-wider bg-black/80 text-white/95 border border-white/20 shadow-sm leading-tight inline-block">
+          <span className="px-1 py-0.2 rounded text-[8px] font-mono font-semibold tracking-wider bg-black/80 text-white/95 border border-hi-20 shadow-sm leading-tight inline-block">
             {img.name.split('.').pop()?.toUpperCase() || 'JPG'}
           </span>
         )}

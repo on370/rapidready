@@ -207,7 +207,10 @@ pub fn run() {
             app.manage(commands::SidecarSyncState::default());
 
             if let Some(window) = app.get_webview_window("main") {
-                let _ = window.set_theme(Some(tauri::Theme::Dark));
+                // Follow the OS theme by default; the frontend pushes the app theme
+                // (dark/light/system) via the `set_window_theme` command once loaded,
+                // so the native titlebar no longer stays dark in Light Mode.
+                let _ = window.set_theme(None);
             }
             let handle = app.handle();
             if let Ok(menu) = menu::build_menu(handle, "en") {
@@ -530,6 +533,7 @@ pub fn run() {
             commands::get_image_metadata,
             commands::get_default_pictures_dir,
             commands::show_main_window,
+            commands::set_window_theme,
             commands::get_collections,
             commands::save_collections,
             commands::add_to_collection,

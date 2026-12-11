@@ -113,7 +113,7 @@ export const TextContextMenu: React.FC<TextContextMenuProps> = ({
     <div
       ref={menuRef}
       style={{ left: adjX, top: adjY }}
-      className="fixed z-[99999] w-48 bg-[#161619]/95 backdrop-blur-md border border-app-border rounded-xl shadow-2xl py-1 text-xs text-txt-primary select-none animate-in fade-in zoom-in-95 duration-100"
+      className="fixed z-[99999] w-48 bg-app-overlay/95 backdrop-blur-md border border-app-border rounded-xl shadow-2xl py-1 text-xs text-txt-primary select-none animate-in fade-in zoom-in-95 duration-100"
     >
       <div className="px-1 py-0.5 space-y-0.5">
         <button
@@ -121,7 +121,7 @@ export const TextContextMenu: React.FC<TextContextMenuProps> = ({
           disabled={!hasSelection}
           className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg transition-colors group ${
             hasSelection
-              ? 'hover:bg-accent hover:text-white cursor-pointer'
+              ? 'hover:bg-accent hover:text-txt-primary cursor-pointer'
               : 'opacity-40 cursor-default text-txt-tertiary'
           }`}
         >
@@ -129,7 +129,7 @@ export const TextContextMenu: React.FC<TextContextMenuProps> = ({
             <Scissors className="w-3.5 h-3.5" />
             <span>{t('textMenu.cut', 'Ausschneiden')}</span>
           </div>
-          <span className="text-[10px] text-txt-tertiary group-hover:text-white/80 font-mono">{modSymbol}X</span>
+          <span className="text-[10px] text-txt-tertiary group-hover:text-txt-primary/80 font-mono">{modSymbol}X</span>
         </button>
 
         <button
@@ -137,7 +137,7 @@ export const TextContextMenu: React.FC<TextContextMenuProps> = ({
           disabled={!hasSelection}
           className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg transition-colors group ${
             hasSelection
-              ? 'hover:bg-accent hover:text-white cursor-pointer'
+              ? 'hover:bg-accent hover:text-txt-primary cursor-pointer'
               : 'opacity-40 cursor-default text-txt-tertiary'
           }`}
         >
@@ -145,18 +145,18 @@ export const TextContextMenu: React.FC<TextContextMenuProps> = ({
             <Copy className="w-3.5 h-3.5" />
             <span>{t('textMenu.copy', 'Kopieren')}</span>
           </div>
-          <span className="text-[10px] text-txt-tertiary group-hover:text-white/80 font-mono">{modSymbol}C</span>
+          <span className="text-[10px] text-txt-tertiary group-hover:text-txt-primary/80 font-mono">{modSymbol}C</span>
         </button>
 
         <button
           onClick={handlePaste}
-          className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-accent hover:text-white transition-colors cursor-pointer group"
+          className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-accent hover:text-txt-primary transition-colors cursor-pointer group"
         >
           <div className="flex items-center gap-2">
             <ClipboardPaste className="w-3.5 h-3.5" />
             <span>{t('textMenu.paste', 'Einfügen')}</span>
           </div>
-          <span className="text-[10px] text-txt-tertiary group-hover:text-white/80 font-mono">{modSymbol}V</span>
+          <span className="text-[10px] text-txt-tertiary group-hover:text-txt-primary/80 font-mono">{modSymbol}V</span>
         </button>
       </div>
 
@@ -168,7 +168,7 @@ export const TextContextMenu: React.FC<TextContextMenuProps> = ({
           disabled={!hasText}
           className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg transition-colors group ${
             hasText
-              ? 'hover:bg-accent hover:text-white cursor-pointer'
+              ? 'hover:bg-accent hover:text-txt-primary cursor-pointer'
               : 'opacity-40 cursor-default text-txt-tertiary'
           }`}
         >
@@ -176,7 +176,7 @@ export const TextContextMenu: React.FC<TextContextMenuProps> = ({
             <CheckSquare className="w-3.5 h-3.5" />
             <span>{t('textMenu.selectAll', 'Alles auswählen')}</span>
           </div>
-          <span className="text-[10px] text-txt-tertiary group-hover:text-white/80 font-mono">{modSymbol}A</span>
+          <span className="text-[10px] text-txt-tertiary group-hover:text-txt-primary/80 font-mono">{modSymbol}A</span>
         </button>
       </div>
     </div>,

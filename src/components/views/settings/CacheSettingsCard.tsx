@@ -283,7 +283,6 @@ export function CacheSettingsCard({ isActive = true }: { isActive?: boolean }) {
                   )
                 }
                 className="bg-app-deepest border border-app-border rounded-lg px-3 py-1.5 text-xs text-txt-primary focus:outline-none focus:border-accent cursor-pointer appearance-none pr-7 font-medium"
-                style={{ colorScheme: "dark" }}
                 data-cache-limit
               >
                 <option value="unlimited">{t("cache.limit.unlimited")}</option>

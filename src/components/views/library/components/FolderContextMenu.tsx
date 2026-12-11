@@ -100,7 +100,7 @@ export const FolderContextMenu: React.FC<FolderContextMenuProps> = ({
     <div
       ref={menuRef}
       style={{ left: adjX, top: adjY }}
-      className="fixed z-[9999] w-64 bg-[#161619]/95 backdrop-blur-md border border-app-border rounded-xl shadow-2xl py-1.5 text-xs text-txt-primary select-none animate-in fade-in zoom-in-95 duration-100"
+      className="fixed z-[9999] w-64 bg-app-overlay/95 backdrop-blur-md border border-app-border rounded-xl shadow-2xl py-1.5 text-xs text-txt-primary select-none animate-in fade-in zoom-in-95 duration-100"
     >
       {/* Header with folder name / count */}
       <div className="px-3 py-1.5 text-[11px] font-semibold text-txt-tertiary border-b border-app-border mb-1 flex items-center justify-between">
@@ -115,7 +115,7 @@ export const FolderContextMenu: React.FC<FolderContextMenuProps> = ({
         {!isMultiSelect && onShowInFinder && (
           <button
             onClick={() => { onShowInFinder(); onClose(); }}
-            className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-txt-secondary hover:text-white transition-colors cursor-pointer text-left"
+            className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-hi-10 text-txt-secondary hover:text-txt-primary transition-colors cursor-pointer text-left"
           >
             <FolderOpen className="w-3.5 h-3.5 text-accent flex-shrink-0" />
             <span className="truncate">
@@ -128,7 +128,7 @@ export const FolderContextMenu: React.FC<FolderContextMenuProps> = ({
         {onRefreshFolder && (
           <button
             onClick={() => { onRefreshFolder(); onClose(); }}
-            className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-txt-secondary hover:text-white transition-colors cursor-pointer text-left"
+            className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-hi-10 text-txt-secondary hover:text-txt-primary transition-colors cursor-pointer text-left"
           >
             <RefreshCw className="w-3.5 h-3.5 text-accent flex-shrink-0" />
             <span className="truncate">
@@ -141,7 +141,7 @@ export const FolderContextMenu: React.FC<FolderContextMenuProps> = ({
         {fileCount > 0 && (
           <button
             onClick={() => { onSelectAllInFolder(); onClose(); }}
-            className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-txt-secondary hover:text-white transition-colors cursor-pointer text-left"
+            className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-hi-10 text-txt-secondary hover:text-txt-primary transition-colors cursor-pointer text-left"
           >
             <CheckSquare className="w-3.5 h-3.5 text-accent flex-shrink-0" />
             <span className="truncate">
@@ -156,7 +156,7 @@ export const FolderContextMenu: React.FC<FolderContextMenuProps> = ({
         {hasChildren && onExpandAll && (
           <button
             onClick={() => { onExpandAll(); onClose(); }}
-            className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-txt-secondary hover:text-white transition-colors cursor-pointer text-left"
+            className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-hi-10 text-txt-secondary hover:text-txt-primary transition-colors cursor-pointer text-left"
           >
             <ChevronDown className="w-3.5 h-3.5 text-txt-tertiary flex-shrink-0" />
             <span className="truncate">
@@ -170,7 +170,7 @@ export const FolderContextMenu: React.FC<FolderContextMenuProps> = ({
         {hasChildren && onCollapseAll && (
           <button
             onClick={() => { onCollapseAll(); onClose(); }}
-            className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-txt-secondary hover:text-white transition-colors cursor-pointer text-left"
+            className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-hi-10 text-txt-secondary hover:text-txt-primary transition-colors cursor-pointer text-left"
           >
             <ChevronRight className="w-3.5 h-3.5 text-txt-tertiary flex-shrink-0" />
             <span className="truncate">
@@ -190,7 +190,7 @@ export const FolderContextMenu: React.FC<FolderContextMenuProps> = ({
             {!isMultiSelect && onNewSubfolder && (
               <button
                 onClick={() => { onNewSubfolder(); onClose(); }}
-                className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-txt-secondary hover:text-white transition-colors cursor-pointer text-left"
+                className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-hi-10 text-txt-secondary hover:text-txt-primary transition-colors cursor-pointer text-left"
               >
                 <FolderPlus className="w-3.5 h-3.5 text-accent flex-shrink-0" />
                 <span className="truncate">
@@ -203,7 +203,7 @@ export const FolderContextMenu: React.FC<FolderContextMenuProps> = ({
             {!isMultiSelect && !isRoot && onRenameFolder && (
               <button
                 onClick={() => { onRenameFolder(); onClose(); }}
-                className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-txt-secondary hover:text-white transition-colors cursor-pointer text-left"
+                className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-hi-10 text-txt-secondary hover:text-txt-primary transition-colors cursor-pointer text-left"
               >
                 <Pencil className="w-3.5 h-3.5 text-accent flex-shrink-0" />
                 <span className="truncate">
@@ -250,7 +250,7 @@ export const FolderContextMenu: React.FC<FolderContextMenuProps> = ({
             ) : isStagedForDeletion ? (
               <button
                 onClick={() => { onUnstageFolder?.(); onClose(); }}
-                className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-txt-secondary hover:text-white transition-colors cursor-pointer text-left font-medium"
+                className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-hi-10 text-txt-secondary hover:text-txt-primary transition-colors cursor-pointer text-left font-medium"
               >
                 <Trash2 className="w-3.5 h-3.5 text-txt-tertiary flex-shrink-0" />
                 <span className="truncate">

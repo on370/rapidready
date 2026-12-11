@@ -100,6 +100,7 @@ export function SettingsView({ isActive = true }: { isActive?: boolean }) {
     openRapidRaw, setOpenRapidRaw,
     */
     startupView, setStartupView,
+    theme, setTheme,
     shortcutPreset, setShortcutPreset,
     stackDefaultMaster, setStackDefaultMaster,
     enableFolderDeletion, setEnableFolderDeletion,
@@ -217,12 +218,11 @@ export function SettingsView({ isActive = true }: { isActive?: boolean }) {
             <Globe className="w-4 h-4 text-txt-tertiary flex-shrink-0" />
             <select 
               className="bg-app-card text-sm text-txt-primary focus:outline-none cursor-pointer appearance-none pr-6 font-medium"
-              style={{ colorScheme: 'dark' }}
               value={i18n.language.startsWith('de') ? 'de' : 'en'}
               onChange={(e) => i18n.changeLanguage(e.target.value)}
             >
-              <option value="en" className="bg-[#1c1c21] text-[#e8e8ec]" style={{ backgroundColor: '#1c1c21', color: '#e8e8ec' }}>English</option>
-              <option value="de" className="bg-[#1c1c21] text-[#e8e8ec]" style={{ backgroundColor: '#1c1c21', color: '#e8e8ec' }}>Deutsch</option>
+              <option value="en">English</option>
+              <option value="de">Deutsch</option>
             </select>
             <ChevronDown className="w-3.5 h-3.5 text-txt-tertiary absolute right-2.5 pointer-events-none" />
           </div>
@@ -375,6 +375,26 @@ export function SettingsView({ isActive = true }: { isActive?: boolean }) {
               </div>
             </div>
 
+            {/* Appearance / Theme */}
+            <div className="px-5 py-4 flex items-center justify-between">
+              <div>
+                <p className="text-sm text-txt-primary">{t('general.appearance.title', 'Erscheinungsbild')}</p>
+                <p className="text-xs text-txt-tertiary">{t('general.appearance.desc', 'Wähle zwischen dunklem und hellem Design oder folge dem System.')}</p>
+              </div>
+              <div className="relative flex items-center">
+                <select
+                  value={theme}
+                  onChange={(e) => setTheme(e.target.value as 'dark' | 'light' | 'system')}
+                  className="bg-app-deepest border border-app-border rounded-lg px-3 py-1.5 text-xs text-txt-primary focus:outline-none focus:border-accent cursor-pointer appearance-none pr-7 font-medium"
+                >
+                  <option value="system">{t('general.appearance.system', 'System')}</option>
+                  <option value="dark">{t('general.appearance.dark', 'Dunkel')}</option>
+                  <option value="light">{t('general.appearance.light', 'Hell')}</option>
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 text-txt-tertiary absolute right-2.5 pointer-events-none" />
+              </div>
+            </div>
+
             {/* Shortcut Preset */}
             <div className="px-5 py-4 flex items-center justify-between">
               <div>
@@ -386,7 +406,6 @@ export function SettingsView({ isActive = true }: { isActive?: boolean }) {
                   value={shortcutPreset}
                   onChange={(e) => setShortcutPreset(e.target.value as 'lightroom' | 'darktable')}
                   className="bg-app-deepest border border-app-border rounded-lg px-3 py-1.5 text-xs text-txt-primary focus:outline-none focus:border-accent cursor-pointer appearance-none pr-7 font-medium"
-                  style={{ colorScheme: 'dark' }}
                 >
                   <option value="lightroom">{t('general.shortcutPreset.lightroom', 'Lightroom (Standard)')}</option>
                   <option value="darktable">{t('general.shortcutPreset.darktable', 'darktable')}</option>

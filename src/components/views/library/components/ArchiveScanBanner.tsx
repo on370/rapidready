@@ -287,9 +287,9 @@ export function ArchiveScanBanner({ onRestartScan }: ArchiveScanBannerProps) {
 
   const floatingCard = (
     <div className="absolute bottom-full mb-2.5 left-0 opacity-0 pointer-events-none group-hover/help:opacity-100 group-hover/help:pointer-events-auto transition-all duration-150 z-50">
-      <div className="bg-[#18181b]/95 backdrop-blur-md border border-white/15 shadow-2xl rounded-2xl p-3 w-80 max-w-[calc(100vw-3rem)] text-txt-primary select-none flex flex-col gap-2 text-xs leading-relaxed">
+      <div className="bg-app-menu/95 backdrop-blur-md border border-hi-15 shadow-2xl rounded-2xl p-3 w-80 max-w-[calc(100vw-3rem)] text-txt-primary select-none flex flex-col gap-2 text-xs leading-relaxed">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
+        <div className="flex items-center justify-between border-b border-hi-10 pb-1.5">
           <span className="flex items-center gap-1.5 font-semibold text-amber-300 text-[11px]">
             <span>{badgeText}</span>
           </span>
@@ -336,7 +336,7 @@ export function ArchiveScanBanner({ onRestartScan }: ArchiveScanBannerProps) {
         </div>
 
         {/* Progress & Duration */}
-        <div className="flex flex-col gap-1 text-[11px] border-t border-white/10 pt-1.5">
+        <div className="flex flex-col gap-1 text-[11px] border-t border-hi-10 pt-1.5">
           <div className="flex items-baseline justify-between">
             <span className="text-txt-secondary">{t('loading.progress', 'Fortschritt')}:</span>
             <span className="font-mono text-txt-primary tabular-nums">
@@ -369,17 +369,17 @@ export function ArchiveScanBanner({ onRestartScan }: ArchiveScanBannerProps) {
         </div>
 
         {/* Explanation Footer */}
-        <div className="border-t border-white/10 pt-1.5 text-txt-tertiary text-[10px] leading-tight">
+        <div className="border-t border-hi-10 pt-1.5 text-txt-tertiary text-[10px] leading-tight">
           {tooltipText}
         </div>
       </div>
-      <div className="w-2 h-2 bg-[#18181b] border-b border-r border-white/15 rotate-45 ml-7 -mt-1" />
+      <div className="w-2 h-2 bg-app-menu border-b border-r border-hi-15 rotate-45 ml-7 -mt-1" />
     </div>
   );
 
   return (
     <div className={`absolute ${bottomClass} left-4 right-4 z-40 flex flex-col items-center gap-1.5 pointer-events-none animate-in fade-in slide-in-from-bottom-2 duration-150`}>
-      <div className="pointer-events-auto flex items-center h-10 w-[820px] max-w-full px-3.5 rounded-2xl bg-[#18181b]/95 backdrop-blur-md border border-white/10 shadow-2xl text-xs select-none">
+      <div className="pointer-events-auto flex items-center h-10 w-[820px] max-w-full px-3.5 rounded-2xl bg-app-menu/95 backdrop-blur-md border border-hi-10 shadow-2xl text-xs select-none">
         {scanState === 'scanning' && (
           <>
             <div className="flex items-center gap-2.5 min-w-0 flex-1 mr-2">
@@ -426,24 +426,24 @@ export function ArchiveScanBanner({ onRestartScan }: ArchiveScanBannerProps) {
               </div>
 
               {isThumbnailing && etaInfo.etaText && (
-                <div className="hidden sm:flex items-center border-l border-white/10 pl-2.5 ml-0.5 flex-shrink-0 text-[11px]">
+                <div className="hidden sm:flex items-center border-l border-hi-10 pl-2.5 ml-0.5 flex-shrink-0 text-[11px]">
                   <span className="text-amber-300/90 font-medium whitespace-nowrap">{etaInfo.etaText}</span>
                 </div>
               )}
 
               {/* Current Processed Folder / File */}
               {shortDir && (
-                <div className="flex items-center gap-1.5 text-txt-tertiary min-w-0 flex-1 truncate border-l border-white/10 pl-2.5 ml-0.5" title={scanProgress?.current_dir || ''}>
+                <div className="flex items-center gap-1.5 text-txt-tertiary min-w-0 flex-1 truncate border-l border-hi-10 pl-2.5 ml-0.5" title={scanProgress?.current_dir || ''}>
                   <Folder className="w-3.5 h-3.5 flex-shrink-0 opacity-60 text-accent/80" />
                   <span className="truncate font-mono text-[10px]">{shortDir}</span>
                 </div>
               )}
             </div>
 
-            <div className="flex items-center gap-1.5 flex-shrink-0 border-l border-white/10 pl-2.5">
+            <div className="flex items-center gap-1.5 flex-shrink-0 border-l border-hi-10 pl-2.5">
               <button
                 onClick={pauseScan}
-                className="h-7 flex items-center gap-1 px-2.5 rounded-lg bg-white/5 hover:bg-white/10 text-txt-secondary hover:text-white transition-colors cursor-pointer text-[11px] flex-shrink-0 whitespace-nowrap"
+                className="h-7 flex items-center gap-1 px-2.5 rounded-lg bg-hi-5 hover:bg-hi-10 text-txt-secondary hover:text-txt-primary transition-colors cursor-pointer text-[11px] flex-shrink-0 whitespace-nowrap"
                 title={isThumbnailing ? t('loading.pauseCacheTooltip', 'Cache-Aufbau vorübergehend anhalten') : t('loading.pauseTooltip', 'Scan vorübergehend anhalten')}
               >
                 <Pause className="w-3 h-3 flex-shrink-0" />
@@ -451,7 +451,7 @@ export function ArchiveScanBanner({ onRestartScan }: ArchiveScanBannerProps) {
               </button>
               <button
                 onClick={cancelScan}
-                className="h-7 flex items-center gap-1 px-2.5 rounded-lg bg-white/5 hover:bg-danger/20 hover:text-danger text-txt-secondary transition-colors cursor-pointer text-[11px] flex-shrink-0 whitespace-nowrap"
+                className="h-7 flex items-center gap-1 px-2.5 rounded-lg bg-hi-5 hover:bg-danger/20 hover:text-danger text-txt-secondary transition-colors cursor-pointer text-[11px] flex-shrink-0 whitespace-nowrap"
                 title={isThumbnailing ? t('loading.cancelCacheTooltip', 'Cache-Aufbau abbrechen') : t('loading.cancelTooltip', 'Scan abbrechen')}
               >
                 <X className="w-3 h-3 flex-shrink-0" />
@@ -485,7 +485,7 @@ export function ArchiveScanBanner({ onRestartScan }: ArchiveScanBannerProps) {
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 flex-shrink-0 border-l border-white/10 pl-2.5">
+            <div className="flex items-center gap-1.5 flex-shrink-0 border-l border-hi-10 pl-2.5">
               <button
                 onClick={resumeScan}
                 className="h-7 flex items-center gap-1 px-2.5 rounded-lg bg-accent/20 hover:bg-accent/30 text-accent font-medium transition-colors cursor-pointer text-[11px] flex-shrink-0 whitespace-nowrap"
@@ -496,7 +496,7 @@ export function ArchiveScanBanner({ onRestartScan }: ArchiveScanBannerProps) {
               </button>
               <button
                 onClick={cancelScan}
-                className="h-7 flex items-center gap-1 px-2.5 rounded-lg bg-white/5 hover:bg-white/10 text-txt-tertiary hover:text-txt-secondary transition-colors cursor-pointer text-[11px] flex-shrink-0 whitespace-nowrap"
+                className="h-7 flex items-center gap-1 px-2.5 rounded-lg bg-hi-5 hover:bg-hi-10 text-txt-tertiary hover:text-txt-secondary transition-colors cursor-pointer text-[11px] flex-shrink-0 whitespace-nowrap"
               >
                 <X className="w-3 h-3 flex-shrink-0" />
                 <span>{t('loading.end', 'Beenden')}</span>
@@ -528,7 +528,7 @@ export function ArchiveScanBanner({ onRestartScan }: ArchiveScanBannerProps) {
               </span>
             </div>
 
-            <div className="flex items-center gap-1.5 flex-shrink-0 border-l border-white/10 pl-2.5">
+            <div className="flex items-center gap-1.5 flex-shrink-0 border-l border-hi-10 pl-2.5">
               <button
                 onClick={handleContinueStopped}
                 className="h-7 flex items-center gap-1.5 px-2.5 rounded-lg bg-accent/20 hover:bg-accent/30 text-accent font-medium transition-colors cursor-pointer text-[11px] flex-shrink-0 whitespace-nowrap shadow-sm"
@@ -545,7 +545,7 @@ export function ArchiveScanBanner({ onRestartScan }: ArchiveScanBannerProps) {
 
               <button
                 onClick={() => setScanState('idle')}
-                className="h-7 w-7 flex items-center justify-center rounded-lg text-txt-tertiary hover:text-txt-primary hover:bg-white/10 transition-colors cursor-pointer flex-shrink-0"
+                className="h-7 w-7 flex items-center justify-center rounded-lg text-txt-tertiary hover:text-txt-primary hover:bg-hi-10 transition-colors cursor-pointer flex-shrink-0"
                 title={t('loading.dismiss', 'Ausblenden')}
               >
                 <X className="w-3.5 h-3.5 flex-shrink-0" />

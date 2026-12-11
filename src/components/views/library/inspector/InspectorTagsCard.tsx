@@ -312,7 +312,7 @@ export function InspectorTagsCard({
 
             {/* Autocomplete Suggestions Dropdown */}
             {isSuggestOpen && suggestions.length > 0 && (
-              <div className="absolute left-0 right-0 top-full mt-1 max-h-48 overflow-y-auto bg-[#161619]/95 backdrop-blur-md border border-app-border rounded-xl shadow-2xl py-1 z-50 animate-in fade-in zoom-in-95 duration-100">
+              <div className="absolute left-0 right-0 top-full mt-1 max-h-48 overflow-y-auto bg-app-overlay/95 backdrop-blur-md border border-app-border rounded-xl shadow-2xl py-1 z-50 animate-in fade-in zoom-in-95 duration-100">
                 <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-txt-tertiary border-b border-app-border/40 mb-0.5">
                   {t('inspector.suggestions')}
                 </div>

@@ -50,7 +50,7 @@ export const TempLocationCollectionsModal: React.FC<TempLocationCollectionsModal
   return createPortal(
     <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-100">
       <div
-        className="w-full max-w-md bg-[#18181b] border border-app-border rounded-2xl shadow-2xl p-5 text-txt-primary flex flex-col gap-4 animate-in zoom-in-95 duration-100"
+        className="w-full max-w-md bg-app-menu border border-app-border rounded-2xl shadow-2xl p-5 text-txt-primary flex flex-col gap-4 animate-in zoom-in-95 duration-100"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between">
@@ -69,7 +69,7 @@ export const TempLocationCollectionsModal: React.FC<TempLocationCollectionsModal
           </div>
           <button
             onClick={onCancel}
-            className="w-7 h-7 rounded-lg hover:bg-white/10 flex items-center justify-center text-txt-tertiary hover:text-txt-primary transition-colors cursor-pointer"
+            className="w-7 h-7 rounded-lg hover:bg-hi-10 flex items-center justify-center text-txt-tertiary hover:text-txt-primary transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>

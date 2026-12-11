@@ -427,7 +427,7 @@ export const FullscreenViewer = React.memo(function FullscreenViewer({
         } else {
           badge = {
             text: t('fullscreen.unflagFeedback', 'Neutral (U)'),
-            colorClass: 'border-white/20 text-white/90 bg-black/80',
+            colorClass: 'border-hi-20 text-white/90 bg-black/80',
           };
         }
       } else if (currentImage.culling.rating !== prevCulling.rating) {
@@ -441,7 +441,7 @@ export const FullscreenViewer = React.memo(function FullscreenViewer({
         } else {
           badge = {
             text: t('fullscreen.noRatingFeedback', 'Keine Sterne (0)'),
-            colorClass: 'border-white/20 text-white/80 bg-black/80',
+            colorClass: 'border-hi-20 text-white/80 bg-black/80',
           };
         }
       } else if (currentImage.culling.color !== prevCulling.color) {
@@ -457,12 +457,12 @@ export const FullscreenViewer = React.memo(function FullscreenViewer({
           badge = {
             text: cfg.label,
             icon: <span className={`w-3 h-3 rounded-full ${cfg.dot}`} />,
-            colorClass: 'border-white/20 text-white bg-black/80',
+            colorClass: 'border-hi-20 text-white bg-black/80',
           };
         } else {
           badge = {
             text: t('fullscreen.noColorFeedback', 'Keine Farbkennzeichnung'),
-            colorClass: 'border-white/20 text-white/70 bg-black/80',
+            colorClass: 'border-hi-20 text-white/70 bg-black/80',
           };
         }
       }
@@ -544,14 +544,14 @@ export const FullscreenViewer = React.memo(function FullscreenViewer({
       {currentImage && (
         <>
           {loadFailed && isVideo ? (
-            <div className="flex flex-col items-center justify-center p-8 max-w-md text-center bg-black/60 rounded-2xl border border-white/10 backdrop-blur-md shadow-2xl z-20">
-              <div className="w-16 h-16 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center mb-4">
+            <div className="flex flex-col items-center justify-center p-8 max-w-md text-center bg-black/60 rounded-2xl border border-hi-10 backdrop-blur-md shadow-2xl z-20">
+              <div className="w-16 h-16 rounded-2xl bg-hi-5 border border-hi-10 flex items-center justify-center mb-4">
                 <Film className="w-8 h-8 text-txt-tertiary" />
               </div>
               <div className="text-sm font-semibold text-txt-primary mb-1 truncate max-w-full">
                 {currentImage.name}
               </div>
-              <div className="inline-block px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-white/10 text-txt-secondary mb-3">
+              <div className="inline-block px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-hi-10 text-txt-secondary mb-3">
                 {extension}
               </div>
               <div className="text-xs font-medium text-txt-primary mb-1">
@@ -566,7 +566,7 @@ export const FullscreenViewer = React.memo(function FullscreenViewer({
                     invoke('show_in_finder', { path: currentImage.path });
                   });
                 }}
-                className="flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-medium bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+                className="flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-medium bg-hi-10 hover:bg-hi-20 text-white transition-colors cursor-pointer"
               >
                 <Film className="w-3.5 h-3.5" />
                 <span>{t('inspector.openExternalPlayer', 'Im externen Player öffnen')}</span>
@@ -605,7 +605,7 @@ export const FullscreenViewer = React.memo(function FullscreenViewer({
 
           {/* Video Poster Frame Indicator */}
           {isVideo && !loadFailed && (
-            <div className="absolute top-6 left-6 z-30 pointer-events-none flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/80 backdrop-blur-md border border-white/20 text-white shadow-xl">
+            <div className="absolute top-6 left-6 z-30 pointer-events-none flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/80 backdrop-blur-md border border-hi-20 text-white shadow-xl">
               <Film className="w-3.5 h-3.5 text-accent" />
               <span className="text-xs font-semibold tracking-wide text-white/95">
                 {t('inspector.videoPosterFrame', 'Video · Poster Frame')}
@@ -624,7 +624,7 @@ export const FullscreenViewer = React.memo(function FullscreenViewer({
       {feedbackBadge && (
         <div 
           className={`absolute top-8 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 px-4 py-2 rounded-full backdrop-blur-md border shadow-2xl animate-in fade-in zoom-in-95 duration-150 ${
-            feedbackBadge.colorClass || 'border-white/20 bg-black/80 text-white'
+            feedbackBadge.colorClass || 'border-hi-20 bg-black/80 text-white'
           }`}
         >
           {feedbackBadge.icon}
@@ -636,7 +636,7 @@ export const FullscreenViewer = React.memo(function FullscreenViewer({
       <button
         onClick={() => exitFullscreen()}
         title={t('fullscreen.exit', 'Vollbild verlassen (Esc / F)')}
-        className={`absolute top-5 right-5 z-40 bg-black/65 hover:bg-black/85 backdrop-blur-md border border-white/15 rounded-full p-2.5 text-white/80 hover:text-white shadow-xl cursor-pointer transition-all active:scale-95 ${
+        className={`absolute top-5 right-5 z-40 bg-black/65 hover:bg-black/85 backdrop-blur-md border border-hi-15 rounded-full p-2.5 text-white/80 hover:text-txt-primary shadow-xl cursor-pointer transition-all active:scale-95 ${
           isHudVisible ? 'opacity-100 pointer-events-auto duration-150' : 'opacity-0 pointer-events-none duration-300'
         }`}
       >
@@ -653,7 +653,7 @@ export const FullscreenViewer = React.memo(function FullscreenViewer({
           setIsHoveringControls(false);
           resetHideTimer();
         }}
-        className={`absolute bottom-6 left-1/2 -translate-x-1/2 z-40 bg-black/75 backdrop-blur-md border border-white/15 rounded-full px-5 py-2 shadow-2xl flex items-center gap-3 text-xs text-white select-none transition-all ${
+        className={`absolute bottom-6 left-1/2 -translate-x-1/2 z-40 bg-black/75 backdrop-blur-md border border-hi-15 rounded-full px-5 py-2 shadow-2xl flex items-center gap-3 text-xs text-white select-none transition-all ${
           isHudVisible ? 'opacity-100 pointer-events-auto duration-150' : 'opacity-0 pointer-events-none duration-300'
         }`}
       >
@@ -666,7 +666,7 @@ export const FullscreenViewer = React.memo(function FullscreenViewer({
           <span>{displayedImages.length}</span>
           {currentImage && (
             <span 
-              className="hidden sm:inline-block max-w-[130px] truncate text-[11px] text-white/50 pl-1 border-l border-white/15"
+              className="hidden sm:inline-block max-w-[130px] truncate text-[11px] text-white/50 pl-1 border-l border-hi-15"
               title={currentImage.name}
             >
               {currentImage.name}
@@ -675,14 +675,14 @@ export const FullscreenViewer = React.memo(function FullscreenViewer({
         </div>
 
         {/* 2. Divider */}
-        <div className="w-px h-4 bg-white/15" />
+        <div className="w-px h-4 bg-hi-15" />
 
         {/* 3. Previous Image */}
         <button
           onClick={handlePrev}
           title={t('fullscreen.prev', 'Vorheriges Foto (← / K)')}
           disabled={!slideshowLoop && activeImageIndex === 0}
-          className="p-1 rounded-full text-white/80 hover:text-white hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent transition-all cursor-pointer active:scale-95"
+          className="p-1 rounded-full text-white/80 hover:text-txt-primary hover:bg-hi-10 disabled:opacity-30 disabled:hover:bg-transparent transition-all cursor-pointer active:scale-95"
         >
           <ChevronLeft className="w-4 h-4" />
         </button>
@@ -698,7 +698,7 @@ export const FullscreenViewer = React.memo(function FullscreenViewer({
           className={`w-8 h-8 rounded-full flex items-center justify-center transition-all cursor-pointer active:scale-95 shadow-md ${
             isSlideshowPlaying 
               ? 'bg-accent text-white hover:bg-accent/90 shadow-accent/20' 
-              : 'bg-white/10 hover:bg-white/20 text-white'
+              : 'bg-hi-10 hover:bg-hi-20 text-white'
           }`}
         >
           {isSlideshowPlaying ? (
@@ -713,13 +713,13 @@ export const FullscreenViewer = React.memo(function FullscreenViewer({
           onClick={handleNext}
           title={t('fullscreen.next', 'Nächstes Foto (→ / J)')}
           disabled={!slideshowLoop && activeImageIndex === displayedImages.length - 1}
-          className="p-1 rounded-full text-white/80 hover:text-white hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent transition-all cursor-pointer active:scale-95"
+          className="p-1 rounded-full text-white/80 hover:text-txt-primary hover:bg-hi-10 disabled:opacity-30 disabled:hover:bg-transparent transition-all cursor-pointer active:scale-95"
         >
           <ChevronRight className="w-4 h-4" />
         </button>
 
         {/* 6. Divider */}
-        <div className="w-px h-4 bg-white/15" />
+        <div className="w-px h-4 bg-hi-15" />
 
         {/* 7. Interval Selector Pulldown */}
         <div className="relative" ref={intervalMenuRef}>
@@ -727,7 +727,7 @@ export const FullscreenViewer = React.memo(function FullscreenViewer({
             onClick={() => setIsIntervalOpen(!isIntervalOpen)}
             title={t('fullscreen.interval', 'Intervall')}
             className={`flex items-center gap-1 px-2 py-1 rounded-md text-xs font-mono transition-all cursor-pointer ${
-              isIntervalOpen ? 'bg-white/20 text-white' : 'text-white/70 hover:text-white hover:bg-white/10'
+              isIntervalOpen ? 'bg-hi-20 text-white' : 'text-white/70 hover:text-txt-primary hover:bg-hi-10'
             }`}
           >
             <Timer className="w-3.5 h-3.5 text-white/80" />
@@ -735,7 +735,7 @@ export const FullscreenViewer = React.memo(function FullscreenViewer({
           </button>
 
           {isIntervalOpen && (
-            <div className="absolute bottom-full mb-3 left-1/2 -translate-x-1/2 bg-black/90 backdrop-blur-md border border-white/15 rounded-xl p-1.5 shadow-2xl flex flex-col gap-1 min-w-[70px] z-50 animate-in fade-in zoom-in-95 duration-150">
+            <div className="absolute bottom-full mb-3 left-1/2 -translate-x-1/2 bg-black/90 backdrop-blur-md border border-hi-15 rounded-xl p-1.5 shadow-2xl flex flex-col gap-1 min-w-[70px] z-50 animate-in fade-in zoom-in-95 duration-150">
               {([2, 3, 5, 10] as const).map((sec) => (
                 <button
                   key={sec}
@@ -746,7 +746,7 @@ export const FullscreenViewer = React.memo(function FullscreenViewer({
                   className={`px-3 py-1.5 rounded-lg text-xs font-mono font-medium text-center transition-all cursor-pointer ${
                     slideshowIntervalSec === sec
                       ? 'bg-accent text-white font-semibold shadow-xs'
-                      : 'text-white/70 hover:text-white hover:bg-white/10'
+                      : 'text-white/70 hover:text-txt-primary hover:bg-hi-10'
                   }`}
                 >
                   {sec}s
@@ -763,7 +763,7 @@ export const FullscreenViewer = React.memo(function FullscreenViewer({
           className={`p-1.5 rounded-md transition-all cursor-pointer ${
             slideshowLoop 
               ? 'text-accent bg-accent/20' 
-              : 'text-white/50 hover:text-white hover:bg-white/10'
+              : 'text-white/50 hover:text-txt-primary hover:bg-hi-10'
           }`}
         >
           <Repeat className="w-3.5 h-3.5" />
@@ -781,7 +781,7 @@ export const FullscreenViewer = React.memo(function FullscreenViewer({
           className={`p-1.5 rounded-md transition-all cursor-pointer ${
             slideshowCrossfade 
               ? 'text-accent bg-accent/20' 
-              : 'text-white/50 hover:text-white hover:bg-white/10'
+              : 'text-white/50 hover:text-txt-primary hover:bg-hi-10'
           }`}
         >
           <Blend className="w-3.5 h-3.5" />
@@ -798,7 +798,7 @@ export const FullscreenViewer = React.memo(function FullscreenViewer({
               ? t('fullscreen.exitOsFullscreen', 'Betriebssystem-Vollbild beenden')
               : t('fullscreen.osFullscreen', 'Betriebssystem-Vollbild einschalten')
           }
-          className="p-1.5 rounded-md text-white/50 hover:text-white hover:bg-white/10 transition-all cursor-pointer"
+          className="p-1.5 rounded-md text-white/50 hover:text-txt-primary hover:bg-hi-10 transition-all cursor-pointer"
         >
           {isOsFullscreen ? (
             <Minimize className="w-3.5 h-3.5" />

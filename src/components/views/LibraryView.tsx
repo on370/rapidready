@@ -102,7 +102,7 @@ export function LibraryView() {
           {/* Sharp 1px center line */}
           <div 
             className={`absolute inset-y-0 left-0 w-px transition-colors ${
-              isDraggingLeft ? 'bg-white/70' : 'bg-app-border group-hover:bg-app-border-hover'
+              isDraggingLeft ? 'bg-hi-70' : 'bg-app-border group-hover:bg-app-border-hover'
             }`} 
           />
         </div>
@@ -130,7 +130,7 @@ export function LibraryView() {
               {/* Sharp 1px center line */}
               <div 
                 className={`absolute inset-y-0 left-0 w-px transition-colors ${
-                  isDraggingRight ? 'bg-white/70' : 'bg-app-border group-hover:bg-app-border-hover'
+                  isDraggingRight ? 'bg-hi-70' : 'bg-app-border group-hover:bg-app-border-hover'
                 }`} 
               />
             </div>

@@ -87,13 +87,13 @@ export function ImportSourceStep() {
         {/* Floating Scroll Indicator Overlay */}
         {canScrollDown && (
           <>
-            <div className="absolute bottom-0 left-0 right-0 h-14 bg-gradient-to-t from-[#101012] via-[#101012]/80 to-transparent pointer-events-none z-10 rounded-b-xl" />
+            <div className="absolute bottom-0 left-0 right-0 h-14 bg-gradient-to-t from-app-input via-app-input/80 to-transparent pointer-events-none z-10 rounded-b-xl" />
             <div className="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 animate-in fade-in zoom-in-90 duration-150">
               <button
                 type="button"
                 onClick={handleScrollToBottom}
                 title={t('destination.scrollDownHint', { defaultValue: 'Nach unten scrollen (weitere Optionen)' })}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#18181b]/95 border border-app-border text-xs text-txt-secondary hover:text-white hover:border-accent shadow-xl backdrop-blur-md transition-all cursor-pointer group active:scale-95"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-app-menu/95 border border-app-border text-xs text-txt-secondary hover:text-txt-primary hover:border-accent shadow-xl backdrop-blur-md transition-all cursor-pointer group active:scale-95"
               >
                 <span className="text-[11px] font-medium">{t('destination.moreOptions', { defaultValue: 'Weitere Einstellungen' })}</span>
                 <ChevronDown className="w-3.5 h-3.5 text-accent animate-bounce" />

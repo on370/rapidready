@@ -121,7 +121,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
     <div
       ref={menuRef}
       style={{ left: adjX, top: adjY }}
-      className="fixed z-[9999] w-60 bg-[#161619]/95 backdrop-blur-md border border-app-border rounded-xl shadow-2xl py-1.5 text-xs text-txt-primary select-none animate-in fade-in zoom-in-95 duration-100"
+      className="fixed z-[9999] w-60 bg-app-overlay/95 backdrop-blur-md border border-app-border rounded-xl shadow-2xl py-1.5 text-xs text-txt-primary select-none animate-in fade-in zoom-in-95 duration-100"
     >
       {selectedCount > 1 && (
         <div className="px-3 py-1.5 text-[11px] font-semibold text-txt-tertiary border-b border-app-border mb-1 flex items-center justify-between">
@@ -135,29 +135,29 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
           <div className="px-1 py-0.5 space-y-0.5">
             <button
               onClick={() => { zoomOptions.onSetScale(0); onClose(); }}
-              className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-accent hover:text-white transition-colors cursor-pointer group"
+              className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-accent hover:text-txt-primary transition-colors cursor-pointer group"
             >
               <div className="flex items-center gap-2">
-                <Check className={`w-3.5 h-3.5 transition-opacity ${zoomOptions.currentScale <= 0 ? 'text-accent group-hover:text-white opacity-100' : 'opacity-0'}`} />
+                <Check className={`w-3.5 h-3.5 transition-opacity ${zoomOptions.currentScale <= 0 ? 'text-accent group-hover:text-txt-primary opacity-100' : 'opacity-0'}`} />
                 <span>{t('contextMenu.zoomFit', 'Einpassen')}</span>
               </div>
-              <span className="text-[10px] text-txt-tertiary group-hover:text-white/80 font-mono">Z</span>
+              <span className="text-[10px] text-txt-tertiary group-hover:text-txt-primary/80 font-mono">Z</span>
             </button>
             <button
               onClick={() => { zoomOptions.onSetScale(1); onClose(); }}
-              className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-accent hover:text-white transition-colors cursor-pointer group"
+              className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-accent hover:text-txt-primary transition-colors cursor-pointer group"
             >
               <div className="flex items-center gap-2">
-                <Check className={`w-3.5 h-3.5 transition-opacity ${Math.abs(zoomOptions.currentScale - 1) < 0.05 ? 'text-accent group-hover:text-white opacity-100' : 'opacity-0'}`} />
+                <Check className={`w-3.5 h-3.5 transition-opacity ${Math.abs(zoomOptions.currentScale - 1) < 0.05 ? 'text-accent group-hover:text-txt-primary opacity-100' : 'opacity-0'}`} />
                 <span>{t('contextMenu.zoom100', '100% (1:1)')}</span>
               </div>
             </button>
             <button
               onClick={() => { zoomOptions.onSetScale(2); onClose(); }}
-              className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-accent hover:text-white transition-colors cursor-pointer group"
+              className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-accent hover:text-txt-primary transition-colors cursor-pointer group"
             >
               <div className="flex items-center gap-2">
-                <Check className={`w-3.5 h-3.5 transition-opacity ${Math.abs(zoomOptions.currentScale - 2) < 0.05 ? 'text-accent group-hover:text-white opacity-100' : 'opacity-0'}`} />
+                <Check className={`w-3.5 h-3.5 transition-opacity ${Math.abs(zoomOptions.currentScale - 2) < 0.05 ? 'text-accent group-hover:text-txt-primary opacity-100' : 'opacity-0'}`} />
                 <span>{t('contextMenu.zoom200', '200% (2:1)')}</span>
               </div>
             </button>
@@ -171,23 +171,23 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
       <div className="px-1 py-0.5 space-y-0.5">
         <button
           onClick={() => { onRotate('cw'); onClose(); }}
-          className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-accent hover:text-white transition-colors cursor-pointer group"
+          className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-accent hover:text-txt-primary transition-colors cursor-pointer group"
         >
           <div className="flex items-center gap-2">
-            <RotateCw className="w-3.5 h-3.5 text-txt-secondary group-hover:text-white" />
+            <RotateCw className="w-3.5 h-3.5 text-txt-secondary group-hover:text-txt-primary" />
             <span>{t('contextMenu.rotateCw')}</span>
           </div>
-          <span className="text-[10px] text-txt-tertiary group-hover:text-white/80 font-mono">{modSymbol}R / .</span>
+          <span className="text-[10px] text-txt-tertiary group-hover:text-txt-primary/80 font-mono">{modSymbol}R / .</span>
         </button>
         <button
           onClick={() => { onRotate('ccw'); onClose(); }}
-          className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-accent hover:text-white transition-colors cursor-pointer group"
+          className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-accent hover:text-txt-primary transition-colors cursor-pointer group"
         >
           <div className="flex items-center gap-2">
-            <RotateCcw className="w-3.5 h-3.5 text-txt-secondary group-hover:text-white" />
+            <RotateCcw className="w-3.5 h-3.5 text-txt-secondary group-hover:text-txt-primary" />
             <span>{t('contextMenu.rotateCcw')}</span>
           </div>
-          <span className="text-[10px] text-txt-tertiary group-hover:text-white/80 font-mono">{modSymbol}L / ,</span>
+          <span className="text-[10px] text-txt-tertiary group-hover:text-txt-primary/80 font-mono">{modSymbol}L / ,</span>
         </button>
       </div>
 
@@ -241,8 +241,8 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
             title={t('contextMenu.zeroStars')}
             className={`w-5 h-5 rounded flex items-center justify-center text-[10px] transition-colors cursor-pointer ${
               currentRating === 0
-                ? 'text-white bg-white/10 font-bold'
-                : 'text-txt-tertiary hover:bg-app-hover hover:text-white'
+                ? 'text-white bg-hi-10 font-bold'
+                : 'text-txt-tertiary hover:bg-app-hover hover:text-txt-primary'
             }`}
           >
             0
@@ -287,7 +287,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
                   }}
                   title={`${t(`colors.${c.id}`)}${c.shortcut ? ` (${c.shortcut})` : ''}`}
                   className={`w-4 h-4 rounded-full ${c.bg} flex items-center justify-center hover:scale-120 transition-all cursor-pointer relative shadow-sm ${
-                    isSelected ? 'ring-2 ring-white ring-offset-1 ring-offset-[#161619]' : 'opacity-80 hover:opacity-100'
+                    isSelected ? 'ring-2 ring-white ring-offset-1 ring-offset-app-overlay' : 'opacity-80 hover:opacity-100'
                   }`}
                 >
                   {isSelected && <Check className="w-2.5 h-2.5 text-white drop-shadow" />}
@@ -323,19 +323,19 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
         >
           <button
             onClick={() => setOpenSubmenu(prev => prev === 'add' ? null : 'add')}
-            className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-accent hover:text-white transition-colors cursor-pointer group"
+            className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-accent hover:text-txt-primary transition-colors cursor-pointer group"
           >
             <div className="flex items-center gap-2">
-              <BookmarkPlus className="w-3.5 h-3.5 text-accent group-hover:text-white" />
+              <BookmarkPlus className="w-3.5 h-3.5 text-accent group-hover:text-txt-primary" />
               <span>{t('collections.addToCollection', { defaultValue: 'Zu Sammlung hinzufügen' })}</span>
             </div>
-            <ChevronRight className="w-3.5 h-3.5 text-txt-tertiary group-hover:text-white" />
+            <ChevronRight className="w-3.5 h-3.5 text-txt-tertiary group-hover:text-txt-primary" />
           </button>
 
           {/* Submenu Flyout: Add to Collection */}
           {openSubmenu === 'add' && (
             <div
-              className={`absolute top-[-4px] z-[10000] w-56 bg-[#161619]/95 backdrop-blur-md border border-app-border rounded-xl shadow-2xl py-1.5 text-xs text-txt-primary select-none animate-in fade-in duration-100 ${
+              className={`absolute top-[-4px] z-[10000] w-56 bg-app-overlay/95 backdrop-blur-md border border-app-border rounded-xl shadow-2xl py-1.5 text-xs text-txt-primary select-none animate-in fade-in duration-100 ${
                 adjX + menuWidth + 230 > window.innerWidth ? 'right-[calc(100%-2px)]' : 'left-[calc(100%-2px)]'
               }`}
               onMouseEnter={() => setOpenSubmenu('add')}
@@ -364,7 +364,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
                         setIsCreatingInline(false);
                       }
                     }}
-                    className="w-full px-2 py-1 rounded bg-[#101012] border border-accent text-xs text-txt-primary focus:outline-none"
+                    className="w-full px-2 py-1 rounded bg-app-input border border-accent text-xs text-txt-primary focus:outline-none"
                   />
                   <div className="flex items-center justify-end gap-1.5">
                     <button
@@ -387,10 +387,10 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
                 <div className="px-1 py-0.5">
                   <button
                     onClick={() => setIsCreatingInline(true)}
-                    className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-accent hover:text-white transition-colors cursor-pointer text-accent group"
+                    className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-accent hover:text-txt-primary transition-colors cursor-pointer text-accent group"
                   >
                     <Plus className="w-3.5 h-3.5 flex-shrink-0" />
-                    <span className="group-hover:text-white font-medium">{t('collections.newCollection', { defaultValue: 'Neue Sammlung...' })}</span>
+                    <span className="group-hover:text-txt-primary font-medium">{t('collections.newCollection', { defaultValue: 'Neue Sammlung...' })}</span>
                   </button>
                 </div>
               )}
@@ -406,13 +406,13 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
                           onAddToCollection(album.id);
                           onClose();
                         }}
-                        className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-accent hover:text-white transition-colors cursor-pointer group text-left"
+                        className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-accent hover:text-txt-primary transition-colors cursor-pointer group text-left"
                       >
                         <div className="flex items-center gap-2 truncate">
-                          <Bookmark className="w-3.5 h-3.5 text-txt-secondary group-hover:text-white flex-shrink-0" />
+                          <Bookmark className="w-3.5 h-3.5 text-txt-secondary group-hover:text-txt-primary flex-shrink-0" />
                           <span className="truncate">{album.name}</span>
                         </div>
-                        <span className="text-[10px] text-txt-tertiary group-hover:text-white/80 font-mono ml-2 flex-shrink-0">
+                        <span className="text-[10px] text-txt-tertiary group-hover:text-txt-primary/80 font-mono ml-2 flex-shrink-0">
                           {album.count}
                         </span>
                       </button>
@@ -446,7 +446,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
           {/* Submenu Flyout: Remove from Collection */}
           {openSubmenu === 'remove' && (
             <div
-              className={`absolute bottom-[-4px] z-[10000] w-56 bg-[#161619]/95 backdrop-blur-md border border-app-border rounded-xl shadow-2xl py-1.5 text-xs text-txt-primary select-none animate-in fade-in duration-100 ${
+              className={`absolute bottom-[-4px] z-[10000] w-56 bg-app-overlay/95 backdrop-blur-md border border-app-border rounded-xl shadow-2xl py-1.5 text-xs text-txt-primary select-none animate-in fade-in duration-100 ${
                 adjX + menuWidth + 230 > window.innerWidth ? 'right-[calc(100%-2px)]' : 'left-[calc(100%-2px)]'
               }`}
               onMouseEnter={() => setOpenSubmenu('remove')}
@@ -509,14 +509,14 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
       <div className="px-1 py-0.5 space-y-0.5">
         <button
           onClick={() => { onOpenInRapidRaw(); onClose(); }}
-          className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-accent hover:text-white transition-colors cursor-pointer group gap-2"
+          className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-accent hover:text-txt-primary transition-colors cursor-pointer group gap-2"
           title={isEn ? `Open in ${devName}` : `In ${devName} öffnen`}
         >
           <div className="flex items-center gap-2 min-w-0 pr-1">
-            <Rocket className="w-3.5 h-3.5 text-accent group-hover:text-white shrink-0" />
+            <Rocket className="w-3.5 h-3.5 text-accent group-hover:text-txt-primary shrink-0" />
             <span className="truncate">{isEn ? `Open in ${devName}` : `In ${devName} öffnen`}</span>
           </div>
-          <span className="text-[10px] text-txt-tertiary group-hover:text-white/80 font-mono shrink-0">
+          <span className="text-[10px] text-txt-tertiary group-hover:text-txt-primary/80 font-mono shrink-0">
             {shortcutPreset === 'darktable' ? `${shiftSymbol}R` : 'R'}
           </span>
         </button>

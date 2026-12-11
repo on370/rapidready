@@ -258,7 +258,7 @@ function TreeView({
             e.stopPropagation(); 
             if (childNodes.length > 0) onToggleExpand(node.path, !isOpen); 
           }} 
-          className={`p-0.5 rounded cursor-pointer ${childNodes.length > 0 ? 'hover:bg-white/10' : 'opacity-0 pointer-events-none'}`}
+          className={`p-0.5 rounded cursor-pointer ${childNodes.length > 0 ? 'hover:bg-hi-10' : 'opacity-0 pointer-events-none'}`}
         >
           {isOpen ? <ChevronDown className="w-3.5 h-3.5 text-txt-tertiary" /> : <ChevronRight className="w-3.5 h-3.5 text-txt-tertiary" />}
         </div>
@@ -1422,7 +1422,7 @@ export function LibraryLeftSidebar() {
               if (!collectionsOpen) setCollectionsOpen(true);
               collectionsTreeRef.current?.openCreateAlbum();
             }}
-            className="p-1 text-txt-tertiary hover:text-txt-primary hover:bg-white/10 rounded transition-colors cursor-pointer"
+            className="p-1 text-txt-tertiary hover:text-txt-primary hover:bg-hi-10 rounded transition-colors cursor-pointer"
             title={t("collections.newCollection", "Neue Sammlung")}
           >
             <Plus className="w-3.5 h-3.5" />
@@ -1488,7 +1488,7 @@ export function LibraryLeftSidebar() {
             </h2>
           </div>
           <div 
-            className="flex items-center bg-white/5 hover:bg-white/10 rounded border border-white/10 transition-colors"
+            className="flex items-center bg-hi-5 hover:bg-hi-10 rounded border border-hi-10 transition-colors"
             onClick={(e) => e.stopPropagation()}
             onContextMenu={(e) => {
               e.preventDefault();
@@ -1506,7 +1506,7 @@ export function LibraryLeftSidebar() {
             >
               <RefreshCw className="w-3.5 h-3.5" />
             </button>
-            <div className="w-[1px] h-3 bg-white/10" />
+            <div className="w-[1px] h-3 bg-hi-10" />
             <button
               onClick={(e) => {
                 e.stopPropagation();
@@ -1523,12 +1523,12 @@ export function LibraryLeftSidebar() {
             <>
               <div className="fixed inset-0 z-50 cursor-default" onClick={(e) => { e.stopPropagation(); setScanMenuOpen(false); }} />
               <div 
-                className="absolute right-3 top-full mt-1 w-72 max-w-[calc(100%-1.5rem)] bg-[#18181b]/95 backdrop-blur-md border border-white/15 rounded-xl shadow-2xl z-50 overflow-hidden text-xs py-1 animate-in fade-in zoom-in-95 duration-100 select-none text-txt-primary"
+                className="absolute right-3 top-full mt-1 w-72 max-w-[calc(100%-1.5rem)] bg-app-menu/95 backdrop-blur-md border border-hi-15 rounded-xl shadow-2xl z-50 overflow-hidden text-xs py-1 animate-in fade-in zoom-in-95 duration-100 select-none text-txt-primary"
                 onClick={(e) => e.stopPropagation()}
               >
                 {/* Typ A */}
                 <button
-                  className="w-full text-left px-3 py-2 hover:bg-white/10 text-txt-secondary hover:text-txt-primary transition-colors flex items-center justify-between group cursor-pointer"
+                  className="w-full text-left px-3 py-2 hover:bg-hi-10 text-txt-secondary hover:text-txt-primary transition-colors flex items-center justify-between group cursor-pointer"
                   onClick={() => {
                     setScanMenuOpen(false);
                     useLibraryStore.getState().reconcileActiveFolder();
@@ -1538,12 +1538,12 @@ export function LibraryLeftSidebar() {
                     <RefreshCw className="w-3.5 h-3.5 text-txt-tertiary group-hover:text-accent flex-shrink-0" />
                     <span className="truncate">{t("scanMenu.refreshFolder", "Aktuellen Ordner aktualisieren")}</span>
                   </span>
-                  <kbd className="text-[10px] font-mono text-txt-tertiary bg-white/5 border border-white/10 px-1 rounded ml-2 flex-shrink-0">F5</kbd>
+                  <kbd className="text-[10px] font-mono text-txt-tertiary bg-hi-5 border border-hi-10 px-1 rounded ml-2 flex-shrink-0">F5</kbd>
                 </button>
 
                 {/* Typ B */}
                 <button
-                  className="w-full text-left px-3 py-2 hover:bg-white/10 text-txt-secondary hover:text-txt-primary transition-colors flex items-center justify-between group cursor-pointer"
+                  className="w-full text-left px-3 py-2 hover:bg-hi-10 text-txt-secondary hover:text-txt-primary transition-colors flex items-center justify-between group cursor-pointer"
                   onClick={() => {
                     setScanMenuOpen(false);
                     useLibraryStore.getState().reconcileArchiveDelta();
@@ -1553,10 +1553,10 @@ export function LibraryLeftSidebar() {
                     <Zap className="w-3.5 h-3.5 text-accent flex-shrink-0" />
                     <span className="truncate">{t("scanMenu.syncArchive", "Gesamtes Archiv synchronisieren")}</span>
                   </span>
-                  <kbd className="text-[10px] font-mono text-txt-tertiary bg-white/5 border border-white/10 px-1 rounded ml-2 flex-shrink-0">Shift+F5</kbd>
+                  <kbd className="text-[10px] font-mono text-txt-tertiary bg-hi-5 border border-hi-10 px-1 rounded ml-2 flex-shrink-0">Shift+F5</kbd>
                 </button>
 
-                <div className="h-[1px] bg-white/10 my-1" />
+                <div className="h-[1px] bg-hi-10 my-1" />
 
                 {/* Typ C */}
                 <button
@@ -1893,7 +1893,7 @@ export function LibraryLeftSidebar() {
       {showRebuildConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
           <div 
-            className="bg-[#18181b] border border-white/15 rounded-2xl p-5 max-w-md w-full shadow-2xl flex flex-col gap-4 text-left select-none animate-in zoom-in-95 duration-150"
+            className="bg-app-menu border border-hi-15 rounded-2xl p-5 max-w-md w-full shadow-2xl flex flex-col gap-4 text-left select-none animate-in zoom-in-95 duration-150"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start gap-3.5">
@@ -1913,11 +1913,11 @@ export function LibraryLeftSidebar() {
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-white/10">
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-hi-10">
               <button
                 type="button"
                 onClick={() => setShowRebuildConfirm(false)}
-                className="px-3.5 py-1.5 text-xs font-medium text-txt-secondary hover:text-white bg-white/5 hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
+                className="px-3.5 py-1.5 text-xs font-medium text-txt-secondary hover:text-txt-primary bg-hi-5 hover:bg-hi-10 rounded-lg transition-colors cursor-pointer"
               >
                 {t("scanMenu.cancel", "Abbrechen")}
               </button>

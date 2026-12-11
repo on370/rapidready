@@ -1118,3 +1118,17 @@ pub fn show_main_window(window: tauri::WebviewWindow) {
     let _ = window.show();
     let _ = window.set_focus();
 }
+
+/// Syncs the native window titlebar with the app theme ("dark"/"light";
+/// "system" or unknown resolves to following the OS theme).
+#[tauri::command]
+pub fn set_window_theme(app: tauri::AppHandle, theme: Option<String>) {
+    if let Some(window) = app.get_webview_window("main") {
+        let parsed = match theme.as_deref() {
+            Some("light") => Some(tauri::Theme::Light),
+            Some("dark") => Some(tauri::Theme::Dark),
+            _ => None,
+        };
+        let _ = window.set_theme(parsed);
+    }
+}
