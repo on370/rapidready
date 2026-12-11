@@ -305,7 +305,7 @@
     "unflagBtn": "Unflag",
     "rejectBtn": "Reject",
     "tags": "Schlagwörter",
-    "addTag": "Schlagwort hinzufügen...",
+    "addTag": "Tags hinzufügen (kommagetrennt)…",
     "noTags": "Keine Schlagwörter",
     "removeTagTooltip": "Schlagwort '{{tag}}' entfernen",
     "createTag": "'{{tag}}' neu erstellen",

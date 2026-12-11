@@ -5,6 +5,9 @@ import { invoke } from "@tauri-apps/api/core";
 import { LibraryImage, useLibraryStore } from "../../../../stores/libraryStore";
 import { useLibraryUIStore } from "../../../../stores/libraryUIStore";
 import { useToastStore } from "../../../../stores/toastStore";
+import { parseCommaTags } from "../../../../utils/tags";
+
+export { parseCommaTags };
 
 interface InspectorTagsCardProps {
   activeImage: LibraryImage;
@@ -53,13 +56,21 @@ export function InspectorTagsCard({
   }, [scopedImages]);
 
   const suggestions = useMemo(() => {
-    const lowerInput = tagInput.trim().toLowerCase();
+    const parts = tagInput.split(',');
+    const lastSegment = (parts[parts.length - 1] ?? '').trim().toLowerCase();
+    const pendingBeforeLast = new Set(
+      parts
+        .slice(0, -1)
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean)
+    );
     const assignedSet = new Set(activeImage.culling.tags.map(t => t.toLowerCase()));
-    
+
     return allFolderTags.filter(item => {
-      if (assignedSet.has(item.name.toLowerCase())) return false;
-      if (lowerInput) {
-        return item.name.toLowerCase().includes(lowerInput);
+      const lowerName = item.name.toLowerCase();
+      if (assignedSet.has(lowerName) || pendingBeforeLast.has(lowerName)) return false;
+      if (lastSegment) {
+        return lowerName.includes(lastSegment);
       }
       return true;
     });
@@ -82,16 +93,9 @@ export function InspectorTagsCard({
     return Array.from(set);
   };
 
-  const handleAddSpecificTag = (tagToAdd: string) => {
-    const trimmed = tagToAdd.trim();
-    if (!trimmed) return;
-    if (activeImage.culling.tags.some(t => t.toLowerCase() === trimmed.toLowerCase())) {
-      setTagInput('');
-      setIsSuggestOpen(false);
-      return;
-    }
-    const newTags = [...activeImage.culling.tags, trimmed];
-    activeImage.culling.tags = newTags;
+  const handleAddTags = (tagsToAdd: string[]) => {
+    const parsedTags = parseCommaTags(tagsToAdd.join(','));
+    if (parsedTags.length === 0) return;
 
     const initialPaths = selectedPaths.has(activeImage.path) && selectedPaths.size > 1
       ? Array.from(selectedPaths)
@@ -100,17 +104,29 @@ export function InspectorTagsCard({
     const pathsToUpdate = expandWithStackMembers(initialPaths);
 
     if (pathsToUpdate.length > 1) {
+      const missingForActive = parsedTags.filter(
+        (tag) => !activeImage.culling.tags.some((t) => t.toLowerCase() === tag.toLowerCase())
+      );
+      if (missingForActive.length > 0) {
+        activeImage.culling.tags = [...activeImage.culling.tags, ...missingForActive];
+      }
+
       for (const p of pathsToUpdate) {
         const img = images.find(i => i.path === p);
-        if (img && !img.culling.tags.some(t => t.toLowerCase() === trimmed.toLowerCase())) {
-          const updated = [...img.culling.tags, trimmed];
-          const idx = images.findIndex(i => i.path === p);
-          if (idx !== -1) updateCullingState(idx, { tags: updated });
+        if (img) {
+          const missing = parsedTags.filter(
+            (tag) => !img.culling.tags.some((t) => t.toLowerCase() === tag.toLowerCase())
+          );
+          if (missing.length > 0) {
+            const updated = [...img.culling.tags, ...missing];
+            const idx = images.findIndex(i => i.path === p);
+            if (idx !== -1) updateCullingState(idx, { tags: updated });
+          }
         }
       }
       invoke<{ total: number; succeeded: number; failed: number }>('set_culling_state_batch', {
         paths: pathsToUpdate,
-        addTag: trimmed,
+        addTags: parsedTags,
       }).then((res) => {
         if (res && res.failed > 0) {
           useToastStore.getState().showWarning(
@@ -119,13 +135,25 @@ export function InspectorTagsCard({
           );
         }
       }).catch((err) => {
-        console.error('Failed to add tag batch:', err);
+        console.error('Failed to add tags batch:', err);
         useToastStore.getState().showError(
           t('errors.cullingSaveFailedDesc', { defaultValue: 'Die Sidecar-Datei (.rrdata) konnte nicht geschrieben werden.' }),
           t('errors.cullingSaveFailed', { defaultValue: 'Fehler beim Speichern' })
         );
       });
     } else {
+      const missingForActive = parsedTags.filter(
+        (tag) => !activeImage.culling.tags.some((t) => t.toLowerCase() === tag.toLowerCase())
+      );
+      if (missingForActive.length === 0) {
+        setTagInput('');
+        setIsSuggestOpen(false);
+        setHighlightedIndex(-1);
+        return;
+      }
+      const newTags = [...activeImage.culling.tags, ...missingForActive];
+      activeImage.culling.tags = newTags;
+
       const globalIndex = images.findIndex(img => img.path === activeImage.path);
       if (globalIndex !== -1) updateCullingState(globalIndex, { tags: newTags });
       invoke('set_culling_state', { 
@@ -135,7 +163,7 @@ export function InspectorTagsCard({
         color: activeImage.culling.color,
         tags: newTags,
       }).catch((err) => {
-        console.error('Failed to add tag:', err);
+        console.error('Failed to add tags:', err);
         useToastStore.getState().showError(
           t('errors.cullingSaveFailedDesc', { defaultValue: 'Die Sidecar-Datei (.rrdata) konnte nicht geschrieben werden.' }),
           t('errors.cullingSaveFailed', { defaultValue: 'Fehler beim Speichern' })
@@ -147,11 +175,17 @@ export function InspectorTagsCard({
     setHighlightedIndex(-1);
   };
 
+  const handleSelectSuggestion = (suggestionName: string) => {
+    const parts = tagInput.split(',');
+    const prefixTags = parts.length > 1 ? parseCommaTags(parts.slice(0, -1).join(',')) : [];
+    handleAddTags([...prefixTags, suggestionName]);
+  };
+
   const handleAddTag = () => {
     if (isSuggestOpen && highlightedIndex >= 0 && suggestions[highlightedIndex]) {
-      handleAddSpecificTag(suggestions[highlightedIndex].name);
+      handleSelectSuggestion(suggestions[highlightedIndex].name);
     } else {
-      handleAddSpecificTag(tagInput);
+      handleAddTags(parseCommaTags(tagInput));
     }
   };
 
@@ -303,7 +337,7 @@ export function InspectorTagsCard({
             />
             {tagInput.trim().length > 0 && (
               <button
-                onClick={() => handleAddSpecificTag(tagInput)}
+                onClick={() => handleAddTags(parseCommaTags(tagInput))}
                 className="absolute right-1.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 bg-accent text-white text-[10px] font-semibold rounded hover:bg-accent/80 transition-colors cursor-pointer"
               >
                 +
@@ -324,7 +358,7 @@ export function InspectorTagsCard({
                       type="button"
                       onMouseDown={(e) => {
                         e.preventDefault();
-                        handleAddSpecificTag(item.name);
+                        handleSelectSuggestion(item.name);
                       }}
                       onMouseEnter={() => setHighlightedIndex(idx)}
                       className={`w-full flex items-center justify-between px-2.5 py-1.5 text-xs transition-colors cursor-pointer text-left ${

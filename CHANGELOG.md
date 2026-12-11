@@ -8,7 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added & Improved
-- **Light Mode (`App.css`, `utils/theme.ts`, `settingsStore.ts`, `SettingsView.tsx`):** New appearance setting (Dark / Light / System) in Settings → General, persisted across restarts and applied before the window is shown. All UI surfaces are driven by semantic CSS variables that switch via `html[data-theme='light']`; hardcoded surface colors, white-alpha overlays, native selects, scrollbars, and the histogram were made theme-aware, and the native window theme now follows the OS.
+- **Light Mode (PR #58 by @sebastian-xyz) (`App.css`, `utils/theme.ts`, `settingsStore.ts`, `SettingsView.tsx`, `system_cmds.rs`, `LoupeViewer.tsx`):** New appearance setting (*Dark* / *Light* / *System*) in *Settings → General*, persisted across restarts and applied before the window is shown. All UI surfaces are driven by semantic CSS variables switching via `html[data-theme='light']`, with live native window titlebar syncing across platforms and polished light-mode hover contrast on dark Loupe overlay pills.
+- **Bulk Comma-Separated Tag Entry (Discussion #46) (`InspectorTagsCard.tsx`, `utils/tags.ts`, `culling_cmds.rs`, `de`/`en` `library.json`):** Paste or type comma-separated tags (e.g. `vacation, sun, beach`) in the Inspector tag input to automatically split, trim, deduplicate, and apply all tags in one step across single photos, multi-selections, and RAW+JPEG stacks (writing each sidecar once via `set_culling_state_batch` `add_tags`), with segment-aware tag autocomplete.
+- **RapidRAW `.rrdata` Color & Explicit Rating Interop (PR #64 by @yojen7, closes #62) (`culling.rs`, `culling_cmds.rs`):** Synchronizes `color:<name>` tags with the top-level `color` field (preferring `color:<name>` on read so color changes made in RapidRAW are never shadowed by stale top-level values) and sets `"rating_is_explicit": true` only when the user explicitly changes a rating.
+- **NAS Slider-Scrolling & Viewport Thumbnail Reprioritization (`LibraryGrid.tsx`, `GridThumbnailItem.tsx`, `lib.rs`, `thumbnail/mod.rs`, `thumbnail/worker.rs`):** Eliminated NAS flyby decode floods while dragging the grid scrollbar during active cache rebuilds (already-cached tiles still render instantly), tightened stale `rr-image://` request dropping (`> 64` pre- and post-semaphore), shortened viewport priority debounce to `80 ms`, and replaced the `O(N)` background queue scan with an `O(1)` generation-tracked `viewport_queue`.
+
+### Fixed
+- **Settings Navigation Sidebar Scroll-Spy on Windows (`SettingsView.tsx`):** Replaced the fixed `750 ms` click-lock timer with a deterministic programmatic-scroll lock (`scrollend` + inactivity debounce fallback + immediate release on user scroll gestures) so clicking lower sections on slower laptops never jumps selection to *Guided Tour*.
+- **Build Chunk Splitting (`vite.config.ts`):** Split major static vendor libraries (`react`, `lucide-react`, `i18next`, `leaflet`) into dedicated Vite chunks to eliminate bundle size warnings.
 
 ## [0.6.6] - 2026-12-07
 

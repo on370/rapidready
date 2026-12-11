@@ -305,7 +305,7 @@
     "unflagBtn": "Unflag",
     "rejectBtn": "Reject",
     "tags": "Tags",
-    "addTag": "Add tag...",
+    "addTag": "Add tags (comma-separated)…",
     "noTags": "No tags",
     "removeTagTooltip": "Remove tag '{{tag}}'",
     "createTag": "Create '{{tag}}'",

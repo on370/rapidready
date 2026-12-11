@@ -105,6 +105,7 @@ pub async fn set_culling_state_batch(
     rating: Option<u8>,
     color: Option<String>,
     add_tag: Option<String>,
+    add_tags: Option<Vec<String>>,
     remove_tag: Option<String>,
     catalog_state: tauri::State<'_, ArchiveCatalogState>,
 ) -> Result<BatchCullingResult, String> {
@@ -136,6 +137,14 @@ pub async fn set_culling_state_batch(
                 let trimmed = tag_to_add.trim();
                 if !trimmed.is_empty() && !state.tags.iter().any(|t| t.eq_ignore_ascii_case(trimmed)) {
                     state.tags.push(trimmed.to_string());
+                }
+            }
+            if let Some(ref tags_to_add) = add_tags {
+                for tag_to_add in tags_to_add {
+                    let trimmed = tag_to_add.trim();
+                    if !trimmed.is_empty() && !state.tags.iter().any(|t| t.eq_ignore_ascii_case(trimmed)) {
+                        state.tags.push(trimmed.to_string());
+                    }
                 }
             }
             if let Some(ref tag_to_remove) = remove_tag {
