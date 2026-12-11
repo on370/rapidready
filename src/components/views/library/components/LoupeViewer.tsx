@@ -370,7 +370,7 @@ export const LoupeViewer = React.memo(function LoupeViewer({
                     className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium transition-all cursor-pointer ${
                       isCurrent
                         ? 'bg-accent text-app-deepest font-bold shadow-md'
-                        : 'bg-black/60 text-white/80 hover:text-txt-primary hover:bg-hi-10'
+                        : 'bg-black/60 text-white/80 hover:text-white hover:bg-white/15'
                     }`}
                     title={`${tooltipPrefix}${member.name}`}
                   >

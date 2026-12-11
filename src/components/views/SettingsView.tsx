@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Settings, Folder, Plus, Globe, Settings2, Trash2, Edit2, Check, MapPin, Sparkles, RefreshCw, ArrowUpRight, CheckCircle2, AlertCircle, ChevronDown, Compass, ShieldAlert, FileCode2, Copyright, HardDrive } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useSettingsStore } from "../../stores/settingsStore";
@@ -129,8 +129,17 @@ export function SettingsView({ isActive = true }: { isActive?: boolean }) {
   };
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const clickLockUntilRef = useRef<number>(0);
+  const isProgrammaticScrollRef = useRef<boolean>(false);
+  const scrollEndTimerRef = useRef<number | null>(null);
   const [activeSection, setActiveSection] = useState<string>('settings-language');
+
+  const releaseProgrammaticLock = useCallback(() => {
+    if (scrollEndTimerRef.current !== null) {
+      window.clearTimeout(scrollEndTimerRef.current);
+      scrollEndTimerRef.current = null;
+    }
+    isProgrammaticScrollRef.current = false;
+  }, []);
 
   const navSections = [
     { id: 'settings-language', label: t('nav.language'), icon: <Globe className="w-3.5 h-3.5" /> },
@@ -165,7 +174,13 @@ export function SettingsView({ isActive = true }: { isActive?: boolean }) {
     ];
 
     const handleScroll = () => {
-      if (Date.now() < clickLockUntilRef.current) return;
+      if (isProgrammaticScrollRef.current) {
+        if (scrollEndTimerRef.current !== null) {
+          window.clearTimeout(scrollEndTimerRef.current);
+        }
+        scrollEndTimerRef.current = window.setTimeout(releaseProgrammaticLock, 150);
+        return;
+      }
       if (container.scrollTop + container.clientHeight >= container.scrollHeight - 24) {
         setActiveSection(sectionIds[sectionIds.length - 1]);
         return;
@@ -181,12 +196,49 @@ export function SettingsView({ isActive = true }: { isActive?: boolean }) {
       setActiveSection(current);
     };
 
+    const handleScrollEnd = () => {
+      releaseProgrammaticLock();
+    };
+
+    const handleUserScrollGesture = () => {
+      if (isProgrammaticScrollRef.current) {
+        releaseProgrammaticLock();
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (
+        isProgrammaticScrollRef.current &&
+        ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(e.key)
+      ) {
+        releaseProgrammaticLock();
+      }
+    };
+
     container.addEventListener('scroll', handleScroll, { passive: true });
-    return () => container.removeEventListener('scroll', handleScroll);
-  }, []);
+    container.addEventListener('scrollend', handleScrollEnd);
+    container.addEventListener('wheel', handleUserScrollGesture, { passive: true });
+    container.addEventListener('pointerdown', handleUserScrollGesture, { passive: true });
+    container.addEventListener('touchstart', handleUserScrollGesture, { passive: true });
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      container.removeEventListener('scroll', handleScroll);
+      container.removeEventListener('scrollend', handleScrollEnd);
+      container.removeEventListener('wheel', handleUserScrollGesture);
+      container.removeEventListener('pointerdown', handleUserScrollGesture);
+      container.removeEventListener('touchstart', handleUserScrollGesture);
+      window.removeEventListener('keydown', handleKeyDown);
+      releaseProgrammaticLock();
+    };
+  }, [releaseProgrammaticLock]);
 
   const handleSelectSection = (id: string) => {
-    clickLockUntilRef.current = Date.now() + 750;
+    isProgrammaticScrollRef.current = true;
+    if (scrollEndTimerRef.current !== null) {
+      window.clearTimeout(scrollEndTimerRef.current);
+    }
+    scrollEndTimerRef.current = window.setTimeout(releaseProgrammaticLock, 250);
     setActiveSection(id);
     const target = document.getElementById(id);
     if (target) {

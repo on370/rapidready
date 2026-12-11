@@ -34,5 +34,15 @@ export default defineConfig(async () => ({
   build: {
     // Desktop apps run locally with near-zero latency from SSD; silence web-specific 500kB warning
     chunkSizeWarningLimit: 1200,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          "vendor-react": ["react", "react-dom"],
+          "vendor-icons": ["lucide-react"],
+          "vendor-i18n": ["i18next", "react-i18next", "i18next-browser-languagedetector"],
+          "vendor-leaflet": ["leaflet"],
+        },
+      },
+    },
   },
 }));
