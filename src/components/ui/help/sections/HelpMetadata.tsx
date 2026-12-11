@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { SectionHeading, TipBox, InfoBox, FeatureCard } from '../HelpShared';
+import { SectionHeading, TipBox, InfoBox, FeatureCard, Kbd } from '../HelpShared';
 import { Tag, MapPin, Camera, FileCode, Copyright, Calendar } from 'lucide-react';
 
 export function HelpMetadata() {
@@ -33,11 +33,17 @@ export function HelpMetadata() {
 
         <FeatureCard
           icon={<Tag className="w-4 h-4" />}
-          title={isEn ? 'Keywords (Batch Tagging)' : 'Stichwörter (Batch-Tagging)'}
+          title={isEn ? 'Keywords (Bulk & Batch Tagging)' : 'Stichwörter (Bulk- & Batch-Tagging)'}
         >
-          {isEn
-            ? 'Manage tags quickly and easily. When multiple photos are selected in the grid, type a new tag and press Enter to apply it to all selected images simultaneously.'
-            : 'Verwalte Schlagwörter schnell und übersichtlich. Markierst Du mehrere Bilder im Raster, kannst Du ein neues Tag eingeben und es mit Enter gleichzeitig auf alle markierten Fotos anwenden.'}
+          {isEn ? (
+            <>
+              Manage tags quickly and easily. Type or paste multiple comma-separated tags at once (e.g. <code>holiday, sun, beach</code> + <Kbd keys={['Enter']} />): RapidReady automatically trims spaces, skips empty entries, and deduplicates case-insensitively. Autocomplete filters dynamically by the segment after the last comma, and tags apply cleanly to single photos, multi-selections, and RAW+JPG stacks.
+            </>
+          ) : (
+            <>
+              Verwalte Schlagwörter schnell und übersichtlich. Mehrere Tags lassen sich jetzt in einem Zug per Komma getrennt eingeben oder aus der Zwischenablage einfügen (z. B. <code>urlaub, sonne, strand</code> + <Kbd keys={['Enter']} />): Leerzeichen werden automatisch getrimmt, leere Einträge entfernt und Duplikate case-insensitiv bereinigt. Das Autocomplete filtert gezielt nach dem Segment hinter dem letzten Komma und funktioniert für Einzelbilder, komplette Mehrfachauswahlen sowie RAW+JPG-Stacks.
+            </>
+          )}
         </FeatureCard>
 
         <FeatureCard

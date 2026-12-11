@@ -12,12 +12,14 @@ import {
   Tag,
   ShieldCheck,
   Sliders,
+  Settings,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { listen } from '@tauri-apps/api/event';
 import { Kbd } from './help/HelpShared';
 
 import { HelpShortcuts } from './help/sections/HelpShortcuts';
+import { HelpGeneral } from './help/sections/HelpGeneral';
 import { HelpArchive } from './help/sections/HelpArchive';
 import { HelpImport } from './help/sections/HelpImport';
 import { HelpCulling } from './help/sections/HelpCulling';
@@ -29,6 +31,7 @@ import { HelpSafety } from './help/sections/HelpSafety';
 
 type SectionId =
   | 'shortcuts'
+  | 'general'
   | 'archive'
   | 'import'
   | 'culling'
@@ -93,6 +96,41 @@ export function HelpModal() {
           'drehen',
         ],
         component: HelpShortcuts,
+      },
+      {
+        id: 'general',
+        title: isEn ? 'General, Appearance & Startup' : 'Allgemein, Erscheinungsbild & Start',
+        shortTitle: isEn ? 'General' : 'Allgemein',
+        icon: <Settings className="w-4 h-4" />,
+        keywords: [
+          'general',
+          'allgemein',
+          'settings',
+          'einstellungen',
+          'light mode',
+          'dark mode',
+          'theme',
+          'appearance',
+          'erscheinungsbild',
+          'hell',
+          'dunkel',
+          'system',
+          'letzter ordner',
+          'last folder',
+          'last photo',
+          'letztes foto',
+          'last view',
+          'letzte ansicht',
+          'startup',
+          'persistenz',
+          'neustart',
+          'full-window',
+          'language',
+          'sprache',
+          'stack',
+          'stapel',
+        ],
+        component: HelpGeneral,
       },
       {
         id: 'archive',
@@ -226,6 +264,9 @@ export function HelpModal() {
           'handoff',
           'übergabe',
           'shortcut',
+          'rating_is_explicit',
+          'color label',
+          'farblabel',
         ],
         component: HelpRawDevelopers,
       },
@@ -298,6 +339,13 @@ export function HelpModal() {
           'tags',
           'keywords',
           'stichwörter',
+          'comma',
+          'komma',
+          'kommagetrennt',
+          'comma-separated',
+          'bulk tags',
+          'mehrere tags',
+          'copy paste',
           'gps',
           'coordinates',
           'koordinaten',

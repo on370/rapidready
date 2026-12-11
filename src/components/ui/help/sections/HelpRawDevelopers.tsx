@@ -154,8 +154,8 @@ export function HelpRawDevelopers() {
             </div>
             <p className="text-[11px] text-txt-secondary leading-relaxed">
               {isEn
-                ? 'High-performance RAW editor perfectly paired with RapidReady.'
-                : 'Hochperformanter RAW-Entwickler, optimal abgestimmt auf RapidReady.'}
+                ? 'High-performance RAW editor perfectly paired with RapidReady. Color labels (color:<name>) stay bidirectionally synchronized with RapidRAW, and ratings are marked as explicit (rating_is_explicit) only when actively changed by the user.'
+                : 'Hochperformanter RAW-Entwickler, optimal abgestimmt auf RapidReady. Farblabels (color:<name>) bleiben bidirektional mit RapidRAW synchron, und Bewertungen werden nur bei aktiver Änderung durch den Nutzer als explizit (rating_is_explicit) markiert.'}
             </p>
             <div className="text-[11px] space-y-1.5 pt-1 border-t border-app-border/60">
               <div className="flex items-center justify-between text-txt-secondary">
