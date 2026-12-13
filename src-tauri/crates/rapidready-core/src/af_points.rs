@@ -49,7 +49,7 @@ pub struct AfOverlayData {
     pub sensor_aspect: Option<f64>,
     /// True if the camera explicitly reports Manual Focus (MF).
     pub is_manual_focus: bool,
-    /// Source identifier: Some("sony" | "canon" | "nikon" | "xmp_mwg") or None.
+    /// Source identifier: Some("sony" | "canon" | "nikon" | "fujifilm" | "olympus" | "panasonic" | "ricoh_pentax" | "xmp_mwg") or None.
     pub source: Option<String>,
 }
 
@@ -164,10 +164,19 @@ fn read_af_points_from_reader_inner<R: Read + Seek>(
             }
         }
     }
-    // 4. TIFF / DNG / RAW (ARW, CR2, NEF, RW2, ORF)
+    // 4. TIFF / DNG / RAW (ARW, CR2, NEF, RW2, ORF, PEF)
     else if is_tiff_magic(&magic16[0..4]) {
         if let Some(tiff_buf) = read_bounded_tiff_prefix(reader, file_len) {
-            parse_tiff_buffer_for_af(&tiff_buf, &mut out);
+            let rw2_jpg_off = parse_tiff_buffer_for_af(&tiff_buf, &mut out);
+            if out.boxes.is_empty() && !out.is_manual_focus {
+                if let Some(jpg_off) = rw2_jpg_off {
+                    if jpg_off < file_len {
+                        if let Some(exif_tiff) = extract_jpeg_exif_tiff(reader, jpg_off, file_len) {
+                            parse_tiff_buffer_for_af(&exif_tiff, &mut out);
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -273,6 +282,12 @@ fn estimate_needed_tiff_end(buf: &[u8]) -> usize {
                                 }
                             }
                         }
+                    }
+                }
+            } else if e.tag == 0xC634 {
+                if let Some((dng_off, dng_len)) = e.byte_slice_bounds(le) {
+                    if let Some(end) = dng_off.checked_add(dng_len) {
+                        max_end = max_end.max(end);
                     }
                 }
             }
@@ -455,6 +470,67 @@ impl TiffEntry {
         }
         Some(out)
     }
+
+    fn read_u32_vec(&self, buf: &[u8], le: bool) -> Option<Vec<u32>> {
+        let slice = self.data_slice(buf, le)?;
+        let count_words = slice.len() / 4;
+        if count_words == 0 {
+            return None;
+        }
+        let mut out = Vec::with_capacity(count_words);
+        for i in 0..count_words {
+            let idx = i * 4;
+            out.push(read_u32_bytes(
+                [slice[idx], slice[idx + 1], slice[idx + 2], slice[idx + 3]],
+                le,
+            ));
+        }
+        Some(out)
+    }
+
+    fn read_rational64s_vec(&self, buf: &[u8], le: bool) -> Option<Vec<(i32, i32)>> {
+        let slice = self.data_slice(buf, le)?;
+        let count_rats = slice.len() / 8;
+        if count_rats == 0 {
+            return None;
+        }
+        let mut out = Vec::with_capacity(count_rats);
+        for i in 0..count_rats {
+            let idx = i * 8;
+            let num = read_u32_bytes(
+                [slice[idx], slice[idx + 1], slice[idx + 2], slice[idx + 3]],
+                le,
+            ) as i32;
+            let den = read_u32_bytes(
+                [slice[idx + 4], slice[idx + 5], slice[idx + 6], slice[idx + 7]],
+                le,
+            ) as i32;
+            out.push((num, den));
+        }
+        Some(out)
+    }
+
+    fn read_rational64u_vec(&self, buf: &[u8], le: bool) -> Option<Vec<(u32, u32)>> {
+        let slice = self.data_slice(buf, le)?;
+        let count_rats = slice.len() / 8;
+        if count_rats == 0 {
+            return None;
+        }
+        let mut out = Vec::with_capacity(count_rats);
+        for i in 0..count_rats {
+            let idx = i * 8;
+            let num = read_u32_bytes(
+                [slice[idx], slice[idx + 1], slice[idx + 2], slice[idx + 3]],
+                le,
+            );
+            let den = read_u32_bytes(
+                [slice[idx + 4], slice[idx + 5], slice[idx + 6], slice[idx + 7]],
+                le,
+            );
+            out.push((num, den));
+        }
+        Some(out)
+    }
 }
 
 #[inline]
@@ -528,6 +604,11 @@ struct TiffHeaderMeta {
     orientation: u32,
     sensor_aspect: Option<f64>,
     makernote: Option<(usize, usize)>,
+    dng_private_data: Option<(usize, usize)>,
+    exif_width: u32,
+    exif_height: u32,
+    rw2_jpg_offset: Option<u64>,
+    rw2_jpg_len: Option<u64>,
 }
 
 fn parse_tiff_header_meta(buf: &[u8]) -> TiffHeaderMeta {
@@ -536,6 +617,11 @@ fn parse_tiff_header_meta(buf: &[u8]) -> TiffHeaderMeta {
         orientation: 1,
         sensor_aspect: None,
         makernote: None,
+        dng_private_data: None,
+        exif_width: 0,
+        exif_height: 0,
+        rw2_jpg_offset: None,
+        rw2_jpg_len: None,
     };
 
     let Some(le) = tiff_endianness(buf) else {
@@ -632,6 +718,26 @@ fn parse_tiff_header_meta(buf: &[u8]) -> TiffHeaderMeta {
                         meta.makernote = Some(bounds);
                     }
                 }
+                0xC634 if !is_exif && meta.dng_private_data.is_none() => {
+                    if let Some(bounds) = e.byte_slice_bounds(le) {
+                        meta.dng_private_data = Some(bounds);
+                    }
+                }
+                0x002E if !is_exif && meta.rw2_jpg_offset.is_none() => {
+                    if matches!(e.typ, 1 | 7) {
+                        if let Some((off, len)) = e.byte_slice_bounds(le) {
+                            meta.rw2_jpg_offset = Some(off as u64);
+                            meta.rw2_jpg_len = Some(len as u64);
+                        }
+                    } else if let Some(off) = e.scalar_u32(le) {
+                        meta.rw2_jpg_offset = Some(off as u64);
+                    }
+                }
+                0x002F if !is_exif && meta.rw2_jpg_len.is_none() => {
+                    if let Some(len) = e.scalar_u32(le) {
+                        meta.rw2_jpg_len = Some(len as u64);
+                    }
+                }
                 _ => {}
             }
         }
@@ -643,42 +749,77 @@ fn parse_tiff_header_meta(buf: &[u8]) -> TiffHeaderMeta {
     }
 
     if exif_w > 0 && exif_h > 0 {
+        meta.exif_width = exif_w;
+        meta.exif_height = exif_h;
         meta.sensor_aspect = Some(exif_w as f64 / exif_h as f64);
     } else if max_w > 0 && max_h > 0 {
+        meta.exif_width = max_w;
+        meta.exif_height = max_h;
         meta.sensor_aspect = Some(max_w as f64 / max_h as f64);
     }
 
     meta
 }
 
-fn parse_tiff_buffer_for_af(buf: &[u8], out: &mut AfOverlayData) {
+fn parse_tiff_buffer_for_af(buf: &[u8], out: &mut AfOverlayData) -> Option<u64> {
     let Some(le) = tiff_endianness(buf) else {
-        return;
+        return None;
     };
     let meta = parse_tiff_header_meta(buf);
-    out.file_orientation = meta.orientation;
-    if meta.sensor_aspect.is_some() {
+    if (1..=8).contains(&meta.orientation) && out.file_orientation == 1 {
+        out.file_orientation = meta.orientation;
+    }
+    if meta.sensor_aspect.is_some() && out.sensor_aspect.is_none() {
         out.sensor_aspect = meta.sensor_aspect;
     }
 
-    let Some((mk_off, mk_len)) = meta.makernote else {
-        return;
-    };
-    let Some(mk_end) = mk_off.checked_add(mk_len) else {
-        return;
-    };
-    if mk_end > buf.len() || mk_len < 6 {
-        return;
+    let make_upper = meta.make.to_ascii_uppercase();
+
+    if make_upper.contains("RICOH") || make_upper.contains("PENTAX") {
+        if let Some((mk_off, mk_len)) = meta.makernote {
+            if mk_off.checked_add(mk_len).is_some_and(|e| e <= buf.len()) && mk_len >= 6 {
+                parse_ricoh_pentax_makernote(buf, mk_off, mk_len, le, out);
+            }
+        }
+        if out.source.is_none() {
+            if let Some((dng_off, dng_len)) = meta.dng_private_data {
+                if dng_off.checked_add(dng_len).is_some_and(|e| e <= buf.len()) && dng_len >= 6 {
+                    parse_ricoh_pentax_makernote(buf, dng_off, dng_len, le, out);
+                }
+            }
+        }
+        return meta.rw2_jpg_offset;
     }
 
-    let make_upper = meta.make.to_ascii_uppercase();
-    if make_upper.contains("SONY") {
-        parse_sony_makernote(buf, mk_off, mk_len, le, out);
-    } else if make_upper.contains("CANON") {
-        parse_canon_makernote(buf, mk_off, le, out);
-    } else if make_upper.contains("NIKON") {
-        parse_nikon_makernote(buf, mk_off, mk_len, le, out);
+    if let Some((mk_off, mk_len)) = meta.makernote {
+        if mk_off.checked_add(mk_len).is_some_and(|e| e <= buf.len()) && mk_len >= 6 {
+            if make_upper.contains("SONY") {
+                parse_sony_makernote(buf, mk_off, mk_len, le, out);
+            } else if make_upper.contains("CANON") {
+                parse_canon_makernote(buf, mk_off, le, out);
+            } else if make_upper.contains("NIKON") {
+                parse_nikon_makernote(buf, mk_off, mk_len, le, out);
+            } else if make_upper.contains("FUJIFILM") {
+                parse_fujifilm_makernote(
+                    buf,
+                    mk_off,
+                    mk_len,
+                    meta.exif_width,
+                    meta.exif_height,
+                    out,
+                );
+            } else if make_upper.contains("OLYMPUS")
+                || make_upper.contains("OM DIGITAL")
+                || make_upper.contains("OM SYSTEM")
+            {
+                parse_olympus_makernote(buf, mk_off, mk_len, le, out);
+            } else if make_upper.contains("PANASONIC") {
+                parse_panasonic_makernote(buf, mk_off, mk_len, le, out);
+            }
+        }
     }
+
+    meta.rw2_jpg_offset
 }
 
 // ---------------------------------------------------------------------------
@@ -1061,7 +1202,499 @@ fn parse_nikon_af_tuple(
 }
 
 // ---------------------------------------------------------------------------
-// 3.4 Universal Fallback: XMP mwg-rs:Regions
+// 3.4 Fujifilm MakerNote Parser (0x1021 FocusMode, 0x1023 FocusPixel, 0x4100/0x4103 Faces)
+// ---------------------------------------------------------------------------
+fn parse_fujifilm_makernote(
+    tiff_buf: &[u8],
+    mk_off: usize,
+    mk_len: usize,
+    exif_width: u32,
+    exif_height: u32,
+    out: &mut AfOverlayData,
+) {
+    let Some(mk_end) = mk_off.checked_add(mk_len) else {
+        return;
+    };
+    let Some(mk_slice) = tiff_buf.get(mk_off..mk_end) else {
+        return;
+    };
+    if !mk_slice.starts_with(b"FUJIFILM") || mk_slice.len() < 12 {
+        return;
+    }
+
+    // All offsets inside Fujifilm MakerNote IFD are relative to the start of "FUJIFILM" and LE.
+    let Some(ifd_off) = read_u32_at(mk_slice, 8, true).map(|v| v as usize) else {
+        return;
+    };
+    let Some(entries) = read_ifd_entries(mk_slice, ifd_off, true) else {
+        return;
+    };
+
+    let mut saw_fuji_af_tag = false;
+    let mut focus_pixel: Option<(u16, u16)> = None;
+    let mut faces_detected: Option<usize> = None;
+    let mut face_positions: Option<Vec<u16>> = None;
+
+    for e in &entries {
+        match e.tag {
+            0x1021 => {
+                saw_fuji_af_tag = true;
+                if e.scalar_u32(true) == Some(1) {
+                    out.is_manual_focus = true;
+                }
+            }
+            0x1023 => {
+                saw_fuji_af_tag = true;
+                if let Some(words) = e.read_u16_vec(mk_slice, true) {
+                    if words.len() >= 2 {
+                        focus_pixel = Some((words[0], words[1]));
+                    }
+                }
+            }
+            0x4100 => {
+                if let Some(n) = e.scalar_u32(true) {
+                    faces_detected = Some(n as usize);
+                }
+            }
+            0x4103 => {
+                saw_fuji_af_tag = true;
+                face_positions = e.read_u16_vec(mk_slice, true);
+            }
+            _ => {}
+        }
+    }
+
+    if saw_fuji_af_tag {
+        out.source = Some("fujifilm".to_string());
+    }
+
+    let ref_w = exif_width as f64;
+    let ref_h = exif_height as f64;
+    if ref_w <= 0.0 || ref_h <= 0.0 {
+        return;
+    }
+    out.sensor_aspect.get_or_insert(ref_w / ref_h);
+
+    if !out.is_manual_focus {
+        if let Some((fx, fy)) = focus_pixel {
+            if (fx > 0 || fy > 0) && (fx as f64) <= ref_w && (fy as f64) <= ref_h {
+                out.boxes.push(AfBox {
+                    cx: fx as f64 / ref_w,
+                    cy: fy as f64 / ref_h,
+                    width: 0.0,
+                    height: 0.0,
+                    kind: AfBoxKind::Active,
+                });
+            }
+        }
+    }
+
+    if let Some(ref words) = face_positions {
+        let available = words.len() / 4;
+        let max_faces = faces_detected.unwrap_or(available).min(available).min(16);
+        for i in 0..max_faces {
+            let base = i * 4;
+            let left = words[base];
+            let top = words[base + 1];
+            let right = words[base + 2];
+            let bottom = words[base + 3];
+            if right > left
+                && bottom > top
+                && (right as f64) <= ref_w
+                && (bottom as f64) <= ref_h
+            {
+                out.boxes.push(AfBox {
+                    cx: (left as f64 + right as f64) / (2.0 * ref_w),
+                    cy: (top as f64 + bottom as f64) / (2.0 * ref_h),
+                    width: (right - left) as f64 / ref_w,
+                    height: (bottom - top) as f64 / ref_h,
+                    kind: AfBoxKind::Face,
+                });
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 3.5 OM System / Olympus MakerNote Parser (0x2020 CameraSettings -> 0x0301, 0x0305)
+// ---------------------------------------------------------------------------
+fn parse_olympus_makernote(
+    tiff_buf: &[u8],
+    mk_off: usize,
+    mk_len: usize,
+    outer_le: bool,
+    out: &mut AfOverlayData,
+) {
+    let Some(mk_end) = mk_off.checked_add(mk_len) else {
+        return;
+    };
+    let Some(mk_slice) = tiff_buf.get(mk_off..mk_end) else {
+        return;
+    };
+
+    let (base_buf, ifd_off, mk_le) =
+        if mk_slice.starts_with(b"OLYMPUS\0II") && mk_slice.len() >= 12 {
+            (mk_slice, 12usize, true)
+        } else if mk_slice.starts_with(b"OLYMPUS\0MM") && mk_slice.len() >= 12 {
+            (mk_slice, 12usize, false)
+        } else if mk_slice.starts_with(b"OM SYSTEM\0\0\0II") && mk_slice.len() >= 16 {
+            (mk_slice, 16usize, true)
+        } else if mk_slice.starts_with(b"OM SYSTEM\0\0\0MM") && mk_slice.len() >= 16 {
+            (mk_slice, 16usize, false)
+        } else if mk_slice.starts_with(b"OLYMP\0") && mk_slice.len() >= 8 {
+            let Some(off) = mk_off.checked_add(8) else {
+                return;
+            };
+            (tiff_buf, off, outer_le)
+        } else {
+            return;
+        };
+
+    let Some(entries) = read_ifd_entries(base_buf, ifd_off, mk_le) else {
+        return;
+    };
+
+    let cs_off = entries
+        .iter()
+        .find(|e| e.tag == 0x2020)
+        .and_then(|e| e.scalar_u32(mk_le))
+        .map(|v| v as usize);
+    let Some(cs_off) = cs_off else {
+        return;
+    };
+    let Some(cs_entries) = read_ifd_entries(base_buf, cs_off, mk_le) else {
+        return;
+    };
+
+    let mut saw_olympus_af_tag = false;
+    let mut af_point: Option<(f64, f64)> = None;
+
+    for e in &cs_entries {
+        match e.tag {
+            0x0301 => {
+                saw_olympus_af_tag = true;
+                let first_word = e
+                    .read_u16_vec(base_buf, mk_le)
+                    .and_then(|v| v.first().copied())
+                    .or_else(|| e.scalar_u32(mk_le).map(|v| v as u16));
+                if first_word == Some(10) {
+                    out.is_manual_focus = true;
+                }
+            }
+            0x0305 => {
+                saw_olympus_af_tag = true;
+                if e.typ == 10 {
+                    if let Some(rats) = e.read_rational64s_vec(base_buf, mk_le) {
+                        if rats.len() >= 3 && rats[1].1 != 0 && rats[2].1 != 0 {
+                            let x = rats[1].0 as f64 / rats[1].1 as f64;
+                            let y = rats[2].0 as f64 / rats[2].1 as f64;
+                            af_point = Some((x, y));
+                        }
+                    }
+                } else if e.typ == 5 {
+                    if let Some(rats) = e.read_rational64u_vec(base_buf, mk_le) {
+                        if rats.len() >= 3 && rats[1].1 != 0 && rats[2].1 != 0 {
+                            let x = rats[1].0 as f64 / rats[1].1 as f64;
+                            let y = rats[2].0 as f64 / rats[2].1 as f64;
+                            af_point = Some((x, y));
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    if saw_olympus_af_tag {
+        out.source = Some("olympus".to_string());
+        if !out.is_manual_focus {
+            if let Some((x, y)) = af_point {
+                if (0.0..=1.0).contains(&x) && (0.0..=1.0).contains(&y) && (x > 0.0 || y > 0.0) {
+                    out.boxes.push(AfBox {
+                        cx: x,
+                        cy: y,
+                        width: 0.0,
+                        height: 0.0,
+                        kind: AfBoxKind::Active,
+                    });
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 3.6 Panasonic / Lumix MakerNote Parser (0x0007 FocusMode, 0x004D AFPointPosition)
+// ---------------------------------------------------------------------------
+fn parse_panasonic_makernote(
+    tiff_buf: &[u8],
+    mk_off: usize,
+    mk_len: usize,
+    le: bool,
+    out: &mut AfOverlayData,
+) {
+    let Some(mk_end) = mk_off.checked_add(mk_len) else {
+        return;
+    };
+    let Some(mk_slice) = tiff_buf.get(mk_off..mk_end) else {
+        return;
+    };
+    if !mk_slice.starts_with(b"Panasonic\0\0\0") || mk_slice.len() < 12 {
+        return;
+    }
+
+    let Some(ifd_off) = mk_off.checked_add(12) else {
+        return;
+    };
+    let Some(entries) = read_ifd_entries(tiff_buf, ifd_off, le) else {
+        return;
+    };
+
+    let mut saw_pana_af_tag = false;
+    let mut af_point: Option<(f64, f64)> = None;
+
+    for e in &entries {
+        match e.tag {
+            0x0007 => {
+                saw_pana_af_tag = true;
+                if e.scalar_u32(le) == Some(2) {
+                    out.is_manual_focus = true;
+                }
+            }
+            0x004D => {
+                saw_pana_af_tag = true;
+                if let Some(rats) = e.read_rational64u_vec(tiff_buf, le) {
+                    if rats.len() >= 2 && rats[0].1 > 0 && rats[1].1 > 0 {
+                        let cx = rats[0].0 as f64 / rats[0].1 as f64;
+                        let cy = rats[1].0 as f64 / rats[1].1 as f64;
+                        af_point = Some((cx, cy));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    if saw_pana_af_tag {
+        out.source = Some("panasonic".to_string());
+        if !out.is_manual_focus {
+            if let Some((cx, cy)) = af_point {
+                if (0.0..=1.0).contains(&cx) && (0.0..=1.0).contains(&cy) && (cx > 0.0 || cy > 0.0)
+                {
+                    out.boxes.push(AfBox {
+                        cx,
+                        cy,
+                        width: 0.0,
+                        height: 0.0,
+                        kind: AfBoxKind::Active,
+                    });
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 3.7 Ricoh / Pentax MakerNote Parser (0x000D FocusMode, 0x040C AFInfoK3III, 0x040B FaceInfoK3III)
+// ---------------------------------------------------------------------------
+fn parse_ricoh_pentax_makernote(
+    tiff_buf: &[u8],
+    mk_off: usize,
+    mk_len: usize,
+    outer_le: bool,
+    out: &mut AfOverlayData,
+) {
+    let Some(mk_end) = mk_off.checked_add(mk_len) else {
+        return;
+    };
+    let Some(mk_slice) = tiff_buf.get(mk_off..mk_end) else {
+        return;
+    };
+
+    let (base_buf, ifd_off, mk_le) = if mk_slice.starts_with(b"PENTAX \0") && mk_slice.len() >= 12 {
+        let mk_le = match &mk_slice[8..10] {
+            b"II" => true,
+            b"MM" => false,
+            _ => return,
+        };
+        (mk_slice, 10usize, mk_le)
+    } else if mk_slice.starts_with(b"AOC\0") && mk_slice.len() >= 8 {
+        let mk_le = match &mk_slice[4..6] {
+            b"II" => true,
+            b"MM" => false,
+            _ => outer_le,
+        };
+        if let Some(outer_ifd) = mk_off
+            .checked_add(6)
+            .filter(|&off| read_ifd_entries(tiff_buf, off, mk_le).is_some())
+        {
+            (tiff_buf, outer_ifd, mk_le)
+        } else {
+            (mk_slice, 6usize, mk_le)
+        }
+    } else if (mk_slice.starts_with(b"RICOH\0") || mk_slice.starts_with(b"Ricoh\0"))
+        && mk_slice.len() >= 10
+    {
+        let mk_le = match &mk_slice[6..8] {
+            b"II" => true,
+            b"MM" => false,
+            _ => outer_le,
+        };
+        if read_ifd_entries(mk_slice, 8, mk_le).is_some() {
+            (mk_slice, 8usize, mk_le)
+        } else if let Some(outer_ifd) = mk_off.checked_add(8) {
+            (tiff_buf, outer_ifd, mk_le)
+        } else {
+            return;
+        }
+    } else {
+        return;
+    };
+
+    let Some(entries) = read_ifd_entries(base_buf, ifd_off, mk_le) else {
+        return;
+    };
+
+    let mut saw_ricoh_af_tag = false;
+    let mut af_info_k3iii: Option<Vec<u16>> = None;
+    let mut face_info_k3iii: Option<Vec<u32>> = None;
+
+    for e in &entries {
+        match e.tag {
+            0x000D => {
+                if e.scalar_u32(mk_le) == Some(5) {
+                    out.is_manual_focus = true;
+                }
+            }
+            0x040C => {
+                saw_ricoh_af_tag = true;
+                af_info_k3iii = e.read_u16_vec(base_buf, mk_le);
+            }
+            0x040B => {
+                saw_ricoh_af_tag = true;
+                face_info_k3iii = e.read_u32_vec(base_buf, mk_le);
+            }
+            _ => {}
+        }
+    }
+
+    if saw_ricoh_af_tag {
+        out.source = Some("ricoh_pentax".to_string());
+    }
+
+    if let Some(words) = af_info_k3iii {
+        if words.len() >= 14 {
+            let af_mode = words[0];
+            if af_mode == 0 {
+                out.is_manual_focus = true;
+            }
+            let num_af_points = (words[3] as usize).min(32);
+            let frame_w = words[7] as f64;
+            let frame_h = words[8] as f64;
+            if frame_w > 0.0 && frame_h > 0.0 {
+                out.sensor_aspect.get_or_insert(frame_w / frame_h);
+                if !out.is_manual_focus {
+                    for i in 0..num_af_points {
+                        let Some(end) = 9usize.checked_add((i + 1) * 5) else {
+                            break;
+                        };
+                        if end > words.len() {
+                            break;
+                        }
+                        let base = 9 + i * 5;
+                        let x = words[base];
+                        let y = words[base + 1];
+                        let w = words[base + 2];
+                        let h = words[base + 3];
+                        let flags = words[base + 4];
+                        if (x > 0 || y > 0) && (x as f64) <= frame_w && (y as f64) <= frame_h {
+                            let kind = if flags != 0 || num_af_points == 1 {
+                                AfBoxKind::Active
+                            } else {
+                                AfBoxKind::Selected
+                            };
+                            out.boxes.push(AfBox {
+                                cx: (x as f64) / frame_w,
+                                cy: (y as f64) / frame_h,
+                                width: ((w as f64) / frame_w).clamp(0.0, 1.0),
+                                height: ((h as f64) / frame_h).clamp(0.0, 1.0),
+                                kind,
+                            });
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if let Some(u32s) = face_info_k3iii {
+        if u32s.len() >= 22 {
+            let face_img_w = u32s[0] as f64;
+            let face_img_h = u32s[1] as f64;
+            if face_img_w > 0.0 && face_img_h > 0.0 {
+                let faces_detected = (u32s[6] as usize).min(16);
+                let push_rect = |left: u32,
+                                 top: u32,
+                                 w: u32,
+                                 h: u32,
+                                 kind: AfBoxKind,
+                                 boxes: &mut Vec<AfBox>| {
+                    if w > 0 && h > 0 {
+                        let right = left as f64 + w as f64;
+                        let bottom = top as f64 + h as f64;
+                        if right <= face_img_w && bottom <= face_img_h {
+                            boxes.push(AfBox {
+                                cx: (left as f64 + w as f64 / 2.0) / face_img_w,
+                                cy: (top as f64 + h as f64 / 2.0) / face_img_h,
+                                width: w as f64 / face_img_w,
+                                height: h as f64 / face_img_h,
+                                kind,
+                            });
+                        }
+                    }
+                };
+                for i in 0..faces_detected {
+                    let Some(base) = 10usize.checked_add(i * 20) else {
+                        break;
+                    };
+                    let Some(end) = base.checked_add(12) else {
+                        break;
+                    };
+                    if end > u32s.len() {
+                        break;
+                    }
+                    push_rect(
+                        u32s[base],
+                        u32s[base + 1],
+                        u32s[base + 2],
+                        u32s[base + 3],
+                        AfBoxKind::Face,
+                        &mut out.boxes,
+                    );
+                    push_rect(
+                        u32s[base + 4],
+                        u32s[base + 5],
+                        u32s[base + 6],
+                        u32s[base + 7],
+                        AfBoxKind::Eye,
+                        &mut out.boxes,
+                    );
+                    push_rect(
+                        u32s[base + 8],
+                        u32s[base + 9],
+                        u32s[base + 10],
+                        u32s[base + 11],
+                        AfBoxKind::Eye,
+                        &mut out.boxes,
+                    );
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 3.8 Universal Fallback: XMP mwg-rs:Regions
 // ---------------------------------------------------------------------------
 static RE_MWG_REGION_LIST: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?s)<mwg-rs:RegionList\b[^>]*>.*?</mwg-rs:RegionList>").unwrap()
@@ -1546,13 +2179,359 @@ mod tests {
         assert!((p8.width - 0.04).abs() < 1e-9 && (p8.height - 0.06).abs() < 1e-9);
     }
 
+    fn build_fujifilm_raf() -> Vec<u8> {
+        let le = true;
+        // Build Fujifilm MakerNote ("FUJIFILM" + LE u32 offset 12 + IFD)
+        let mut mk = Vec::new();
+        mk.extend_from_slice(b"FUJIFILM");
+        write_u32(&mut mk, 12, le);
+        write_u16(&mut mk, 3, le);
+        // 0x1021 FocusMode = 0 (AF)
+        push_entry(&mut mk, 0x1021, 3, 1, [0, 0, 0, 0], le);
+        // 0x1023 FocusPixel = [3120, 2080] (inline 4 bytes)
+        let mut fp = [0u8; 4];
+        fp[0..2].copy_from_slice(&3120u16.to_le_bytes());
+        fp[2..4].copy_from_slice(&2080u16.to_le_bytes());
+        push_entry(&mut mk, 0x1023, 3, 2, fp, le);
+        // 0x4103 FacePositions = [1000, 500, 1600, 1100] (8 bytes -> offset)
+        let face_off_pos = mk.len() + 8;
+        push_entry(&mut mk, 0x4103, 3, 4, [0; 4], le);
+        write_u32(&mut mk, 0, le);
+
+        let face_off = mk.len() as u32;
+        patch_u32(&mut mk, face_off_pos, face_off, le);
+        for v in [1000u16, 500, 1600, 1100] {
+            write_u16(&mut mk, v, le);
+        }
+
+        // Build EXIF TIFF (LE) with Make="FUJIFILM\0", ExifIFD with 0xA002=6240, 0xA003=4160, 0x927C=mk
+        let mut tiff = Vec::new();
+        tiff.extend_from_slice(&[b'I', b'I', 0x2A, 0x00]);
+        write_u32(&mut tiff, 8, le);
+        write_u16(&mut tiff, 2, le);
+        let make_off_pos = tiff.len() + 8;
+        push_entry(&mut tiff, 0x010F, 2, 9, [0; 4], le);
+        let exif_off_pos = tiff.len() + 8;
+        push_entry(&mut tiff, 0x8769, 4, 1, [0; 4], le);
+        write_u32(&mut tiff, 0, le);
+
+        let make_off = tiff.len() as u32;
+        tiff.extend_from_slice(b"FUJIFILM\0\0");
+        patch_u32(&mut tiff, make_off_pos, make_off, le);
+
+        let exif_off = tiff.len() as u32;
+        patch_u32(&mut tiff, exif_off_pos, exif_off, le);
+        write_u16(&mut tiff, 3, le);
+        push_entry(&mut tiff, 0xA002, 4, 1, 6240u32.to_le_bytes(), le);
+        push_entry(&mut tiff, 0xA003, 4, 1, 4160u32.to_le_bytes(), le);
+        let mk_off_pos = tiff.len() + 8;
+        push_entry(&mut tiff, 0x927C, 7, mk.len() as u32, [0; 4], le);
+        write_u32(&mut tiff, 0, le);
+
+        let mk_off = tiff.len() as u32;
+        patch_u32(&mut tiff, mk_off_pos, mk_off, le);
+        tiff.extend_from_slice(&mk);
+
+        // Wrap EXIF TIFF in JPEG APP1
+        let mut jpg = vec![0xFF, 0xD8, 0xFF, 0xE1];
+        let payload_len = 6 + tiff.len();
+        jpg.extend_from_slice(&((payload_len + 2) as u16).to_be_bytes());
+        jpg.extend_from_slice(b"Exif\0\0");
+        jpg.extend_from_slice(&tiff);
+        jpg.extend_from_slice(&[0xFF, 0xDA, 0x00, 0x02, 0xFF, 0xD9]);
+
+        // Wrap JPEG in RAF header ("FUJIFILMCCD-RAW " + JPEG offset at byte 84)
+        let mut raf = vec![0u8; 96];
+        raf[0..16].copy_from_slice(b"FUJIFILMCCD-RAW ");
+        raf[84..88].copy_from_slice(&96u32.to_be_bytes());
+        raf.extend_from_slice(&jpg);
+        raf
+    }
+
+    fn build_olympus_orf() -> Vec<u8> {
+        let le = true;
+        // Build Olympus MakerNote ("OLYMPUS\0II" + 2 bytes version = 12 bytes, IFD at 12)
+        let mut mk = Vec::new();
+        mk.extend_from_slice(b"OLYMPUS\0II\x03\x00");
+        write_u16(&mut mk, 1, le);
+        // 0x2020 CameraSettings sub-IFD offset (relative to start of mk)
+        let cs_off_pos = mk.len() + 8;
+        push_entry(&mut mk, 0x2020, 4, 1, [0; 4], le);
+        write_u32(&mut mk, 0, le);
+
+        let cs_off = mk.len() as u32;
+        patch_u32(&mut mk, cs_off_pos, cs_off, le);
+        write_u16(&mut mk, 2, le);
+        // 0x0301 FocusMode = [0] (not MF)
+        push_entry(&mut mk, 0x0301, 3, 1, [0; 4], le);
+        // 0x0305 AFPointSelected = rational64s[5] ([0/1, 25/100, 75/100, 0/1, 0/1])
+        let af_off_pos = mk.len() + 8;
+        push_entry(&mut mk, 0x0305, 10, 5, [0; 4], le);
+        write_u32(&mut mk, 0, le);
+
+        let af_off = mk.len() as u32;
+        patch_u32(&mut mk, af_off_pos, af_off, le);
+        for (num, den) in [(0i32, 1i32), (25, 100), (75, 100), (0, 1), (0, 1)] {
+            write_u32(&mut mk, num as u32, le);
+            write_u32(&mut mk, den as u32, le);
+        }
+
+        // Build ORF TIFF ("IIRO")
+        let mut buf = Vec::new();
+        buf.extend_from_slice(b"IIRO");
+        write_u32(&mut buf, 8, le);
+        write_u16(&mut buf, 2, le);
+        let make_off_pos = buf.len() + 8;
+        push_entry(&mut buf, 0x010F, 2, 19, [0; 4], le);
+        let exif_off_pos = buf.len() + 8;
+        push_entry(&mut buf, 0x8769, 4, 1, [0; 4], le);
+        write_u32(&mut buf, 0, le);
+
+        let make_off = buf.len() as u32;
+        buf.extend_from_slice(b"OM Digital Solutions\0");
+        patch_u32(&mut buf, make_off_pos, make_off, le);
+
+        let exif_off = buf.len() as u32;
+        patch_u32(&mut buf, exif_off_pos, exif_off, le);
+        write_u16(&mut buf, 1, le);
+        let mk_off_pos = buf.len() + 8;
+        push_entry(&mut buf, 0x927C, 7, mk.len() as u32, [0; 4], le);
+        write_u32(&mut buf, 0, le);
+
+        let mk_off = buf.len() as u32;
+        patch_u32(&mut buf, mk_off_pos, mk_off, le);
+        buf.extend_from_slice(&mk);
+        buf
+    }
+
+    fn build_panasonic_rw2() -> Vec<u8> {
+        let le = true;
+        // Build RW2 TIFF ("IIU\0") where Panasonic MakerNote offsets are relative to outer TIFF header
+        let mut buf = Vec::new();
+        buf.extend_from_slice(&[b'I', b'I', 0x55, 0x00]);
+        write_u32(&mut buf, 8, le);
+        write_u16(&mut buf, 2, le);
+        let make_off_pos = buf.len() + 8;
+        push_entry(&mut buf, 0x010F, 2, 10, [0; 4], le);
+        let exif_off_pos = buf.len() + 8;
+        push_entry(&mut buf, 0x8769, 4, 1, [0; 4], le);
+        write_u32(&mut buf, 0, le);
+
+        let make_off = buf.len() as u32;
+        buf.extend_from_slice(b"Panasonic\0");
+        patch_u32(&mut buf, make_off_pos, make_off, le);
+
+        let exif_off = buf.len() as u32;
+        patch_u32(&mut buf, exif_off_pos, exif_off, le);
+        write_u16(&mut buf, 1, le);
+        let mk_count_pos = buf.len() + 4;
+        let mk_off_pos = buf.len() + 8;
+        push_entry(&mut buf, 0x927C, 7, 0, [0; 4], le);
+        write_u32(&mut buf, 0, le);
+
+        let mk_off = buf.len() as u32;
+        patch_u32(&mut buf, mk_off_pos, mk_off, le);
+        buf.extend_from_slice(b"Panasonic\0\0\0");
+        write_u16(&mut buf, 2, le);
+        // 0x0007 FocusMode = 1 (AF)
+        push_entry(&mut buf, 0x0007, 3, 1, [1, 0, 0, 0], le);
+        // 0x004D AFPointPosition = rational64u[2] ([400/1000, 600/1000])
+        let af_off_pos = buf.len() + 8;
+        push_entry(&mut buf, 0x004D, 5, 2, [0; 4], le);
+        write_u32(&mut buf, 0, le);
+
+        let af_off = buf.len() as u32;
+        patch_u32(&mut buf, af_off_pos, af_off, le);
+        for (num, den) in [(400u32, 1000u32), (600, 1000)] {
+            write_u32(&mut buf, num, le);
+            write_u32(&mut buf, den, le);
+        }
+
+        let mk_len = (buf.len() as u32) - mk_off;
+        patch_u32(&mut buf, mk_count_pos, mk_len, le);
+        buf
+    }
+
+    fn build_ricoh_gr3_dng() -> Vec<u8> {
+        let le = true;
+        // Build Pentax/Ricoh MakerNote inside DNGPrivateData ("PENTAX \0II" + IFD at 10)
+        let mut mk = Vec::new();
+        mk.extend_from_slice(b"PENTAX \0II");
+        write_u16(&mut mk, 3, le);
+        // 0x000D FocusMode = 1 (AF)
+        push_entry(&mut mk, 0x000D, 3, 1, [1, 0, 0, 0], le);
+
+        // 0x040C AFInfoK3III: 14 u16 words (28 bytes)
+        let mut af_words = [0u16; 14];
+        af_words[0] = 1; // af_mode (AF)
+        af_words[3] = 1; // num_af_points
+        af_words[7] = 720; // frame_w
+        af_words[8] = 480; // frame_h
+        af_words[9] = 378; // x
+        af_words[10] = 184; // y
+        af_words[11] = 41; // w
+        af_words[12] = 41; // h
+        af_words[13] = 15; // flags
+        let af_off_pos = mk.len() + 8;
+        push_entry(&mut mk, 0x040C, 7, (af_words.len() * 2) as u32, [0; 4], le);
+
+        // 0x040B FaceInfoK3III: 22 u32 words (88 bytes)
+        let mut face_u32s = [0u32; 22];
+        face_u32s[0] = 6000; // face_img_w
+        face_u32s[1] = 4000; // face_img_h
+        face_u32s[6] = 1; // faces_detected
+        // Face1AArea at 10..14: [2291, 1143, 1343, 1359]
+        face_u32s[10] = 2291;
+        face_u32s[11] = 1143;
+        face_u32s[12] = 1343;
+        face_u32s[13] = 1359;
+        // Face1AEye1 at 14..18: [2977, 1364, 347, 348]
+        face_u32s[14] = 2977;
+        face_u32s[15] = 1364;
+        face_u32s[16] = 347;
+        face_u32s[17] = 348;
+        // Face1AEye2 at 18..22: [666, 500, 0, 0] -> must be ignored!
+        face_u32s[18] = 666;
+        face_u32s[19] = 500;
+        face_u32s[20] = 0;
+        face_u32s[21] = 0;
+        let face_off_pos = mk.len() + 8;
+        push_entry(&mut mk, 0x040B, 7, (face_u32s.len() * 4) as u32, [0; 4], le);
+        write_u32(&mut mk, 0, le);
+
+        let af_off = mk.len() as u32;
+        patch_u32(&mut mk, af_off_pos, af_off, le);
+        for w in af_words {
+            write_u16(&mut mk, w, le);
+        }
+
+        let face_off = mk.len() as u32;
+        patch_u32(&mut mk, face_off_pos, face_off, le);
+        for v in face_u32s {
+            write_u32(&mut mk, v, le);
+        }
+
+        // Build outer DNG TIFF with Make="RICOH IMAGING COMPANY, LTD.\0" and 0xC634=mk (no 0x927C)
+        let mut buf = Vec::new();
+        buf.extend_from_slice(&[b'I', b'I', 0x2A, 0x00]);
+        write_u32(&mut buf, 8, le);
+        write_u16(&mut buf, 2, le);
+        let make_str = b"RICOH IMAGING COMPANY, LTD.\0";
+        let make_off_pos = buf.len() + 8;
+        push_entry(&mut buf, 0x010F, 2, make_str.len() as u32, [0; 4], le);
+        let dng_off_pos = buf.len() + 8;
+        push_entry(&mut buf, 0xC634, 1, mk.len() as u32, [0; 4], le);
+        write_u32(&mut buf, 0, le);
+
+        let make_off = buf.len() as u32;
+        buf.extend_from_slice(make_str);
+        patch_u32(&mut buf, make_off_pos, make_off, le);
+
+        let dng_off = buf.len() as u32;
+        patch_u32(&mut buf, dng_off_pos, dng_off, le);
+        buf.extend_from_slice(&mk);
+        buf
+    }
+
+    #[test]
+    fn test_fujifilm_raf_focus_pixel_and_face() {
+        let data = build_fujifilm_raf();
+        let res = read_af_points_from_reader(&mut Cursor::new(&data));
+        assert_eq!(res.source.as_deref(), Some("fujifilm"));
+        assert!(!res.is_manual_focus);
+        assert_eq!(res.boxes.len(), 2);
+
+        let active = &res.boxes[0];
+        assert_eq!(active.kind, AfBoxKind::Active);
+        assert!((active.cx - 0.5).abs() < 1e-6);
+        assert!((active.cy - 0.5).abs() < 1e-6);
+        assert!((active.width - 0.0).abs() < 1e-6);
+        assert!((active.height - 0.0).abs() < 1e-6);
+
+        let face = &res.boxes[1];
+        assert_eq!(face.kind, AfBoxKind::Face);
+        assert!((face.cx - 1300.0 / 6240.0).abs() < 1e-6);
+        assert!((face.cy - 800.0 / 4160.0).abs() < 1e-6);
+        assert!((face.width - 600.0 / 6240.0).abs() < 1e-6);
+        assert!((face.height - 600.0 / 4160.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn test_olympus_orf_camera_settings_af_point() {
+        let data = build_olympus_orf();
+        let res = read_af_points_from_reader(&mut Cursor::new(&data));
+        assert_eq!(res.source.as_deref(), Some("olympus"));
+        assert!(!res.is_manual_focus);
+        assert_eq!(res.boxes.len(), 1);
+        let b = &res.boxes[0];
+        assert_eq!(b.kind, AfBoxKind::Active);
+        assert!((b.cx - 0.25).abs() < 1e-6);
+        assert!((b.cy - 0.75).abs() < 1e-6);
+    }
+
+    #[test]
+    fn test_panasonic_rw2_af_point_position() {
+        let data = build_panasonic_rw2();
+        let res = read_af_points_from_reader(&mut Cursor::new(&data));
+        assert_eq!(res.source.as_deref(), Some("panasonic"));
+        assert!(!res.is_manual_focus);
+        assert_eq!(res.boxes.len(), 1);
+        let b = &res.boxes[0];
+        assert_eq!(b.kind, AfBoxKind::Active);
+        assert!((b.cx - 0.4).abs() < 1e-6);
+        assert!((b.cy - 0.6).abs() < 1e-6);
+    }
+
+    #[test]
+    fn test_ricoh_gr3_dng_private_data_af_face_and_eye() {
+        let data = build_ricoh_gr3_dng();
+        let res = read_af_points_from_reader(&mut Cursor::new(&data));
+        assert_eq!(res.source.as_deref(), Some("ricoh_pentax"));
+        assert!(!res.is_manual_focus);
+        // Active AF box + Face + Eye1 (Eye2 has w=0, h=0 and must be ignored)
+        assert_eq!(res.boxes.len(), 3);
+
+        let active = &res.boxes[0];
+        assert_eq!(active.kind, AfBoxKind::Active);
+        assert!((active.cx - 378.0 / 720.0).abs() < 1e-6);
+        assert!((active.cy - 184.0 / 480.0).abs() < 1e-6);
+        assert!((active.width - 41.0 / 720.0).abs() < 1e-6);
+        assert!((active.height - 41.0 / 480.0).abs() < 1e-6);
+
+        let face = &res.boxes[1];
+        assert_eq!(face.kind, AfBoxKind::Face);
+        assert!((face.cx - (2291.0 + 1343.0 / 2.0) / 6000.0).abs() < 1e-6);
+        assert!((face.cy - (1143.0 + 1359.0 / 2.0) / 4000.0).abs() < 1e-6);
+        assert!((face.width - 1343.0 / 6000.0).abs() < 1e-6);
+        assert!((face.height - 1359.0 / 4000.0).abs() < 1e-6);
+
+        let eye = &res.boxes[2];
+        assert_eq!(eye.kind, AfBoxKind::Eye);
+        assert!((eye.cx - (2977.0 + 347.0 / 2.0) / 6000.0).abs() < 1e-6);
+        assert!((eye.cy - (1364.0 + 348.0 / 2.0) / 4000.0).abs() < 1e-6);
+        assert!((eye.width - 347.0 / 6000.0).abs() < 1e-6);
+        assert!((eye.height - 348.0 / 4000.0).abs() < 1e-6);
+    }
+
     #[test]
     fn test_corrupt_and_truncated_makernotes_do_not_panic() {
         let sony_full = build_sony_tiff(2, [6000, 4000, 1500, 1000], Some([300, 200]));
         let canon_full = build_canon_cr3();
         let nikon_full = build_nikon_tiff(b"0100", 1, 0x10);
+        let fuji_full = build_fujifilm_raf();
+        let olympus_full = build_olympus_orf();
+        let panasonic_full = build_panasonic_rw2();
+        let ricoh_full = build_ricoh_gr3_dng();
 
-        for full in [&sony_full, &canon_full, &nikon_full] {
+        for full in [
+            &sony_full,
+            &canon_full,
+            &nikon_full,
+            &fuji_full,
+            &olympus_full,
+            &panasonic_full,
+            &ricoh_full,
+        ] {
             for cut in [0, 4, 8, 16, 32, full.len() / 2, full.len().saturating_sub(5)] {
                 let truncated = &full[..cut.min(full.len())];
                 let _ = read_af_points_from_reader(&mut Cursor::new(truncated));
