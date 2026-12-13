@@ -4,6 +4,7 @@ import { Film } from "lucide-react";
 import { useLibraryUIStore } from "../../../stores/libraryUIStore";
 import { isVideoFilename } from "../../../utils/image";
 import { FocusPeakingOverlay } from "./components/FocusPeakingOverlay";
+import { AfPointsOverlay } from "./components/AfPointsOverlay";
 
 interface ZoomableImageProps {
   src: string;
@@ -11,9 +12,21 @@ interface ZoomableImageProps {
   alt: string;
   onContextMenu?: (e: ReactMouseEvent) => void;
   resetZoomKey?: string;
+  imagePath?: string;
+  fallbackRawPath?: string;
+  cullingOrientation?: number | null;
 }
 
-export function ZoomableImage({ src, previewSrc, alt, onContextMenu, resetZoomKey }: ZoomableImageProps) {
+export function ZoomableImage({
+  src,
+  previewSrc,
+  alt,
+  onContextMenu,
+  resetZoomKey,
+  imagePath,
+  fallbackRawPath,
+  cullingOrientation,
+}: ZoomableImageProps) {
   const { t } = useTranslation('library');
   const { invertScrollZoom, loupeScale, setLoupeScale } = useLibraryUIStore();
   const [currentSrc, setCurrentSrc] = useState(previewSrc || src);
@@ -455,6 +468,15 @@ export function ZoomableImage({ src, previewSrc, alt, onContextMenu, resetZoomKe
             imageRef={imageRef}
             containerRef={containerRef}
             triggerUpdate={{ position, currentSrc }}
+          />
+          <AfPointsOverlay
+            imageRef={imageRef}
+            containerRef={containerRef}
+            imagePath={imagePath}
+            fallbackRawPath={fallbackRawPath}
+            cullingOrientation={cullingOrientation}
+            isVideo={isVideo}
+            triggerUpdate={{ position, currentSrc, loupeScale }}
           />
         </>
       )}

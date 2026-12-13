@@ -391,7 +391,10 @@ export const LoupeViewer = React.memo(function LoupeViewer({
               src={getRrImageUrl(displayedVariant.path, true, displayedVariant.culling?.orientation, undefined, displayedVariant.size, displayedVariant.mtime)} 
               previewSrc={getRrImageUrl(displayedVariant.path, false, displayedVariant.culling?.orientation, 2, displayedVariant.size, displayedVariant.mtime)}
               alt={displayedVariant.name}
-              resetZoomKey={loupeActiveImage?.path} 
+              resetZoomKey={loupeActiveImage?.path}
+              imagePath={displayedVariant.path}
+              fallbackRawPath={stackMembers && stackMembers.length > 1 && safeVariantIdx > 0 ? stackMembers[0]?.path : undefined}
+              cullingOrientation={displayedVariant.culling?.orientation ?? loupeActiveImage?.culling?.orientation}
               onContextMenu={(e) => {
                 onContextMenu(e, displayedVariant.path, safeDebouncedIndex);
               }}

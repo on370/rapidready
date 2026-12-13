@@ -68,6 +68,10 @@ interface LibraryUIStore {
   setFocusPeakingEnabled: (enabled: boolean) => void;
   toggleFocusPeaking: () => void;
 
+  afPointsEnabled: boolean;
+  setAfPointsEnabled: (enabled: boolean) => void;
+  toggleAfPoints: () => void;
+
   focusPeakingColor: FocusPeakingColor;
   setFocusPeakingColor: (color: FocusPeakingColor) => void;
 
@@ -114,6 +118,13 @@ const getSavedInspectorHistogramMode = (): InspectorHistogramMode => {
 const getSavedFocusPeakingEnabled = (): boolean => {
   try {
     return localStorage.getItem('rapidready_focus_peaking_enabled') === 'true';
+  } catch (_) {}
+  return false;
+};
+
+const getSavedAfPointsEnabled = (): boolean => {
+  try {
+    return localStorage.getItem('rapidready_af_points_enabled') === 'true';
   } catch (_) {}
   return false;
 };
@@ -370,6 +381,21 @@ export const useLibraryUIStore = create<LibraryUIStore>((set) => ({
       localStorage.setItem('rapidready_focus_peaking_enabled', next ? 'true' : 'false');
     } catch (_) {}
     return { focusPeakingEnabled: next };
+  }),
+
+  afPointsEnabled: getSavedAfPointsEnabled(),
+  setAfPointsEnabled: (enabled) => {
+    try {
+      localStorage.setItem('rapidready_af_points_enabled', enabled ? 'true' : 'false');
+    } catch (_) {}
+    set({ afPointsEnabled: enabled });
+  },
+  toggleAfPoints: () => set((state) => {
+    const next = !state.afPointsEnabled;
+    try {
+      localStorage.setItem('rapidready_af_points_enabled', next ? 'true' : 'false');
+    } catch (_) {}
+    return { afPointsEnabled: next };
   }),
 
   focusPeakingColor: getSavedFocusPeakingColor(),

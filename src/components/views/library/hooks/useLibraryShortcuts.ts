@@ -71,6 +71,13 @@ export function useLibraryShortcuts({
         return;
       }
 
+      // Shortcut: A (without Cmd, Ctrl, Alt, Shift) -> Toggle AF Focus Point Overlay
+      if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && (e.key === 'a' || e.key === 'A')) {
+        e.preventDefault();
+        useLibraryUIStore.getState().toggleAfPoints();
+        return;
+      }
+
       // Shortcut: F (without Shift, Cmd, Ctrl, Alt) -> Toggle Fullscreen & Slideshow
       if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && (e.key === 'f' || e.key === 'F')) {
         e.preventDefault();

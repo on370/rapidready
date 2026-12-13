@@ -47,7 +47,38 @@ pub fn read_cr3_exif_blocks(file: &mut File) -> Vec<exif::Exif> {
     blocks
 }
 
-fn read_moov_payload(file: &mut File) -> Option<Vec<u8>> {
+/// Extracts raw TIFF payloads of `CMT1` (IFD0: Make, Model, Orientation, dimensions) and
+/// `CMT3` (Canon MakerNotes as standalone TIFF buffer) from a Canon CR3 stream.
+pub(crate) fn read_cr3_cmt1_cmt3<R: Read + Seek>(
+    reader: &mut R,
+) -> (Option<Vec<u8>>, Option<Vec<u8>>) {
+    let mut cmt1 = None;
+    let mut cmt3 = None;
+    let Some(moov_buf) = read_moov_payload(reader) else {
+        return (None, None);
+    };
+
+    let mut off = 0usize;
+    while let Some((box_type, payload, next_off)) = next_slice_box(&moov_buf, off) {
+        if &box_type == b"uuid" && payload.len() >= 16 && payload[..16] == CANON_META_UUID {
+            let mut sub_off = 0usize;
+            let uuid_sub = &payload[16..];
+            while let Some((sub_type, sub_payload, next_sub_off)) = next_slice_box(uuid_sub, sub_off) {
+                match &sub_type {
+                    b"CMT1" if cmt1.is_none() => cmt1 = Some(sub_payload.to_vec()),
+                    b"CMT3" if cmt3.is_none() => cmt3 = Some(sub_payload.to_vec()),
+                    _ => {}
+                }
+                sub_off = next_sub_off;
+            }
+        }
+        off = next_off;
+    }
+
+    (cmt1, cmt3)
+}
+
+fn read_moov_payload<R: Read + Seek>(file: &mut R) -> Option<Vec<u8>> {
     file.seek(SeekFrom::Start(0)).ok()?;
     let mut pos: u64 = 0;
 

@@ -2,7 +2,7 @@ import React, { useRef, useState, useEffect, useMemo } from 'react';
 import {
   LayoutGrid, PanelRight, ArrowRightToLine, Star, Trash2, Check,
   Rocket, FolderOpen, ZoomIn, ZoomOut, RotateCw, RotateCcw,
-  SquareArrowOutUpRight, CircleSlash, Tag, ChevronDown, X, ScanEye,
+  SquareArrowOutUpRight, CircleSlash, Tag, ChevronDown, X, ScanEye, Crosshair,
   Maximize2,
   GalleryThumbnails,
   ArrowDownAZ, Calendar, HardDrive, ArrowUpNarrowWide, ArrowDownWideNarrow,
@@ -79,6 +79,8 @@ export const CullingToolbar = React.memo(function CullingToolbar({
     setLoupeScale,
     focusPeakingEnabled,
     toggleFocusPeaking,
+    afPointsEnabled,
+    toggleAfPoints,
     focusPeakingColor,
     setFocusPeakingColor,
     focusPeakingThreshold,
@@ -415,6 +417,21 @@ export const CullingToolbar = React.memo(function CullingToolbar({
               </div>
             )}
           </div>
+
+          {/* AF Focus Points Overlay Toggle */}
+          <button
+            onClick={toggleAfPoints}
+            className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-all duration-150 cursor-pointer ${
+              afPointsEnabled
+                ? 'bg-accent/15 border-accent/40 text-accent font-semibold shadow-sm'
+                : 'bg-app-card border-app-border text-txt-tertiary hover:text-txt-secondary hover:border-app-border-hover'
+            }`}
+            title={t('toolbar.afPointsTooltip', 'AF-Messfeld ein-/ausschalten (A)')}
+          >
+            <Crosshair className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">{t('toolbar.afPoints', 'AF')}</span>
+          </button>
+
           <div className="w-px h-5 bg-app-border mx-1"></div>
           <HelpPopover viewMode={viewMode} />
           <button className="p-2 rounded-lg hover:bg-app-hover transition-colors cursor-pointer" onClick={toggleInspector} title={t('toolbar.toggleInspector')}>

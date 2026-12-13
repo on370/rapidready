@@ -1132,3 +1132,15 @@ pub fn set_window_theme(app: tauri::AppHandle, theme: Option<String>) {
         let _ = window.set_theme(parsed);
     }
 }
+
+#[tauri::command]
+pub async fn get_af_points(
+    path: String,
+) -> Result<rapidready_core::af_points::AfOverlayData, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let p = std::path::PathBuf::from(&path);
+        rapidready_core::af_points::read_af_points(&p)
+    })
+    .await
+    .map_err(|e| format!("Task join error: {}", e))
+}

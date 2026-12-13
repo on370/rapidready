@@ -69,6 +69,8 @@
     "colorLabelTooltip": "Assign color label (6=Red, 7=Yellow, 8=Green, 9=Blue)",
     "focusPeaking": "Focus",
     "focusPeakingTooltip": "Toggle Focus Peaking (Shift+F)",
+    "afPoints": "AF",
+    "afPointsTooltip": "Toggle AF Focus Points (A)",
     "focusSettings": "Focus Settings",
     "focusSettingsTitle": "Focus Peaking",
     "focusColor": "Peaking Color",
@@ -615,6 +617,8 @@
     "crossfadeToggle": "Smooth crossfade transition (on/off)",
     "crossfadeActive": "Smooth crossfade active",
     "crossfadeInactive": "Smooth crossfade inactive",
+    "afPointsActive": "AF focus points active (A)",
+    "afPointsInactive": "Show AF focus points (A)",
     "osFullscreen": "Enter OS fullscreen",
     "exitOsFullscreen": "Exit OS fullscreen",
     "exit": "Exit fullscreen (Esc / F)",
@@ -633,6 +637,11 @@
   "loupe": {
     "lockZoom": "Keep Zoom",
     "lockZoomTooltip": "Keep zoom level & pan position when switching photos"
+  },
+  "afOverlay": {
+    "manualFocus": "AF: Manual Focus (MF)",
+    "croppedDerivative": "AF: No data (cropped)",
+    "noData": "AF: No AF point data"
   },
   "common": {
     "cancel": "Cancel",

@@ -69,6 +69,8 @@
     "colorLabelTooltip": "Farblabel zuweisen (6=Rot, 7=Gelb, 8=Grün, 9=Blau)",
     "focusPeaking": "Focus",
     "focusPeakingTooltip": "Focus Peaking ein-/ausschalten (Shift+F)",
+    "afPoints": "AF",
+    "afPointsTooltip": "AF-Messfeld ein-/ausschalten (A)",
     "focusSettings": "Focus-Einstellungen",
     "focusSettingsTitle": "Focus Peaking",
     "focusColor": "Peaking-Farbe",
@@ -615,6 +617,8 @@
     "crossfadeToggle": "Weiche Überblendung (an/aus)",
     "crossfadeActive": "Weiche Überblendung aktiv",
     "crossfadeInactive": "Weiche Überblendung inaktiv",
+    "afPointsActive": "AF-Messfeld aktiv (A)",
+    "afPointsInactive": "AF-Messfeld anzeigen (A)",
     "osFullscreen": "Betriebssystem-Vollbild einschalten",
     "exitOsFullscreen": "Betriebssystem-Vollbild beenden",
     "exit": "Vollbild beenden (Esc / F)",
@@ -633,6 +637,11 @@
   "loupe": {
     "lockZoom": "Zoom sperren",
     "lockZoomTooltip": "Zoomstufe & Bildausschnitt beim Bildwechsel beibehalten"
+  },
+  "afOverlay": {
+    "manualFocus": "AF: Manueller Fokus (MF)",
+    "croppedDerivative": "AF: Keine Daten (Beschnitt)",
+    "noData": "AF: Keine Messfelddaten"
   },
   "common": {
     "cancel": "Abbrechen",

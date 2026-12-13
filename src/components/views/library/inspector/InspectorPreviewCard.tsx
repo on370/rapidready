@@ -1,12 +1,13 @@
 import { useEffect, useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronDown, ChevronRight, ScanEye, Check, Camera, Info, Film, BarChart2, ExternalLink } from "lucide-react";
+import { ChevronDown, ChevronRight, ScanEye, Crosshair, Check, Camera, Info, Film, BarChart2, ExternalLink } from "lucide-react";
 import { openPath } from "@tauri-apps/plugin-opener";
 import { invoke } from "@tauri-apps/api/core";
 import { LibraryImage } from "../../../../stores/libraryStore";
 import { useLibraryUIStore } from "../../../../stores/libraryUIStore";
 import { getRrImageUrl } from "../../../../utils/image";
 import { FocusPeakingOverlay } from "../components/FocusPeakingOverlay";
+import { AfPointsOverlay } from "../components/AfPointsOverlay";
 import { InspectorHistogram } from "../components/InspectorHistogram";
 
 interface InspectorPreviewCardProps {
@@ -30,6 +31,8 @@ export function InspectorPreviewCard({
   const { 
     focusPeakingEnabled, 
     toggleFocusPeaking, 
+    afPointsEnabled,
+    toggleAfPoints,
     inspectorHistogramMode, 
     cycleInspectorHistogramMode 
   } = useLibraryUIStore();
@@ -86,6 +89,22 @@ export function InspectorPreviewCard({
                 title={t('toolbar.focusPeakingTooltip', 'Focus Peaking (Shift+F)')}
               >
                 <ScanEye className="w-3.5 h-3.5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleAfPoints();
+                }}
+                className={`p-1 rounded transition-all cursor-pointer ${
+                  afPointsEnabled
+                    ? 'bg-accent/20 text-accent ring-1 ring-accent/40'
+                    : 'text-txt-tertiary hover:text-txt-secondary hover:bg-app-hover'
+                }`}
+                title={t('toolbar.afPointsTooltip', 'AF-Messfeld ein-/ausschalten (A)')}
+              >
+                <Crosshair className="w-3.5 h-3.5" />
               </button>
 
               <button
@@ -176,6 +195,24 @@ export function InspectorPreviewCard({
                     imageRef={inspectorImageRef}
                     containerRef={inspectorContainerRef}
                     triggerUpdate={triggerUpdate}
+                  />
+                )}
+                {inspectorHistogramMode !== 'full' && (
+                  <AfPointsOverlay
+                    imageRef={inspectorImageRef}
+                    containerRef={inspectorContainerRef}
+                    imagePath={activeImage.path}
+                    fallbackRawPath={
+                      activeImage.stackMembers &&
+                      activeImage.stackMembers.length > 1 &&
+                      activeImage.path !== activeImage.stackMembers[0]?.path
+                        ? activeImage.stackMembers[0]?.path
+                        : undefined
+                    }
+                    cullingOrientation={activeImage.culling?.orientation}
+                    isVideo={isVideo || Boolean(activeImage.is_video)}
+                    triggerUpdate={triggerUpdate}
+                    compact
                   />
                 )}
                 {inspectorHistogramMode === 'overlay' && (

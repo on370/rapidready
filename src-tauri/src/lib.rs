@@ -578,6 +578,7 @@ pub fn run() {
             commands::set_active_viewport_folder,
             commands::set_active_viewport_paths,
             commands::start_archive_thumbnailing,
+            commands::get_af_points,
             set_app_language_cmd
         ])
         .run(tauri::generate_context!())

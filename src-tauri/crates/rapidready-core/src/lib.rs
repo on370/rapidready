@@ -9,6 +9,7 @@ pub mod drives;
 pub mod culling;
 pub mod culling_xmp;
 pub mod embedded_xmp;
+pub mod af_points;
 pub mod archive;
 pub mod metadata_resolver;
 pub mod collections;

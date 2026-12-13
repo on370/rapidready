@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { 
   ChevronLeft, ChevronRight, Play, Pause, Repeat, Blend, Maximize, Minimize, 
-  X, Film, Timer, Check
+  X, Film, Timer, Check, Crosshair
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
@@ -11,6 +11,7 @@ import { LibraryImage, useLibraryStore, CullingState } from '../../../../stores/
 import { useLibraryUIStore } from '../../../../stores/libraryUIStore';
 import { useSettingsStore } from '../../../../stores/settingsStore';
 import { getRrImageUrl, getPreferredStackVariantIndex, isVideoFilename, isRawFilename } from '../../../../utils/image';
+import { AfPointsOverlay } from './AfPointsOverlay';
 
 export interface FullscreenViewerProps {
   activeImage: LibraryImage | undefined;
@@ -46,6 +47,8 @@ export const FullscreenViewer = React.memo(function FullscreenViewer({
   const toggleSlideshowLoop = useLibraryUIStore((s) => s.toggleSlideshowLoop);
   const slideshowCrossfade = useLibraryUIStore((s) => s.slideshowCrossfade);
   const toggleSlideshowCrossfade = useLibraryUIStore((s) => s.toggleSlideshowCrossfade);
+  const afPointsEnabled = useLibraryUIStore((s) => s.afPointsEnabled);
+  const toggleAfPoints = useLibraryUIStore((s) => s.toggleAfPoints);
   const loupeScale = useLibraryUIStore((s) => s.loupeScale);
   const isZoomed = loupeScale > 0;
   const exitFullscreen = useLibraryUIStore((s) => s.exitFullscreen);
@@ -133,6 +136,7 @@ export const FullscreenViewer = React.memo(function FullscreenViewer({
   const [prevDisplaySrc, setPrevDisplaySrc] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const mainImgRef = useRef<HTMLImageElement>(null);
+  const fullscreenContainerRef = useRef<HTMLDivElement>(null);
 
   const prevImagePathRef = useRef<string | undefined>(displayMember?.path);
   const lastCommittedSrcRef = useRef<string | null>(initialSrc || null);
@@ -531,6 +535,7 @@ export const FullscreenViewer = React.memo(function FullscreenViewer({
 
   return (
     <div 
+      ref={fullscreenContainerRef}
       className={`relative w-full h-full flex items-center justify-center overflow-hidden select-none bg-black ${
         !isHudVisible ? 'cursor-none' : 'cursor-default'
       }`}
@@ -599,6 +604,23 @@ export const FullscreenViewer = React.memo(function FullscreenViewer({
                 onError={() => {
                   if (isVideo) setLoadFailed(true);
                 }}
+              />
+
+              <AfPointsOverlay
+                imageRef={mainImgRef}
+                containerRef={fullscreenContainerRef}
+                imagePath={displayMember?.path}
+                fallbackRawPath={
+                  currentImage?.stackMembers &&
+                  currentImage.stackMembers.length > 1 &&
+                  displayMember?.path !== currentImage.stackMembers[0]?.path
+                    ? currentImage.stackMembers[0]?.path
+                    : undefined
+                }
+                cullingOrientation={displayOrient}
+                isVideo={isVideo}
+                triggerUpdate={displaySrc}
+                statusBadgeClassName="top-5 left-5"
               />
             </>
           )}
@@ -785,6 +807,24 @@ export const FullscreenViewer = React.memo(function FullscreenViewer({
           }`}
         >
           <Blend className="w-3.5 h-3.5" />
+        </button>
+
+        {/* 9b. AF Focus Points Toggle */}
+        <button
+          onClick={toggleAfPoints}
+          title={
+            afPointsEnabled
+              ? t('fullscreen.afPointsActive', 'AF-Messfeld aktiv (A)')
+              : t('fullscreen.afPointsInactive', 'AF-Messfeld anzeigen (A)')
+          }
+          aria-label={t('toolbar.afPointsTooltip', 'AF-Messfeld ein-/ausschalten (A)')}
+          className={`p-1.5 rounded-md transition-all cursor-pointer ${
+            afPointsEnabled
+              ? 'text-accent bg-accent/20'
+              : 'text-white/50 hover:text-txt-primary hover:bg-hi-10'
+          }`}
+        >
+          <Crosshair className="w-3.5 h-3.5" />
         </button>
 
         {/* 10. OS Fullscreen Toggle */}
