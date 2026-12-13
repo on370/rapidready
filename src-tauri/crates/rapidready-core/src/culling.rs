@@ -182,7 +182,8 @@ pub fn read_sidecar(original_path: &Path) -> CullingState {
             state.sidecar_source = Some("xmp".to_string());
             state
         }
-        (None, None) => CullingState::default(),
+        (None, None) => crate::embedded_xmp::read_embedded_xmp_culling(original_path)
+            .unwrap_or_default(),
     }
 }
 
@@ -210,7 +211,7 @@ pub fn read_sidecar_gps(original_path: &Path) -> Option<(Option<f64>, Option<f64
         }
         (Some(_), None) => read_rrdata_gps(&rr_path),
         (None, Some(_)) => read_xmp_gps(original_path),
-        (None, None) => None,
+        (None, None) => crate::embedded_xmp::read_embedded_xmp_gps(original_path),
     }
 }
 

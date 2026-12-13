@@ -3503,6 +3503,7 @@ dependencies = [
  "anyhow",
  "blake3",
  "chrono",
+ "flate2",
  "image",
  "kamadak-exif",
  "libc",

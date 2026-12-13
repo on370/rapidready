@@ -52,9 +52,16 @@ pub fn set_xmp_naming_mode_cmd(mode: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn get_culling_state(path: String) -> rapidready_core::culling::CullingState {
-    let p = PathBuf::from(path);
-    rapidready_core::culling::read_sidecar(&p)
+pub fn get_culling_state(
+    path: String,
+    catalog_state: tauri::State<'_, ArchiveCatalogState>,
+) -> rapidready_core::culling::CullingState {
+    let p = PathBuf::from(&path);
+    let state = rapidready_core::culling::read_sidecar(&p);
+    if state.sidecar_source.as_deref() == Some("embedded_xmp") {
+        let _ = catalog_state.catalog.update_culling(&path, &state, None);
+    }
+    state
 }
 
 #[tauri::command]

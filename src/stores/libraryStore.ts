@@ -59,7 +59,7 @@ export interface CullingState {
   color: string | null;
   tags: string[];
   orientation?: number | null;
-  sidecar_source?: 'rrdata' | 'xmp' | 'both_rrdata' | 'both_xmp' | null;
+  sidecar_source?: 'rrdata' | 'xmp' | 'both_rrdata' | 'both_xmp' | 'embedded_xmp' | null;
   date_override?: string | null;
   time_shift_seconds?: number | null;
   artist?: string | null;

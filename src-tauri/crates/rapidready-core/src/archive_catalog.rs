@@ -973,12 +973,9 @@ impl ArchiveCatalog {
             }
             let current_sidecar_mtime = sidecar_mtimes_on_disk.get(&norm_path).copied();
             if current_sidecar_mtime != known_sidecar_mtime {
-                // Sidecar changed or was added/removed: update culling in DB and emit to updated_files
-                let culling = if current_sidecar_mtime.is_some() {
-                    read_sidecar(&orig_path)
-                } else {
-                    CullingState::default()
-                };
+                // Sidecar changed or was added/removed: update culling in DB and emit to updated_files.
+                // Calling read_sidecar even when current_sidecar_mtime is None restores any read-only embedded XMP.
+                let culling = read_sidecar(&orig_path);
                 let _ = self.update_culling(&norm_path, &culling, current_sidecar_mtime);
                 if let Some(mut af) = create_archive_file(&orig_path) {
                     af.culling = culling;

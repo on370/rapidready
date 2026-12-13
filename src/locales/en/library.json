@@ -237,6 +237,8 @@
     "sidecarBothXmpTooltip": "Both sidecars present (.rrdata + .xmp). Authoritative (newest): .xmp",
     "sidecarNoneTooltip": "No sidecar file created for this photo yet",
     "sidecarNone": "No Sidecar",
+    "sidecarEmbeddedXmp": "Embedded XMP",
+    "sidecarEmbeddedXmpTooltip": "Read from embedded XMP inside the file (read-only). Automatically saved to a sidecar on your first edit; the original file is never modified.",
     "body": "Body",
     "lens": "Lens",
     "iso": "ISO",

@@ -287,7 +287,7 @@ export function InspectorCullingCard({
   );
 }
 
-function SidecarSourceBadge({ source }: { source?: 'rrdata' | 'xmp' | 'both_rrdata' | 'both_xmp' | null }) {
+function SidecarSourceBadge({ source }: { source?: 'rrdata' | 'xmp' | 'both_rrdata' | 'both_xmp' | 'embedded_xmp' | null }) {
   const { t } = useTranslation('library');
 
   if (source === 'rrdata') {
@@ -334,6 +334,17 @@ function SidecarSourceBadge({ source }: { source?: 'rrdata' | 'xmp' | 'both_rrda
         <span className="text-txt-tertiary">.rrdata</span>
         <span className="text-txt-tertiary opacity-40">|</span>
         <span className="text-sky-400 font-semibold">• .xmp</span>
+      </span>
+    );
+  }
+
+  if (source === 'embedded_xmp') {
+    return (
+      <span
+        title={t('inspector.sidecarEmbeddedXmpTooltip')}
+        className="px-1.5 py-0.5 rounded text-[10px] font-mono font-medium tracking-tight bg-violet-500/10 text-violet-400 border border-violet-500/30 select-none"
+      >
+        {t('inspector.sidecarEmbeddedXmp')}
       </span>
     );
   }

@@ -237,6 +237,8 @@
     "sidecarBothXmpTooltip": "Beide Sidecars vorhanden (.rrdata + .xmp). Führend (neueste Änderung): .xmp",
     "sidecarNoneTooltip": "Noch keine Sidecar-Datei für dieses Bild angelegt",
     "sidecarNone": "Keine Sidecar",
+    "sidecarEmbeddedXmp": "Eingebettet (XMP)",
+    "sidecarEmbeddedXmpTooltip": "Aus eingebettetem XMP der Datei gelesen (schreibgeschützt). Wird bei der ersten Änderung automatisch als Sidecar gespeichert; die Originaldatei bleibt unverändert.",
     "body": "Gehäuse",
     "lens": "Objektiv",
     "iso": "ISO",

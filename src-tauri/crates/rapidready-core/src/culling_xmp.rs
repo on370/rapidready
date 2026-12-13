@@ -287,6 +287,30 @@ pub fn parse_sidecar_xmp(contents: &str) -> CullingState {
         }
     }
 
+    // 4b. Fallback: if <dc:subject> yielded no tags, extract leaf segments from <lr:hierarchicalSubject>
+    if state.tags.is_empty() {
+        if let Some(hier_cap) = RE_LR_HIERARCHICAL_SUBJECT_BLOCK.captures(contents) {
+            if let Some(hier_str) = hier_cap.get(0).map(|m| m.as_str()) {
+                for li_cap in RE_RDF_LI.captures_iter(hier_str) {
+                    if let Some(tag_match) = li_cap.get(1) {
+                        let entry = unescape_xml(tag_match.as_str().trim());
+                        if entry == TAG_PICK {
+                            state.flag = Some(1);
+                        } else if entry == TAG_REJECT {
+                            state.flag = Some(-1);
+                        } else if let Some(leaf) = entry.rsplit('|').next().map(|s| s.trim()) {
+                            if !leaf.is_empty()
+                                && !state.tags.iter().any(|t| t.eq_ignore_ascii_case(leaf))
+                            {
+                                state.tags.push(leaf.to_string());
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // 5. Secondary Flag Checks if not yet determined
     if state.flag.is_none() {
         if RE_PICK_ATTR.is_match(contents) {
