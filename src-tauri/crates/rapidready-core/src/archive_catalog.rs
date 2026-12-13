@@ -219,6 +219,12 @@ impl ArchiveCatalog {
             )?;
         }
 
+        // Idempotent column migration for one-time embedded XMP background indexing
+        let _ = conn.execute(
+            "ALTER TABLE archive_files ADD COLUMN embedded_xmp_checked INTEGER NOT NULL DEFAULT 0",
+            [],
+        );
+
         Ok(())
     }
 
@@ -532,6 +538,10 @@ impl ArchiveCatalog {
                     is_video = excluded.is_video,
                     sidecar_mtime = excluded.sidecar_mtime,
                     sidecar_culling_json = excluded.sidecar_culling_json,
+                    embedded_xmp_checked = CASE
+                        WHEN excluded.file_size != archive_files.file_size OR excluded.mtime != archive_files.mtime THEN 0
+                        ELSE archive_files.embedded_xmp_checked
+                    END,
                     indexed_at = excluded.indexed_at;"
             )?;
 
@@ -609,6 +619,68 @@ impl ArchiveCatalog {
              WHERE canonical_path = ?3",
             (&sidecar_json, sidecar_mtime, &norm_path),
         )?;
+        Ok(())
+    }
+
+    /// Returns canonical paths in `root` that have not yet been checked for embedded XMP
+    /// and do not have an external sidecar (`sidecar_mtime IS NULL`).
+    pub fn get_unchecked_embedded_xmp_paths(&self, root: &str) -> Result<Vec<String>> {
+        let norm_root = normalize_canonical_path(root);
+        let like_pattern = format!("{}/%", norm_root);
+        let conn = self.conn.lock().unwrap();
+        let mut stmt = conn.prepare(
+            "SELECT canonical_path FROM archive_files
+             WHERE (archive_root = ?1 OR canonical_path LIKE ?2)
+               AND embedded_xmp_checked = 0
+               AND sidecar_mtime IS NULL",
+        )?;
+        let rows = stmt.query_map(rusqlite::params![norm_root, like_pattern], |row| {
+            row.get::<_, String>(0)
+        })?;
+        let mut paths = Vec::new();
+        for r in rows {
+            if let Ok(p) = r {
+                paths.push(p);
+            }
+        }
+        Ok(paths)
+    }
+
+    /// Atomically marks `checked_paths` as checked (`embedded_xmp_checked = 1`) and persists
+    /// any discovered embedded XMP culling states ONLY on rows where `sidecar_mtime IS NULL`
+    /// (guaranteeing external sidecars are never overwritten).
+    pub fn commit_embedded_xmp_batch(
+        &self,
+        checked_paths: &[String],
+        updates: &[(String, CullingState)],
+    ) -> Result<()> {
+        if checked_paths.is_empty() && updates.is_empty() {
+            return Ok(());
+        }
+        let mut conn = self.conn.lock().unwrap();
+        let tx = conn.transaction()?;
+        {
+            let mut mark_stmt = tx.prepare(
+                "UPDATE archive_files SET embedded_xmp_checked = 1 WHERE canonical_path = ?1",
+            )?;
+            for p in checked_paths {
+                let norm = normalize_canonical_path(p);
+                mark_stmt.execute([norm])?;
+            }
+
+            let mut update_stmt = tx.prepare(
+                "UPDATE archive_files
+                 SET sidecar_culling_json = ?1
+                 WHERE canonical_path = ?2 AND sidecar_mtime IS NULL",
+            )?;
+            for (p, state) in updates {
+                let norm = normalize_canonical_path(p);
+                if let Ok(json) = serde_json::to_string(state) {
+                    update_stmt.execute(rusqlite::params![json, norm])?;
+                }
+            }
+        }
+        tx.commit()?;
         Ok(())
     }
 
@@ -1236,5 +1308,129 @@ mod tests {
             assert_eq!(normalize_canonical_path("/Volumes/Media/Photos"), "/Volumes/Media/Photos");
         }
         assert_eq!(normalize_canonical_path("C:\\Photos\\Archive\\"), "C:/Photos/Archive");
+    }
+
+    #[test]
+    fn test_embedded_xmp_checked_filtering_commit_guard_and_mtime_reset() {
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let temp_dir = std::env::temp_dir().join(format!("rr_catalog_emb_xmp_{}", unique));
+        fs::create_dir_all(&temp_dir).unwrap();
+        let db_path = temp_dir.join("catalog.db");
+        let catalog = ArchiveCatalog::new(&db_path).unwrap();
+
+        let root_str = normalize_canonical_path(&temp_dir.to_string_lossy());
+        let p_plain = format!("{}/plain.jpg", root_str);
+        let p_embedded = format!("{}/embedded.jpg", root_str);
+        let p_sidecar = format!("{}/with_sidecar.jpg", root_str);
+
+        let make_file = |path: &str, name: &str, mtime: i64| ArchiveFile {
+            path: path.to_string(),
+            name: name.to_string(),
+            size: 1024,
+            mtime,
+            date: None,
+            camera: None,
+            lens: None,
+            iso: None,
+            aperture: None,
+            shutter: None,
+            is_raw: false,
+            is_video: false,
+            culling: CullingState::default(),
+        };
+
+        catalog
+            .upsert_archive_files(
+                &root_str,
+                &[
+                    make_file(&p_plain, "plain.jpg", 1000),
+                    make_file(&p_embedded, "embedded.jpg", 1000),
+                    make_file(&p_sidecar, "with_sidecar.jpg", 1000),
+                ],
+                &[root_str.clone()],
+            )
+            .unwrap();
+
+        // Simulate an external sidecar on p_sidecar (sidecar_mtime IS NOT NULL)
+        let mut external_culling = CullingState::default();
+        external_culling.rating = 5;
+        external_culling.sidecar_source = Some("rrdata".to_string());
+        catalog
+            .update_culling(&p_sidecar, &external_culling, Some(2000))
+            .unwrap();
+
+        // 1. get_unchecked_embedded_xmp_paths skips p_sidecar (sidecar_mtime IS NOT NULL)
+        let mut unchecked = catalog.get_unchecked_embedded_xmp_paths(&root_str).unwrap();
+        unchecked.sort();
+        assert_eq!(unchecked, vec![p_embedded.clone(), p_plain.clone()]);
+
+        // 2. commit_embedded_xmp_batch marks checked, stores embedded_xmp with sidecar_mtime = NULL,
+        //    and NEVER overwrites p_sidecar which already has sidecar_mtime IS NOT NULL
+        let mut emb_culling = CullingState::default();
+        emb_culling.rating = 3;
+        emb_culling.tags = vec!["Rome".to_string()];
+        emb_culling.sidecar_source = Some("embedded_xmp".to_string());
+
+        let mut spoof_culling = CullingState::default();
+        spoof_culling.rating = 1;
+        spoof_culling.sidecar_source = Some("embedded_xmp".to_string());
+
+        catalog
+            .commit_embedded_xmp_batch(
+                &[p_plain.clone(), p_embedded.clone(), p_sidecar.clone()],
+                &[
+                    (p_embedded.clone(), emb_culling.clone()),
+                    (p_sidecar.clone(), spoof_culling),
+                ],
+            )
+            .unwrap();
+
+        // Now nothing is unchecked
+        assert!(catalog.get_unchecked_embedded_xmp_paths(&root_str).unwrap().is_empty());
+
+        // Verify stored states: p_embedded has embedded_xmp (rating 3, sidecar_mtime NULL),
+        // p_sidecar still has external rrdata (rating 5)!
+        let cached = catalog.get_cached_archive_files(&root_str).unwrap();
+        let f_emb = cached.files.iter().find(|f| f.path == p_embedded).unwrap();
+        assert_eq!(f_emb.culling.rating, 3);
+        assert_eq!(f_emb.culling.sidecar_source.as_deref(), Some("embedded_xmp"));
+
+        let f_sc = cached.files.iter().find(|f| f.path == p_sidecar).unwrap();
+        assert_eq!(f_sc.culling.rating, 5);
+        assert_eq!(f_sc.culling.sidecar_source.as_deref(), Some("rrdata"));
+
+        // Verify sidecar_mtime on p_embedded is still NULL
+        let emb_sm: Option<i64> = catalog
+            .conn
+            .lock()
+            .unwrap()
+            .query_row(
+                "SELECT sidecar_mtime FROM archive_files WHERE canonical_path = ?1",
+                [&p_embedded],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(emb_sm, None);
+
+        // 3. Re-upsert with unchanged size+mtime keeps embedded_xmp_checked = 1;
+        //    changed mtime resets embedded_xmp_checked back to 0!
+        catalog
+            .upsert_archive_files(
+                &root_str,
+                &[
+                    make_file(&p_plain, "plain.jpg", 1000),      // unchanged -> stays 1
+                    make_file(&p_embedded, "embedded.jpg", 1500), // changed mtime -> resets to 0
+                ],
+                &[root_str.clone()],
+            )
+            .unwrap();
+
+        let unchecked_after = catalog.get_unchecked_embedded_xmp_paths(&root_str).unwrap();
+        assert_eq!(unchecked_after, vec![p_embedded]);
+
+        let _ = fs::remove_dir_all(&temp_dir);
     }
 }

@@ -142,6 +142,15 @@ function App() {
       }
     );
 
+    const unlistenBatchPromise = listen<Array<{ path: string; culling: CullingState }>>(
+      "sidecar-batch-updated",
+      (event) => {
+        if (event.payload && event.payload.length > 0) {
+          useLibraryStore.getState().updateImageCullings(event.payload);
+        }
+      }
+    );
+
     const unlistenFilesChanged = listen<{
       added: LibraryImage[];
       removed: string[];
@@ -190,6 +199,7 @@ function App() {
 
     return () => {
       unlistenPromise.then((unlisten) => unlisten());
+      unlistenBatchPromise.then((unlisten) => unlisten());
       unlistenFilesChanged.then((unlisten) => unlisten());
       unlistenWatcherError.then((unlisten) => unlisten());
       window.removeEventListener("focus", handleWindowFocus);

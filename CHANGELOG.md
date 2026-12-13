@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added & Improved
+- **Read-Only Embedded XMP Fallback & Once-Only Catalog Indexing (#37) (`embedded_xmp.rs`, `culling.rs`, `culling_xmp.rs`, `archive_catalog.rs`, `archive_cmds.rs`, `culling_cmds.rs`, `InspectorCullingCard.tsx`, `App.tsx`):**
+  - Reads existing embedded XMP culling & editorial metadata (ratings, flags, color labels, `<dc:subject>` + `<lr:hierarchicalSubject>` fallback tags, title, description, artist, copyright, usage terms, and GPS fallback) non-destructively from JPEG (`APP1` + Extended XMP), TIFF/DNG/RAW (Tag `0x02BC`), PNG (`iTXt`), ISOBMFF (`CR3`/`HEIC`/`AVIF`/`MP4` `uuid`), and WebP (`XMP `) whenever no `.rrdata`/`.xmp` sidecar exists yet.
+  - Ignores camera-only XMP noise (`CreatorTool`, `<tiff:Orientation>`, `<photoshop:DateCreated>`), shows a clear **Embedded XMP** badge in the Inspector, and automatically carries all embedded values into the newly created sidecar on the user's first edit without ever modifying the original image file.
+  - Adds a cooperative once-only background indexing pass (`embedded_xmp_checked` in SQLite + batched `"sidecar-batch-updated"` events) so embedded ratings, colors, and keywords appear in grid badges and archive-wide filters with zero extra NAS reads on subsequent startups.
+
 ## [0.7.0] - 2026-12-12
 
 Theme, workflow, and performance release introducing a full Light Mode (`Dark` / `Light` / `System`), comma-separated bulk tag entry, optional startup persistence for the last folder/photo and library view mode, RapidRAW `.rrdata` color and explicit-rating interoperability, NAS slider-scrolling & `O(1)` viewport thumbnail reprioritization, and updated bilingual In-App Help.

@@ -696,6 +696,96 @@ pub async fn start_archive_thumbnailing(
             let _ = catalog.set_archive_indexing_status(&path_clone, true);
         }
 
+        // One-time cooperative background pass for embedded XMP on files without external sidecars.
+        // Exits in < 1 ms on subsequent startups once `embedded_xmp_checked = 1` is recorded in SQLite.
+        if !controller_clone.is_cancelled() {
+            let unchecked = catalog
+                .get_unchecked_embedded_xmp_paths(&path_clone)
+                .unwrap_or_default();
+            if !unchecked.is_empty() {
+                let is_remote =
+                    rapidready_core::metadata_resolver::is_network_or_remote_path(Path::new(&path_clone));
+                let worker_count = if is_remote { 2 } else { 4 };
+                let queue = std::sync::Mutex::new(unchecked);
+                let batch_state = std::sync::Mutex::new((
+                    Vec::<String>::new(),
+                    Vec::<(String, rapidready_core::culling::CullingState)>::new(),
+                    std::time::Instant::now(),
+                ));
+
+                let flush_batch = |force: bool| {
+                    let (checked_to_commit, found_to_commit) = {
+                        let mut guard = match batch_state.lock() {
+                            Ok(g) => g,
+                            Err(_) => return,
+                        };
+                        let should_flush = force
+                            || guard.0.len() >= 64
+                            || (!guard.0.is_empty() && guard.2.elapsed().as_millis() >= 250);
+                        if !should_flush || guard.0.is_empty() {
+                            return;
+                        }
+                        let checked = std::mem::take(&mut guard.0);
+                        let found = std::mem::take(&mut guard.1);
+                        guard.2 = std::time::Instant::now();
+                        (checked, found)
+                    };
+
+                    let _ = catalog.commit_embedded_xmp_batch(&checked_to_commit, &found_to_commit);
+                    if !found_to_commit.is_empty() {
+                        let payload: Vec<serde_json::Value> = found_to_commit
+                            .into_iter()
+                            .map(|(p, c)| serde_json::json!({ "path": p, "culling": c }))
+                            .collect();
+                        let _ = app_final.emit("sidecar-batch-updated", payload);
+                    }
+                };
+
+                std::thread::scope(|s| {
+                    for _ in 0..worker_count {
+                        s.spawn(|| loop {
+                            if controller_clone.check_pause_or_cancel() {
+                                break;
+                            }
+                            if !rapidready_core::thumbnail::wait_while_viewport_active(Some(&controller_clone)) {
+                                break;
+                            }
+
+                            let next_path = {
+                                let mut q = match queue.lock() {
+                                    Ok(g) => g,
+                                    Err(_) => break,
+                                };
+                                q.pop()
+                            };
+                            let Some(file_path) = next_path else {
+                                break;
+                            };
+
+                            let p = Path::new(&file_path);
+                            let found_culling = if !rapidready_core::culling::get_sidecar_path(p).is_file()
+                                && rapidready_core::culling::find_existing_xmp_path(p).is_none()
+                            {
+                                rapidready_core::embedded_xmp::read_embedded_xmp_culling(p)
+                            } else {
+                                None
+                            };
+
+                            if let Ok(mut guard) = batch_state.lock() {
+                                guard.0.push(file_path.clone());
+                                if let Some(c) = found_culling {
+                                    guard.1.push((file_path, c));
+                                }
+                            }
+                            flush_batch(false);
+                        });
+                    }
+                });
+
+                flush_batch(true);
+            }
+        }
+
         Ok(count)
     })
     .await
