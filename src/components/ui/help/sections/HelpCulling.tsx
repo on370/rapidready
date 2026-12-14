@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { SectionHeading, Kbd, TipBox, InfoBox, FeatureCard } from '../HelpShared';
-import { Zap, CheckCircle2, XCircle, Flag, ZoomIn, Eye, ArrowRightToLine, Maximize2, FileCode } from 'lucide-react';
+import { Zap, CheckCircle2, XCircle, Flag, ZoomIn, Eye, ArrowRightToLine, Maximize2, FileCode, Crosshair } from 'lucide-react';
 
 export function HelpCulling() {
   const { i18n } = useTranslation();
@@ -181,6 +181,89 @@ export function HelpCulling() {
           </>
         )}
       </TipBox>
+
+      {/* AF Focus Point Overlay */}
+      <div className="p-4 bg-app-card border border-app-border rounded-xl flex flex-col gap-3">
+        <h3 className="text-xs font-bold text-txt-primary uppercase tracking-wider flex items-center gap-2">
+          <Crosshair className="w-4 h-4 text-accent" />
+          {isEn ? 'AF Focus Point Overlay' : 'AF-Fokuspunkte (AF Focus Point Overlay)'}
+        </h3>
+        <p className="text-xs text-txt-secondary leading-relaxed">
+          {isEn ? (
+            <>
+              Enable the AF focus point overlay via the <strong>[ AF ]</strong> button in the toolbar, the mini toggle in the Inspector preview, the Full-Window HUD bar, or directly with <Kbd keys={['A']} /> (off by default; your preference is remembered). It scales pixel-accurately from 100% to 500% zoom and rotates instantly with live rotation (<Kbd keys={['.']} /> / <Kbd keys={[',']} />).
+            </>
+          ) : (
+            <>
+              Aktiviere das AF-Fokuspunkt-Overlay über den <strong>[ AF ]</strong>-Button in der Toolbar, den Mini-Button in der Inspektor-Vorschau, die HUD-Leiste im Vollfenster oder direkt per Taste <Kbd keys={['A']} /> (Standard: AUS, Zustand wird gespeichert). Es skaliert bei 100 %–500 % Zoom pixelgenau mit und dreht sich bei Live-Rotation (<Kbd keys={['.']} /> / <Kbd keys={[',']} />) verzögerungsfrei mit.
+            </>
+          )}
+        </p>
+
+        {/* Legend */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 pt-0.5">
+          <div className="p-2.5 bg-app-panel border border-app-border rounded-lg flex flex-col gap-1">
+            <span className="font-semibold text-xs flex items-center gap-1.5 text-red-400">
+              <span className="inline-block w-3 h-3 rounded-[2px] border-2 border-red-500 flex-shrink-0" />
+              {isEn ? 'Solid Red Frame' : 'Durchgezogener roter Rahmen'}
+            </span>
+            <p className="text-[11px] text-txt-secondary leading-relaxed">
+              {isEn
+                ? 'Confirmed / active AF point or focused eye—deliberately colored red to pair cleanly with green Focus Peaking.'
+                : 'Bestätigtes/aktives AF-Messfeld bzw. fokussiertes Auge – bewusst als Kontrast zum standardmäßig grünen Focus Peaking kombinierbar.'}
+            </p>
+          </div>
+
+          <div className="p-2.5 bg-app-panel border border-app-border rounded-lg flex flex-col gap-1">
+            <span className="font-semibold text-xs flex items-center gap-1.5 text-txt-primary">
+              <span className="inline-block w-3 h-3 rounded-[2px] border border-dashed border-txt-primary flex-shrink-0" />
+              {isEn ? 'Dashed White Frame' : 'Gestrichelter weißer Rahmen'}
+            </span>
+            <p className="text-[11px] text-txt-secondary leading-relaxed">
+              {isEn
+                ? 'Selected AF point without One-Shot focus lock (e.g. Canon AI Servo AF) as well as detected faces.'
+                : 'Angewähltes AF-Feld ohne One-Shot-Lock (z. B. Canon AI Servo AF) sowie erkannte Gesichter.'}
+            </p>
+          </div>
+
+          <div className="p-2.5 bg-app-panel border border-app-border rounded-lg flex flex-col gap-1">
+            <span className="font-semibold text-xs text-txt-primary">
+              {isEn ? 'Subtle Status Chip' : 'Dezenter Hinweis-Chip'}
+            </span>
+            <p className="text-[11px] text-txt-secondary leading-relaxed">
+              {isEn
+                ? 'In Loupe & Full-Window, displays "AF: Manual Focus (MF)" or "AF: No focus point data" for manual lenses, smartphones, or cropped/MakerNote-free exports.'
+                : 'Zeigt in Lupe & Vollfenster „AF: Manueller Fokus (MF)“ bzw. „AF: Keine Messfelddaten“ bei manuellen Objektiven, Smartphones oder beschnittenen/MakerNote-freien Exporten.'}
+            </p>
+          </div>
+        </div>
+
+        {/* Supported Cameras & RAW+JPEG Stacks */}
+        <div className="p-3 bg-app-deepest/60 border border-app-border/80 rounded-lg flex flex-col gap-1.5 text-[11px] text-txt-secondary leading-relaxed">
+          <div>
+            <strong className="text-txt-primary">
+              {isEn ? 'Supported Cameras & Formats: ' : 'Unterstützte Kameras & Formate: '}
+            </strong>
+            {isEn ? (
+              <>
+                <strong>Sony</strong> (<code>.ARW</code> &amp; camera JPEG), <strong>Canon</strong> (<code>.CR3</code> &amp; <code>.CR2</code>), <strong>Nikon</strong> (<code>.NEF</code> Z-series &amp; LiveView), <strong>Fujifilm</strong> (<code>.RAF</code> &amp; JPEG incl. face detection), <strong>OM System / Olympus</strong> (<code>.ORF</code>), <strong>Panasonic / Lumix</strong> (<code>.RW2</code>), <strong>Ricoh / Pentax</strong> (<code>.DNG</code> &amp; <code>.PEF</code> incl. GR III face/eye AF), plus <strong>XMP <code>mwg-rs:Regions</code></strong> as a universal fallback.
+              </>
+            ) : (
+              <>
+                <strong>Sony</strong> (<code>.ARW</code> &amp; Kamera-JPEG), <strong>Canon</strong> (<code>.CR3</code> &amp; <code>.CR2</code>), <strong>Nikon</strong> (<code>.NEF</code> Z-Serie &amp; LiveView), <strong>Fujifilm</strong> (<code>.RAF</code> &amp; JPEG inkl. Gesichtserkennung), <strong>OM System / Olympus</strong> (<code>.ORF</code>), <strong>Panasonic / Lumix</strong> (<code>.RW2</code>), <strong>Ricoh / Pentax</strong> (<code>.DNG</code> &amp; <code>.PEF</code> inkl. GR III Gesichts-/Augen-AF) sowie <strong>XMP <code>mwg-rs:Regions</code></strong> als universeller Fallback.
+              </>
+            )}
+          </div>
+          <div>
+            <strong className="text-txt-primary">
+              {isEn ? 'RAW+JPEG Stacks: ' : 'RAW+JPEG-Stacks: '}
+            </strong>
+            {isEn
+              ? 'For uncropped JPEG derivatives without their own MakerNotes, RapidReady automatically falls back to the parent RAW’s AF data (with an automatic aspect-ratio crop guard).'
+              : 'Bei unbeschnittenen JPEG-Derivaten ohne eigene MakerNotes fällt RapidReady automatisch auf die AF-Daten des Mutter-RAWs zurück (mit automatischem Beschnitt-Schutz bei geändertem Seitenverhältnis).'}
+          </div>
+        </div>
+      </div>
 
       {/* Sidecar Coexistence & Adobe XMP Section */}
       <div className="p-4 bg-app-card border border-app-border rounded-xl flex flex-col gap-3.5">

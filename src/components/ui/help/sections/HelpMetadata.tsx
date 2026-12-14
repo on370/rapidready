@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { SectionHeading, TipBox, InfoBox, FeatureCard, Kbd } from '../HelpShared';
-import { Tag, MapPin, Camera, FileCode, Copyright, Calendar } from 'lucide-react';
+import { Tag, MapPin, Camera, FileCode, Copyright, Calendar, FileSearch } from 'lucide-react';
 
 export function HelpMetadata() {
   const { i18n } = useTranslation();
@@ -105,6 +105,61 @@ export function HelpMetadata() {
             </>
           )}
         </FeatureCard>
+      </div>
+
+      {/* Read-Only Embedded XMP Fallback */}
+      <div className="p-4 bg-app-card border border-app-border rounded-xl flex flex-col gap-2.5">
+        <h3 className="text-xs font-bold text-txt-primary uppercase tracking-wider flex items-center gap-2">
+          <FileSearch className="w-4 h-4 text-accent" />
+          {isEn
+            ? 'Embedded XMP (Read-Only Fallback)'
+            : 'Eingebettetes XMP (Read-Only Fallback)'}
+        </h3>
+        <div className="text-xs text-txt-secondary leading-relaxed space-y-2">
+          {isEn ? (
+            <>
+              <p>
+                When a photo does not yet have its own <code>.rrdata</code> or <code>.xmp</code> sidecar, RapidReady automatically reads existing embedded XMP metadata (star ratings, picks/rejects, color labels, keywords including hierarchical Lightroom tags, title/description/creator/copyright/usage terms, and GPS) from <strong>JPEG, TIFF/DNG/RAW, PNG, CR3/HEIC/AVIF/MP4, and WebP</strong>.
+              </p>
+              <ul className="list-disc list-inside space-y-1 text-[11px]">
+                <li>
+                  <strong className="text-txt-primary">100% Non-Destructive:</strong> Original files are <strong>never</strong> modified. The Inspector transparently displays an{' '}
+                  <span className="px-1.5 py-0.5 rounded bg-violet-500/10 text-violet-400 border border-violet-500/30 font-mono text-[10px]">
+                    Embedded XMP
+                  </span>{' '}
+                  badge whenever metadata originates from the image file itself.
+                </li>
+                <li>
+                  <strong className="text-txt-primary">Seamless Carry-Over on First Edit:</strong> As soon as you change a rating, tag, or metadata field in RapidReady, all existing embedded values are carried over automatically into your new <code>.rrdata</code> / <code>.xmp</code> sidecar—leaving the original untouched.
+                </li>
+                <li>
+                  <strong className="text-txt-primary">One-Time Background Indexing:</strong> Embedded XMP is indexed once per file into the local catalog database so ratings, colors, and tags appear immediately in the Grid and archive filters (zero extra NAS reads on subsequent startups).
+                </li>
+              </ul>
+            </>
+          ) : (
+            <>
+              <p>
+                Besitzt ein Foto noch kein eigenes <code>.rrdata</code>- oder <code>.xmp</code>-Sidecar, liest RapidReady vorhandene eingebettete XMP-Daten (Sterne, Picks/Rejects, Farblabels, Schlagwörter inkl. hierarchischer Lightroom-Tags, Titel/Beschreibung/Urheber/Copyright/Lizenz sowie GPS) automatisch aus <strong>JPEG, TIFF/DNG/RAW, PNG, CR3/HEIC/AVIF/MP4 und WebP</strong> aus.
+              </p>
+              <ul className="list-disc list-inside space-y-1 text-[11px]">
+                <li>
+                  <strong className="text-txt-primary">100 % Non-Destructive:</strong> Originaldateien werden <strong>niemals</strong> verändert. Im Inspektor zeigt das Badge{' '}
+                  <span className="px-1.5 py-0.5 rounded bg-violet-500/10 text-violet-400 border border-violet-500/30 font-mono text-[10px]">
+                    Eingebettet (XMP)
+                  </span>{' '}
+                  transparent an, woher die Daten stammen.
+                </li>
+                <li>
+                  <strong className="text-txt-primary">Nahtlose Übernahme beim ersten Edit:</strong> Sobald Du im Archiv zum ersten Mal eine Bewertung, ein Tag oder ein Metadatum änderst, übernimmt RapidReady alle vorhandenen eingebetteten Werte automatisch in Dein neues <code>.rrdata</code>-/<code>.xmp</code>-Sidecar – die Originaldatei bleibt unberührt.
+                </li>
+                <li>
+                  <strong className="text-txt-primary">Einmalige Katalog-Indexierung:</strong> Im Hintergrund werden eingebettete XMP-Daten pro Datei genau einmal in die lokale Katalog-Datenbank übernommen, sodass Sterne, Farben und Schlagwörter direkt im Grid und in den Archiv-Filtern erscheinen (0 Extra-NAS-Zugriffe bei Folgestarts).
+                </li>
+              </ul>
+            </>
+          )}
+        </div>
       </div>
 
       <TipBox

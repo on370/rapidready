@@ -5,7 +5,9 @@ All notable changes to RapidReady will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.8.0] - 2026-12-14
+
+Inspection and metadata interoperability release introducing an on-demand **AF Focus Point Overlay** across all 7 major camera ecosystems (Sony, Canon, Nikon, Fujifilm, OM System/Olympus, Panasonic/Lumix, Ricoh/Pentax + XMP `mwg-rs:Regions`), **Read-Only Embedded XMP Fallback** with once-only background catalog indexing (#37), and updated bilingual In-App Help.
 
 ### Added & Improved
 - **AF Focus Point Overlay (Inspector, Loupe & Fullscreen) (`af_points.rs`, `cr3_exif.rs`, `system_cmds.rs`, `AfPointsOverlay.tsx`, `afPoints.ts`, `ZoomableImage.tsx`, `LoupeViewer.tsx`, `FullscreenViewer.tsx`, `InspectorPreviewCard.tsx`, `CullingToolbar.tsx`, `useLibraryShortcuts.ts`):**
@@ -16,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Reads existing embedded XMP culling & editorial metadata (ratings, flags, color labels, `<dc:subject>` + `<lr:hierarchicalSubject>` fallback tags, title, description, artist, copyright, usage terms, and GPS fallback) non-destructively from JPEG (`APP1` + Extended XMP), TIFF/DNG/RAW (Tag `0x02BC`), PNG (`iTXt`), ISOBMFF (`CR3`/`HEIC`/`AVIF`/`MP4` `uuid`), and WebP (`XMP `) whenever no `.rrdata`/`.xmp` sidecar exists yet.
   - Ignores camera-only XMP noise (`CreatorTool`, `<tiff:Orientation>`, `<photoshop:DateCreated>`), shows a clear **Embedded XMP** badge in the Inspector, and automatically carries all embedded values into the newly created sidecar on the user's first edit without ever modifying the original image file.
   - Adds a cooperative once-only background indexing pass (`embedded_xmp_checked` in SQLite + batched `"sidecar-batch-updated"` events) so embedded ratings, colors, and keywords appear in grid badges and archive-wide filters with zero extra NAS reads on subsequent startups.
+- **Updated Bilingual In-App Help & README (`HelpShortcuts.tsx`, `HelpCulling.tsx`, `HelpMetadata.tsx`, `HelpModal.tsx`, `README.md`):** Documented the AF Focus Point Overlay (`A` shortcut, color legend, supported cameras) and Read-Only Embedded XMP Fallback in both German and English with expanded help search keywords.
 
 ## [0.7.0] - 2026-12-12
 
