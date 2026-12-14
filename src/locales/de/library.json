@@ -22,7 +22,14 @@
     "fullyCachedTooltip": "Archiv ist vollständig im lokalen High-Speed-Cache (100% Offline-Ready, 60 FPS)",
     "cachingInProgressTooltip": "Archiv-Cache wird im Hintergrund aufgebaut...",
     "notFullyCachedTooltip": "Archiv ist noch nicht vollständig gecacht (Vorschauen werden bei Bedarf geladen)",
-    "lastImportCount": "Letzter Import ({{count}} Fotos)"
+    "lastImportCount": "Letzter Import ({{count}} Fotos)",
+    "offlineBadge": "Offline",
+    "offlineBadgeTooltip": "Archiv-Laufwerk ist aktuell nicht erreichbar (lokaler Cache aktiv)"
+  },
+  "offlineBanner": {
+    "message": "Archiv offline — Vorschauen stammen aus dem lokalen Cache. Metadaten, Vollauflösung und Änderungen sind erst nach Verbinden des Laufwerks verfügbar.",
+    "retry": "Erneut prüfen",
+    "checking": "Prüfe…"
   },
   "header": {
     "lastImport": "Letzter Import",

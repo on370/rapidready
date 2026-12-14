@@ -255,6 +255,8 @@ interface LibraryStore {
   isInitialScan: boolean;
   isFullyIndexed: boolean;
   setIsFullyIndexed: (isFully: boolean) => void;
+  isArchiveOffline: boolean;
+  checkArchiveAvailability: (targetPath?: string) => Promise<boolean>;
   scanStartTime: number | null;
   appendImageChunk: (chunk: LibraryImage[], dirs?: string[]) => void;
   addImages: (newImages: LibraryImage[], newDirs?: string[]) => void;
@@ -401,6 +403,24 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
   isInitialScan: false,
   isFullyIndexed: false,
   setIsFullyIndexed: (val) => set({ isFullyIndexed: val }),
+  isArchiveOffline: false,
+  checkArchiveAvailability: async (targetPath?: string) => {
+    const path = targetPath || get().rootPath;
+    if (!path) {
+      set({ isArchiveOffline: false });
+      return true;
+    }
+    const exists = await invoke<boolean>('check_path_exists', { path }).catch(() => false);
+    if (get().rootPath !== path) {
+      return exists;
+    }
+    const wasOffline = get().isArchiveOffline;
+    set({ isArchiveOffline: !exists });
+    if (wasOffline && exists) {
+      get().reconcileArchiveDelta(path, true);
+    }
+    return exists;
+  },
   scanStartTime: null,
   discoveredFolders: new Set<string>(),
   addDiscoveredFolders: (folders) => set((state) => {
@@ -952,6 +972,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
         scanProgress: null,
         isInitialScan: false,
         isFullyIndexed: false,
+        isArchiveOffline: false,
       });
 
       if (fallbackPath) {
@@ -1037,6 +1058,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
           } else {
             invoke('start_archive_thumbnailing', { path, scanId }).catch((err) => handleThumbnailingStartError(scanId, err));
           }
+          void get().checkArchiveAvailability(path);
           return;
         }
       } catch (e) {
@@ -1182,10 +1204,12 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
         // Phase 1 (Discovery) completed! Start Phase 2 (Background Thumbnailing)
         invoke('start_archive_thumbnailing', { path, scanId }).catch((err) => handleThumbnailingStartError(scanId, err));
       }
+      void get().checkArchiveAvailability(path);
     } catch (e) {
       if (useLibraryStore.getState().activeScanId === scanId) {
         console.error("Failed to load archive directory:", e);
         set({ isLoading: false, scanState: 'idle' });
+        void get().checkArchiveAvailability(path);
       }
     }
   },

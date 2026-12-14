@@ -203,6 +203,21 @@ pub fn is_network_or_remote_path(path: &Path) -> bool {
 
 pub use get_image_metadata as resolve_image_metadata;
 
+fn read_up_to(file: &mut File, max_bytes: usize) -> std::io::Result<Vec<u8>> {
+    let mut buf = vec![0u8; max_bytes];
+    let mut total = 0;
+    while total < max_bytes {
+        match file.read(&mut buf[total..]) {
+            Ok(0) => break,
+            Ok(n) => total += n,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    buf.truncate(total);
+    Ok(buf)
+}
+
 pub fn get_image_metadata(path: &Path) -> ImageMetadata {
     let mut meta = ImageMetadata::default();
 
@@ -227,9 +242,8 @@ pub fn get_image_metadata(path: &Path) -> ImageMetadata {
         } else if &magic16[0..2] == b"II" || &magic16[0..2] == b"MM" {
             // TIFF-based container (CR2, ARW, NEF, DNG, ORF, RW2, etc.):
             // Read via read_raw on 256 KB slice (with 2 MB fallback) to avoid reading entire multi-MB file over SMB
-            let mut header = vec![0u8; 256 * 1024];
             let _ = file.seek(SeekFrom::Start(target_offset));
-            let read_res = file.read(&mut header).ok().map(|n| { header.truncate(n); header });
+            let read_res = read_up_to(&mut file, 256 * 1024).ok();
             
             let exif_opt = read_res.and_then(|mut buf| {
                 if buf.len() < 8 { return None; }
@@ -254,10 +268,8 @@ pub fn get_image_metadata(path: &Path) -> ImageMetadata {
                 parse_slice(buf)
                     .or_else(|| {
                         // 2 MB fallback buffer
-                        let mut large_buf = vec![0u8; 2 * 1024 * 1024];
                         let _ = file.seek(SeekFrom::Start(target_offset));
-                        let n2 = file.read(&mut large_buf).ok()?;
-                        large_buf.truncate(n2);
+                        let mut large_buf = read_up_to(&mut file, 2 * 1024 * 1024).ok()?;
                         crate::thumbnail::header_parser::normalize_tiff_magic_for_exif(&mut large_buf);
                         parse_slice(large_buf)
                     })
@@ -1202,5 +1214,35 @@ mod tests {
             combine_camera_make_and_model(Some("Unknown"), Some("Unknown")),
             None
         );
+    }
+
+    #[test]
+    fn test_read_up_to() {
+        let dir = std::env::temp_dir().join(format!(
+            "rr_test_read_up_to_{}",
+            std::process::id()
+        ));
+        let _ = std::fs::create_dir_all(&dir);
+        let file_path = dir.join("sample.bin");
+        let payload: Vec<u8> = (0u8..=255).cycle().take(1024).collect();
+        std::fs::write(&file_path, &payload).unwrap();
+
+        // File smaller than max_bytes
+        {
+            let mut f = File::open(&file_path).unwrap();
+            let data = read_up_to(&mut f, 4096).unwrap();
+            assert_eq!(data.len(), 1024);
+            assert_eq!(data, payload);
+        }
+
+        // File larger than max_bytes
+        {
+            let mut f = File::open(&file_path).unwrap();
+            let data = read_up_to(&mut f, 300).unwrap();
+            assert_eq!(data.len(), 300);
+            assert_eq!(data, payload[..300]);
+        }
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

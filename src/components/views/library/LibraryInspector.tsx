@@ -22,7 +22,7 @@ export function LibraryInspector({ close }: LibraryInspectorProps) {
   const { 
     images, activeImageIndex, activeDisplayedImage,
     selectedPaths, updateImageMetadata, updateImageCullingByPath, activeFolderPath, selectedFolderPaths,
-    lastImportPaths, isViewingLastImport, rootPath 
+    lastImportPaths, isViewingLastImport, rootPath, isArchiveOffline
   } = useLibraryStore();
 
   const activeCollectionId = useCollectionsStore((s) => s.activeCollectionId);
@@ -134,7 +134,7 @@ export function LibraryInspector({ close }: LibraryInspectorProps) {
 
   // Lazy-load detailed EXIF metadata when an image is selected
   useEffect(() => {
-    if (!activeImage) return;
+    if (!activeImage || isArchiveOffline) return;
     if (activeImage.camera === undefined || activeImage.is_monochrome_preview === undefined || activeImage.exposure_bias === undefined || activeImage.original_date === undefined) {
       let isMounted = true;
       invoke<{
@@ -229,11 +229,11 @@ export function LibraryInspector({ close }: LibraryInspectorProps) {
 
       return () => { isMounted = false; };
     }
-  }, [activeImage?.path, updateImageMetadata]);
+  }, [activeImage?.path, isArchiveOffline, updateImageMetadata]);
 
   // Refresh culling state and sidecar_source when active image changes
   useEffect(() => {
-    if (!activeImage?.path) return;
+    if (!activeImage?.path || isArchiveOffline) return;
     let isMounted = true;
     invoke<import('../../../stores/libraryStore').CullingState>('get_culling_state', { path: activeImage.path })
       .then((culling) => {
@@ -246,7 +246,7 @@ export function LibraryInspector({ close }: LibraryInspectorProps) {
     return () => {
       isMounted = false;
     };
-  }, [activeImage?.path, updateImageCullingByPath]);
+  }, [activeImage?.path, isArchiveOffline, updateImageCullingByPath]);
 
   const isVideo = activeImage ? (activeImage.is_video ?? isVideoFilename(activeImage.name)) : false;
   const extension = activeImage?.name.split('.').pop()?.toUpperCase() || '';

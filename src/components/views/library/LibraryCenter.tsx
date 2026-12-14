@@ -21,7 +21,7 @@ import { useToastStore } from "../../../stores/toastStore";
 import { useDialogStore } from "../../../stores/dialogStore";
 import { useCollectionsStore, findAlbumById } from "../../../stores/collectionsStore";
 import { useSettingsStore, openInConfiguredRawDeveloper } from "../../../stores/settingsStore";
-import { FolderHeart, Download, ArrowDownAZ, X } from "lucide-react";
+import { FolderHeart, Download, ArrowDownAZ, X, WifiOff, RefreshCw } from "lucide-react";
 
 const numericCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
@@ -148,7 +148,34 @@ export function LibraryCenter({
     selectedColorFilter,
     selectedTagFilter,
     lastImportPaths, isViewingLastImport, rootPath, scanState,
+    isArchiveOffline, checkArchiveAvailability,
   } = useLibraryStore();
+
+  const [isCheckingAvailability, setIsCheckingAvailability] = useState(false);
+  const lastFocusCheckRef = useRef<number>(0);
+
+  const handleRetryAvailability = useCallback(async () => {
+    if (isCheckingAvailability) return;
+    setIsCheckingAvailability(true);
+    try {
+      await checkArchiveAvailability();
+    } finally {
+      setIsCheckingAvailability(false);
+    }
+  }, [isCheckingAvailability, checkArchiveAvailability]);
+
+  // Auto-recheck archive availability when window regains focus (throttled to 1500 ms)
+  useEffect(() => {
+    if (!rootPath) return;
+    const handleWindowFocus = () => {
+      const now = Date.now();
+      if (now - lastFocusCheckRef.current < 1500) return;
+      lastFocusCheckRef.current = now;
+      void checkArchiveAvailability();
+    };
+    window.addEventListener('focus', handleWindowFocus);
+    return () => window.removeEventListener('focus', handleWindowFocus);
+  }, [rootPath, checkArchiveAvailability]);
 
   const activeCollectionId = useCollectionsStore((s) => s.activeCollectionId);
   const collectionsTree = useCollectionsStore((s) => s.collectionsTree);
@@ -1506,6 +1533,27 @@ export function LibraryCenter({
           toggleInspector={toggleInspector}
         />
       </div>
+
+      {/* Offline Archive Warning Banner */}
+      {isArchiveOffline && rootPath && viewMode !== 'fullscreen' && (
+        <div className="bg-warning/10 border-b border-warning/25 text-warning-fg px-4 py-1.5 flex items-center justify-between gap-3 text-xs z-20 flex-shrink-0 animate-in fade-in slide-in-from-top-1 duration-150">
+          <div className="flex items-center gap-2 min-w-0">
+            <WifiOff className="w-3.5 h-3.5 text-warning flex-shrink-0" />
+            <span className="truncate font-medium">
+              {t('offlineBanner.message')}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={handleRetryAvailability}
+            disabled={isCheckingAvailability}
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-warning/15 hover:bg-warning/25 border border-warning/35 text-warning-fg transition-colors cursor-pointer flex-shrink-0 disabled:opacity-60"
+          >
+            <RefreshCw className={`w-3 h-3 ${isCheckingAvailability ? 'animate-spin' : ''}`} />
+            <span>{isCheckingAvailability ? t('offlineBanner.checking') : t('offlineBanner.retry')}</span>
+          </button>
+        </div>
+      )}
 
       {/* Active Collection Header Banner */}
       {activeCollection && viewMode !== 'fullscreen' && (

@@ -38,6 +38,7 @@ export const LoupeViewer = React.memo(function LoupeViewer({
   const lockLoupeZoom = useLibraryUIStore((s) => s.lockLoupeZoom);
   const toggleLockLoupeZoom = useLibraryUIStore((s) => s.toggleLockLoupeZoom);
   const scanState = useLibraryStore((s) => s.scanState);
+  const isArchiveOffline = useLibraryStore((s) => s.isArchiveOffline);
   const activeStackVariantIndex = useLibraryUIStore((s) => s.activeStackVariantIndex);
   const setActiveStackVariantIndex = useLibraryUIStore((s) => s.setActiveStackVariantIndex);
   const stackDefaultMaster = useSettingsStore((s) => s.stackDefaultMaster);
@@ -221,7 +222,7 @@ export const LoupeViewer = React.memo(function LoupeViewer({
 
   // Lazy-load metadata for debounced active variant if needed
   useEffect(() => {
-    if (!displayedVariant) return;
+    if (!displayedVariant || isArchiveOffline) return;
     if (displayedVariant.camera === undefined || displayedVariant.is_monochrome_preview === undefined || displayedVariant.exposure_bias === undefined || displayedVariant.original_date === undefined) {
       let isMounted = true;
       invoke<{
@@ -318,7 +319,7 @@ export const LoupeViewer = React.memo(function LoupeViewer({
         isMounted = false;
       };
     }
-  }, [displayedVariant?.path]);
+  }, [displayedVariant?.path, isArchiveOffline]);
 
   // Sync activeDisplayedImage to libraryStore for live Inspector updates
   useEffect(() => {

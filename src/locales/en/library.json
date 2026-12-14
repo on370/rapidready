@@ -22,7 +22,14 @@
     "fullyCachedTooltip": "Archive is fully cached in local high-speed storage (100% offline-ready, 60 FPS)",
     "cachingInProgressTooltip": "Archive cache is building in the background...",
     "notFullyCachedTooltip": "Archive is not fully cached yet (previews generated on demand)",
-    "lastImportCount": "Last Import ({{count}} photos)"
+    "lastImportCount": "Last Import ({{count}} photos)",
+    "offlineBadge": "Offline",
+    "offlineBadgeTooltip": "Archive drive is currently unreachable (local cache active)"
+  },
+  "offlineBanner": {
+    "message": "Archive offline — previews are served from the local cache. Metadata, full resolution, and edits require reconnecting the drive.",
+    "retry": "Retry",
+    "checking": "Checking…"
   },
   "header": {
     "lastImport": "Latest Import",

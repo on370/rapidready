@@ -378,6 +378,7 @@ export function LibraryLeftSidebar() {
   const setIsViewingLastImport = useLibraryStore((s) => s.setIsViewingLastImport);
   const isLoading = useLibraryStore((s) => s.isLoading);
   const isFullyIndexed = useLibraryStore((s) => s.isFullyIndexed);
+  const isArchiveOffline = useLibraryStore((s) => s.isArchiveOffline);
   const loadArchive = useLibraryStore((s) => s.loadArchive);
   const activeImageFolder = useLibraryStore((s) => s.activeImageFolder);
 
@@ -1627,6 +1628,15 @@ export function LibraryLeftSidebar() {
                 </span>
               </div>
               <div className="flex items-center gap-1.5 flex-shrink-0">
+                {rootPath && isArchiveOffline && (
+                  <span
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-warning/15 border border-warning/30 text-warning-fg text-[10px] font-semibold leading-none flex-shrink-0"
+                    title={t('sidebar.offlineBadgeTooltip')}
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-warning" />
+                    {t('sidebar.offlineBadge')}
+                  </span>
+                )}
                 {rootPath && (
                   <span
                     className="flex items-center"

@@ -1075,8 +1075,10 @@ fn reveal_in_file_manager_linux(paths: &[String]) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn check_path_exists(path: String) -> bool {
-    std::path::Path::new(&path).exists()
+pub async fn check_path_exists(path: String) -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(move || std::path::Path::new(&path).exists())
+        .await
+        .map_err(|e| format!("Failed to check path existence: {}", e))
 }
 
 #[tauri::command]

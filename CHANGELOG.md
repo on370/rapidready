@@ -18,7 +18,11 @@ Inspection and metadata interoperability release introducing an on-demand **AF F
   - Reads existing embedded XMP culling & editorial metadata (ratings, flags, color labels, `<dc:subject>` + `<lr:hierarchicalSubject>` fallback tags, title, description, artist, copyright, usage terms, and GPS fallback) non-destructively from JPEG (`APP1` + Extended XMP), TIFF/DNG/RAW (Tag `0x02BC`), PNG (`iTXt`), ISOBMFF (`CR3`/`HEIC`/`AVIF`/`MP4` `uuid`), and WebP (`XMP `) whenever no `.rrdata`/`.xmp` sidecar exists yet.
   - Ignores camera-only XMP noise (`CreatorTool`, `<tiff:Orientation>`, `<photoshop:DateCreated>`), shows a clear **Embedded XMP** badge in the Inspector, and automatically carries all embedded values into the newly created sidecar on the user's first edit without ever modifying the original image file.
   - Adds a cooperative once-only background indexing pass (`embedded_xmp_checked` in SQLite + batched `"sidecar-batch-updated"` events) so embedded ratings, colors, and keywords appear in grid badges and archive-wide filters with zero extra NAS reads on subsequent startups.
+- **Offline Archive Detection & Auto-Recovery (`system_cmds.rs`, `libraryStore.ts`, `LibraryCenter.tsx`, `LibraryLeftSidebar.tsx`, `LibraryInspector.tsx`, `LoupeViewer.tsx`):** Detects disconnected NAS shares or external drives via non-blocking `check_path_exists`, displays a compact theme-aware offline banner with a **Retry** button and sidebar `Offline` badge, suppresses negative EXIF caching while offline, and automatically recovers (re-syncing delta changes and loading EXIF) when the drive reconnects or the window regains focus.
 - **Updated Bilingual In-App Help & README (`HelpShortcuts.tsx`, `HelpCulling.tsx`, `HelpMetadata.tsx`, `HelpModal.tsx`, `README.md`):** Documented the AF Focus Point Overlay (`A` shortcut, color legend, supported cameras) and Read-Only Embedded XMP Fallback in both German and English with expanded help search keywords.
+
+### Fixed
+- **SMB Short-Read Fix for TIFF/RAW EXIF Headers (`metadata_resolver/mod.rs`):** Replaced single `file.read()` calls with a looped `read_up_to` helper when reading 256 KB / 2 MB TIFF/RAW header slices so short reads over SMB/NAS shares no longer yield incomplete EXIF metadata.
 
 ## [0.7.0] - 2026-12-12
 
