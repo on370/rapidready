@@ -5,6 +5,11 @@ All notable changes to RapidReady will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.1] - Unreleased
+
+### Fixed
+- **Lossless-JPEG DNG Preview Extraction (`jpeg_extract.rs`, `thumbnail/mod.rs`):** Replaced raw byte-scanning in `extract_largest_embedded_jpeg` with a structured JPEG segment parser (`parse_displayable_jpeg_at` / `is_valid_displayable_jpeg`) that skips non-displayable Lossless JPEG RAW tiles (`SOF3`, e.g., digiKam-converted `.orf` → `.dng` files) and embedded `APP1` thumbnail markers, plus automatic L1/L2 cache self-healing for previously cached invalid full-res entries.
+
 ## [0.8.0] - 2026-12-14
 
 Inspection and metadata interoperability release introducing an on-demand **AF Focus Point Overlay** across all 7 major camera ecosystems (Sony, Canon, Nikon, Fujifilm, OM System/Olympus, Panasonic/Lumix, Ricoh/Pentax + XMP `mwg-rs:Regions`), **Read-Only Embedded XMP Fallback** with once-only background catalog indexing (#37), **Offline Archive Detection & Auto-Recovery**, SMB EXIF header short-read hardening, and updated bilingual In-App Help.

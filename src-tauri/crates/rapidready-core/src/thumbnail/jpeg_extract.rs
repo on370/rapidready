@@ -104,28 +104,181 @@ pub fn inject_orientation_into_jpeg(jpeg_bytes: &[u8], orient: u16) -> Vec<u8> {
     out
 }
 
-/// Quickly parses (width, height) of a JPEG buffer from its SOF0/SOF2 marker in < 0.001 ms.
+/// Quickly parses (width, height) of a JPEG buffer from its main SOF0/SOF2 marker,
+/// skipping APPn/EXIF segments so embedded thumbnails do not shadow the main dimensions.
 pub fn parse_jpeg_dimensions(data: &[u8]) -> Option<(usize, usize)> {
     if data.len() < 10 || data[0] != 0xFF || data[1] != 0xD8 {
         return None;
     }
-    let limit = data.len().min(65536);
+    let limit = data.len().min(524288);
     let mut pos = 2;
-    while pos + 8 < limit {
-        if data[pos] == 0xFF {
-            let marker = data[pos + 1];
-            if marker == 0xC0 || marker == 0xC2 {
-                if pos + 9 <= limit {
-                    let h = ((data[pos + 5] as usize) << 8) | (data[pos + 6] as usize);
-                    let w = ((data[pos + 7] as usize) << 8) | (data[pos + 8] as usize);
-                    if w > 0 && h > 0 {
-                        return Some((w, h));
-                    }
+    while pos + 1 < limit {
+        if data[pos] != 0xFF {
+            break;
+        }
+        while pos < limit && data[pos] == 0xFF {
+            pos += 1;
+        }
+        if pos >= limit {
+            break;
+        }
+        let marker = data[pos];
+        pos += 1;
+        match marker {
+            0xD9 | 0xD8 | 0x00 | 0xDA => break,
+            0x01 | 0xD0..=0xD7 => continue,
+            0xC3 | 0xC5..=0xC7 | 0xC9..=0xCB | 0xCD..=0xCF => return None,
+            _ => {}
+        }
+        if pos + 2 > limit {
+            break;
+        }
+        let seg_len = u16::from_be_bytes([data[pos], data[pos + 1]]) as usize;
+        if seg_len < 2 || pos + seg_len > limit {
+            break;
+        }
+        if marker == 0xC0 || marker == 0xC2 {
+            if seg_len >= 8 {
+                let h = u16::from_be_bytes([data[pos + 3], data[pos + 4]]) as usize;
+                let w = u16::from_be_bytes([data[pos + 5], data[pos + 6]]) as usize;
+                if w > 0 && h > 0 {
+                    return Some((w, h));
                 }
             }
+            return None;
         }
-        pos += 1;
+        pos += seg_len;
     }
+    None
+}
+
+/// Quickly checks whether `data` starts with a valid JPEG header and contains a displayable
+/// Baseline/Progressive SOF (`SOF0`/`SOF2`) rather than a Lossless (`SOF3`) stream.
+pub fn is_valid_displayable_jpeg(data: &[u8]) -> bool {
+    if data.len() < 4 || data[0] != 0xFF || data[1] != 0xD8 || data[2] != 0xFF {
+        return false;
+    }
+    if !matches!(data[3], 0xE0..=0xEF | 0xDB | 0xC0 | 0xC2 | 0xC4 | 0xFE | 0xDD) {
+        return false;
+    }
+    parse_jpeg_dimensions(data).is_some()
+}
+
+/// Strictly walks JPEG marker segments starting at `start` (`FF D8 FF`) and returns
+/// `(width, height, end_pos)` only for complete, browser-displayable Baseline (`SOF0`) or
+/// Progressive (`SOF2`) JPEG streams. Immediately rejects Lossless/Arithmetic SOFs (`SOF3`, etc.).
+fn parse_displayable_jpeg_at(data: &[u8], start: usize) -> Option<(usize, usize, usize)> {
+    if start + 4 > data.len()
+        || data[start] != 0xFF
+        || data[start + 1] != 0xD8
+        || data[start + 2] != 0xFF
+    {
+        return None;
+    }
+    if !matches!(data[start + 3], 0xE0..=0xEF | 0xDB | 0xC0 | 0xC2 | 0xC4 | 0xFE | 0xDD) {
+        return None;
+    }
+
+    let mut pos = start + 2;
+    let mut dims: Option<(usize, usize)> = None;
+
+    while pos + 1 < data.len() {
+        if data[pos] != 0xFF {
+            return None;
+        }
+        while pos < data.len() && data[pos] == 0xFF {
+            pos += 1;
+        }
+        if pos >= data.len() {
+            return None;
+        }
+        let marker = data[pos];
+        pos += 1;
+
+        match marker {
+            // EOI or nested SOI before SOS -> invalid/truncated
+            0xD9 | 0xD8 | 0x00 => return None,
+            // Standalone markers without length
+            0x01 | 0xD0..=0xD7 => continue,
+            // Lossless / Differential / Arithmetic SOF markers -> not browser-decodable
+            0xC3 | 0xC5 | 0xC6 | 0xC7 | 0xC9 | 0xCA | 0xCB | 0xCD | 0xCE | 0xCF => return None,
+            _ => {}
+        }
+
+        if pos + 2 > data.len() {
+            return None;
+        }
+        let seg_len = u16::from_be_bytes([data[pos], data[pos + 1]]) as usize;
+        if seg_len < 2 || pos + seg_len > data.len() {
+            return None;
+        }
+
+        if marker == 0xC0 || marker == 0xC2 {
+            if seg_len < 8 {
+                return None;
+            }
+            let precision = data[pos + 2];
+            let h = u16::from_be_bytes([data[pos + 3], data[pos + 4]]) as usize;
+            let w = u16::from_be_bytes([data[pos + 5], data[pos + 6]]) as usize;
+            let num_components = data[pos + 7];
+            if precision == 8
+                && (num_components == 1 || num_components == 3)
+                && w > 0
+                && h > 0
+                && w <= 16000
+                && h <= 16000
+            {
+                let aspect = (w as f32) / (h as f32);
+                if (0.33..=3.0).contains(&aspect) {
+                    dims = Some((w, h));
+                }
+            }
+            pos += seg_len;
+        } else if marker == 0xDA {
+            let (w, h) = dims?;
+            let mut scan_pos = pos + seg_len;
+            while scan_pos + 1 < data.len() {
+                if data[scan_pos] != 0xFF {
+                    scan_pos += 1;
+                    continue;
+                }
+                let mut m_pos = scan_pos + 1;
+                while m_pos < data.len() && data[m_pos] == 0xFF {
+                    m_pos += 1;
+                }
+                if m_pos >= data.len() {
+                    return None;
+                }
+                let m = data[m_pos];
+                if m == 0x00 || (0xD0..=0xD7).contains(&m) || m == 0x01 {
+                    scan_pos = m_pos + 1;
+                    continue;
+                }
+                if m == 0xD9 {
+                    return Some((w, h, m_pos + 1));
+                }
+                // Progressive JPEG (SOF2) may contain subsequent DHT/SOS/DRI/etc. segments
+                if matches!(m, 0xC4 | 0xDA | 0xDD | 0xDB | 0xE0..=0xEF | 0xFE) {
+                    let len_pos = m_pos + 1;
+                    if len_pos + 2 > data.len() {
+                        return None;
+                    }
+                    let next_len = u16::from_be_bytes([data[len_pos], data[len_pos + 1]]) as usize;
+                    if next_len < 2 || len_pos + next_len > data.len() {
+                        return None;
+                    }
+                    scan_pos = len_pos + next_len;
+                    continue;
+                }
+                return None;
+            }
+            return None;
+        } else {
+            // Skip standard segment (APPn, DQT, DHT, DRI, COM, ...) cleanly
+            pos += seg_len;
+        }
+    }
+
     None
 }
 
@@ -147,68 +300,33 @@ pub fn extract_largest_embedded_jpeg(path: &Path, target_orient: Option<u32>) ->
 
     let pattern = [0xFF, 0xD8, 0xFF];
     let mut largest_dims = (0, 0);
-    let mut largest_info = None;
+    let mut largest_info: Option<(usize, usize, usize, usize)> = None;
 
     let mut pos = 0;
     while pos + 3 <= data.len() {
         if let Some(offset) = data[pos..].windows(3).position(|w| w == pattern) {
             let start = pos + offset;
-            let search_limit = (start + 524288).min(data.len());
-            let mut sof_pos = start + 2;
-            let mut dims = None;
-            while sof_pos + 8 < search_limit {
-                if data[sof_pos] == 0xFF && (data[sof_pos+1] == 0xC0 || data[sof_pos+1] == 0xC2) {
-                    if sof_pos + 9 < search_limit {
-                        let precision = data[sof_pos+4];
-                        let h = ((data[sof_pos+5] as usize) << 8) | (data[sof_pos+6] as usize);
-                        let w = ((data[sof_pos+7] as usize) << 8) | (data[sof_pos+8] as usize);
-                        let num_components = data[sof_pos+9];
-                        if precision == 8 && (num_components == 1 || num_components == 3) && w <= 16000 && h <= 16000 && w > 0 && h > 0 {
-                            let aspect = (w as f32) / (h as f32);
-                            if aspect >= 0.33 && aspect <= 3.0 {
-                                dims = Some((w, h));
-                                break;
-                            }
-                        }
-                    }
-                }
-                sof_pos += 1;
-            }
-
-            if let Some((w, h)) = dims {
+            if let Some((w, h, end_pos)) = parse_displayable_jpeg_at(&data, start) {
                 if w * h > largest_dims.0 * largest_dims.1 {
                     largest_dims = (w, h);
-                    largest_info = Some((start, w, h));
+                    largest_info = Some((start, end_pos, w, h));
                 }
+                pos = end_pos;
+            } else {
+                pos = start + 2;
             }
-            pos = start + 1000;
         } else {
             break;
         }
     }
 
-    let (start, w, h) = largest_info?;
+    let (start, end_pos, w, h) = largest_info?;
     // Only accept if larger than 1200x800 to ensure high-resolution sensor preview
     if w * h < 1200 * 800 {
         return None;
     }
 
-    // Find EOI marker FF D9
-    let mut end = start + 1000;
-    let mut found_end = None;
-    while end + 1 < data.len() {
-        if data[end] == 0xFF && data[end+1] == 0xD9 {
-            found_end = Some(end + 2);
-            break;
-        }
-        end += 1;
-    }
-
-    let jpeg_bytes = if let Some(end_pos) = found_end {
-        &data[start..end_pos]
-    } else {
-        &data[start..]
-    };
+    let jpeg_bytes = &data[start..end_pos];
 
     let eff_orient = target_orient.or_else(|| get_effective_orientation(path)).unwrap_or(1);
     if eff_orient == 1 && parse_header_orientation(jpeg_bytes).unwrap_or(1) == 1 {

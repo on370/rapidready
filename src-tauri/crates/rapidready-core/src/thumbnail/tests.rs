@@ -909,16 +909,18 @@ fn test_cr2_olympus_short_compression_parsing() {
     // 4. Test is_legacy_black_raw_chunk detection
     let fake_broken_chunk = vec![0u8; 7007];
     let mut fake_valid_preview = vec![0u8; 50_000];
-    fake_valid_preview[0] = 0xFF;
-    fake_valid_preview[1] = 0xD8;
-    fake_valid_preview[2] = 0xFF;
-    fake_valid_preview[3] = 0xDB;
+    // FF D8 + FF DB (4-byte empty DQT) + FF C0 (SOF0 1536x1024)
+    fake_valid_preview[0..21].copy_from_slice(&[
+        0xFF, 0xD8, 0xFF, 0xDB, 0x00, 0x04, 0x00, 0x00,
+        0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x04, 0x00, 0x06, 0x00, 0x03, 0x01, 0x11, 0x00,
+    ]);
 
     let mut fake_valid_jpg = vec![0u8; 10_000];
-    fake_valid_jpg[0] = 0xFF;
-    fake_valid_jpg[1] = 0xD8;
-    fake_valid_jpg[2] = 0xFF;
-    fake_valid_jpg[3] = 0xE0;
+    // FF D8 + FF E0 (4-byte empty APP0) + FF C0 (SOF0 1536x1024)
+    fake_valid_jpg[0..21].copy_from_slice(&[
+        0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x04, 0x00, 0x00,
+        0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x04, 0x00, 0x06, 0x00, 0x03, 0x01, 0x11, 0x00,
+    ]);
 
     let fake_corrupt_orf = vec![0xFF, 0xD8, 0xFF, 0x58, 0x01, 0x00];
     let mut fake_tiny_orf = vec![0u8; 3_000];
@@ -1149,4 +1151,116 @@ fn active_viewport_generation_increments_monotonically() {
     let g2 = get_active_viewport_generation();
     assert!(g1 > g0, "generation must increment on first update ({} -> {})", g0, g1);
     assert!(g2 > g1, "generation must increment on second update ({} -> {})", g1, g2);
+}
+
+#[test]
+fn extract_largest_embedded_jpeg_skips_lossless_sof3_and_app1_eoi() {
+    let temp_dir = std::env::temp_dir().join(format!(
+        "rr_test_lossless_sof3_{}",
+        std::process::id()
+    ));
+    let _ = std::fs::create_dir_all(&temp_dir);
+
+    // 1. Construct a synthetic Lossless JPEG (SOF3 = 0xC3) stream
+    let mut lossless_jpeg = vec![
+        0xFF, 0xD8, // SOI
+        0xFF, 0xC3, 0x00, 0x0B, 0x08, 0x0B, 0xB8, 0x0F, 0xA0, 0x03, // SOF3 4000x3000
+        0x01, 0x11, 0x00,
+        0xFF, 0xDA, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3F, 0x00, // SOS
+        0x12, 0x34, 0x56, 0x78, // dummy scan bytes
+        0xFF, 0xD9, // EOI
+    ];
+    assert!(
+        !is_valid_displayable_jpeg(&lossless_jpeg),
+        "SOF3 lossless JPEG must not be considered displayable"
+    );
+
+    // 2. Encode a real 1600x1200 Baseline JPEG (SOF0) and inject an APP1 segment with an embedded 160x120 thumbnail
+    let baseline_img = image::RgbImage::from_fn(1600, 1200, |x, y| {
+        image::Rgb([(x % 250) as u8, (y % 250) as u8, 120])
+    });
+    let mut baseline_buf = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgb8(baseline_img)
+        .write_to(&mut baseline_buf, image::ImageFormat::Jpeg)
+        .unwrap();
+    let baseline_jpeg = baseline_buf.into_inner();
+
+    let thumb_img = image::RgbImage::from_pixel(160, 120, image::Rgb([200, 100, 50]));
+    let mut thumb_buf = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgb8(thumb_img)
+        .write_to(&mut thumb_buf, image::ImageFormat::Jpeg)
+        .unwrap();
+    let thumb_jpeg = thumb_buf.into_inner();
+
+    // Build APP1 segment containing the embedded 160x120 JPEG (with its own FF D8 ... FF D9)
+    let mut app1_seg = Vec::new();
+    let app1_len = (2 + 6 + thumb_jpeg.len()) as u16;
+    app1_seg.extend_from_slice(&[0xFF, 0xE1]);
+    app1_seg.extend_from_slice(&app1_len.to_be_bytes());
+    app1_seg.extend_from_slice(b"Exif\0\0");
+    app1_seg.extend_from_slice(&thumb_jpeg);
+
+    let mut baseline_with_app1 = Vec::with_capacity(baseline_jpeg.len() + app1_seg.len());
+    baseline_with_app1.extend_from_slice(&baseline_jpeg[..2]); // FF D8
+    baseline_with_app1.extend_from_slice(&app1_seg);
+    baseline_with_app1.extend_from_slice(&baseline_jpeg[2..]);
+
+    // Combine into a synthetic .dng: [padding] [lossless SOF3] [padding] [baseline 1600x1200 w/ APP1] [trailing bytes]
+    let dng_path = temp_dir.join("synthetic_digikam.dng");
+    let mut dng_bytes = vec![0u8; 128];
+    dng_bytes.append(&mut lossless_jpeg);
+    dng_bytes.extend_from_slice(&[0xAA; 64]);
+    dng_bytes.extend_from_slice(&baseline_with_app1);
+    dng_bytes.extend_from_slice(&[0x55; 128]);
+    std::fs::write(&dng_path, &dng_bytes).unwrap();
+
+    let extracted = extract_largest_embedded_jpeg(&dng_path, Some(1))
+        .expect("must extract baseline 1600x1200 JPEG and skip SOF3");
+    assert_eq!(parse_jpeg_dimensions(&extracted), Some((1600, 1200)));
+    assert!(is_valid_displayable_jpeg(&extracted));
+    let decoded = image::load_from_memory(&extracted).expect("extracted JPEG must decode cleanly");
+    assert_eq!(decoded.width(), 1600);
+    assert_eq!(decoded.height(), 1200);
+
+    let _ = std::fs::remove_dir_all(&temp_dir);
+}
+
+#[test]
+fn extract_largest_embedded_jpeg_real_digikam_dng() {
+    let manifest_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let workspace_root = manifest_dir
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap();
+    let dng_path = workspace_root
+        .join("testdata")
+        .join("dest")
+        .join("DNG-Problem")
+        .join("DNG-not-loading.dng");
+
+    if !dng_path.exists() {
+        return;
+    }
+
+    let bytes = extract_largest_embedded_jpeg(&dng_path, None)
+        .expect("DNG-not-loading.dng must yield embedded preview JPEG");
+    assert_eq!(
+        parse_jpeg_dimensions(&bytes),
+        Some((5224, 3896)),
+        "extracted JPEG must be the 5224x3896 preview"
+    );
+    assert!(is_valid_displayable_jpeg(&bytes));
+
+    let decoded = image::load_from_memory(&bytes)
+        .expect("extracted preview JPEG from DNG-not-loading.dng must decode cleanly");
+    let rgb = decoded.to_rgb8();
+    assert!(
+        rgb.pixels().any(|p| p[0] > 10 || p[1] > 10 || p[2] > 10),
+        "decoded DNG preview must not be all-black"
+    );
 }

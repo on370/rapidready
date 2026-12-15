@@ -250,12 +250,8 @@ fn resolve_fast_metadata(
 
 #[inline]
 pub(super) fn is_legacy_black_raw_chunk(path: &Path, bytes: &[u8]) -> bool {
-    // 1. Any chunk that is not a valid JPEG stream must be invalidated immediately
-    if bytes.len() < 4 || bytes[0] != 0xFF || bytes[1] != 0xD8 || bytes[2] != 0xFF {
-        return true;
-    }
-    let m3 = bytes[3];
-    if !matches!(m3, 0xE0..=0xEF | 0xDB | 0xC0 | 0xC2 | 0xC4 | 0xFE) {
+    // 1. Any chunk that is not a valid displayable JPEG stream (e.g. Lossless SOF3) must be invalidated immediately
+    if !is_valid_displayable_jpeg(bytes) {
         return true;
     }
 
@@ -784,7 +780,9 @@ pub fn get_max_preview_jpeg_with_orient_and_hints(
         let fast_cache_key = make_l1_cache_key(path, 100, fast_orient, fast_mt);
         if let Ok(mut cache) = THUMBNAIL_CACHE.lock() {
             if let Some(cached) = cache.get(&fast_cache_key) {
-                return Ok(cached.clone());
+                if !is_legacy_black_raw_chunk(path, cached) {
+                    return Ok(cached.clone());
+                }
             }
         }
         let blake3_key = crate::chunk_cache::compute_cache_key(
@@ -796,10 +794,12 @@ pub fn get_max_preview_jpeg_with_orient_and_hints(
         );
         if let Some(chunk_cache) = crate::chunk_cache::get_global_chunk_cache() {
             if let Ok(Some(bytes)) = chunk_cache.read_thumbnail(&blake3_key, 100) {
-                if let Ok(mut cache) = THUMBNAIL_CACHE.lock() {
-                    cache.put(fast_cache_key, bytes.clone());
+                if !is_legacy_black_raw_chunk(path, &bytes) {
+                    if let Ok(mut cache) = THUMBNAIL_CACHE.lock() {
+                        cache.put(fast_cache_key, bytes.clone());
+                    }
+                    return Ok(bytes);
                 }
-                return Ok(bytes);
             }
         }
     }
@@ -826,7 +826,9 @@ pub fn get_max_preview_jpeg_with_orient_and_hints(
         let c_key = make_l1_cache_key(path, 100, target_orient, mt);
         if let Ok(mut cache) = THUMBNAIL_CACHE.lock() {
             if let Some(cached) = cache.get(&c_key) {
-                return Ok(cached.clone());
+                if !is_legacy_black_raw_chunk(path, cached) {
+                    return Ok(cached.clone());
+                }
             }
         }
         let key = if meta_res.is_ok() {
@@ -837,10 +839,12 @@ pub fn get_max_preview_jpeg_with_orient_and_hints(
         if let Some(ref k) = key {
             if let Some(chunk_cache) = crate::chunk_cache::get_global_chunk_cache() {
                 if let Ok(Some(bytes)) = chunk_cache.read_thumbnail(k, 100) {
-                    if let Ok(mut cache) = THUMBNAIL_CACHE.lock() {
-                        cache.put(c_key.clone(), bytes.clone());
+                    if !is_legacy_black_raw_chunk(path, &bytes) {
+                        if let Ok(mut cache) = THUMBNAIL_CACHE.lock() {
+                            cache.put(c_key.clone(), bytes.clone());
+                        }
+                        return Ok(bytes);
                     }
-                    return Ok(bytes);
                 }
             }
         }
