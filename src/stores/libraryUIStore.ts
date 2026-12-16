@@ -129,6 +129,20 @@ const getSavedAfPointsEnabled = (): boolean => {
   return false;
 };
 
+const getSavedInvertScrollZoom = (): boolean => {
+  try {
+    return localStorage.getItem('rapidready_invert_scroll_zoom') === 'true';
+  } catch (_) {}
+  return false;
+};
+
+const getSavedAutoAdvance = (): boolean => {
+  try {
+    return localStorage.getItem('rapidready_auto_advance') !== 'false';
+  } catch (_) {}
+  return true;
+};
+
 const getSavedLockLoupeZoom = (): boolean => {
   try {
     return localStorage.getItem('rapidready_lock_loupe_zoom') === 'true';
@@ -362,11 +376,21 @@ export const useLibraryUIStore = create<LibraryUIStore>((set) => ({
     set({ filmstripHeight: height });
   },
   
-  autoAdvance: true,
-  setAutoAdvance: (val) => set({ autoAdvance: val }),
+  autoAdvance: getSavedAutoAdvance(),
+  setAutoAdvance: (val) => {
+    try {
+      localStorage.setItem('rapidready_auto_advance', val ? 'true' : 'false');
+    } catch (_) {}
+    set({ autoAdvance: val });
+  },
   
-  invertScrollZoom: false,
-  setInvertScrollZoom: (invert) => set({ invertScrollZoom: invert }),
+  invertScrollZoom: getSavedInvertScrollZoom(),
+  setInvertScrollZoom: (invert) => {
+    try {
+      localStorage.setItem('rapidready_invert_scroll_zoom', invert ? 'true' : 'false');
+    } catch (_) {}
+    set({ invertScrollZoom: invert });
+  },
 
   focusPeakingEnabled: getSavedFocusPeakingEnabled(),
   setFocusPeakingEnabled: (enabled) => {

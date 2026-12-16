@@ -1538,8 +1538,11 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
   selectedTagFilter: null,
   setSelectedTagFilter: (tag) => set({ selectedTagFilter: tag, activeImageIndex: 0 }),
   
-  autoAdvance: true,
-  setAutoAdvance: (val) => set({ autoAdvance: val }),
+  autoAdvance: useLibraryUIStore.getState().autoAdvance,
+  setAutoAdvance: (val) => {
+    useLibraryUIStore.getState().setAutoAdvance(val);
+    set({ autoAdvance: val });
+  },
   
   updateCullingState: (index, partialState) => set((state) => {
     if (!state.images[index]) return state;
@@ -1578,7 +1581,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
     };
     return { images: newImages };
   }),
-  invertScrollZoom: false,
+  invertScrollZoom: useLibraryUIStore.getState().invertScrollZoom,
   setInvertScrollZoom: (invertScrollZoom) => {
     useLibraryUIStore.getState().setInvertScrollZoom(invertScrollZoom);
     set({ invertScrollZoom });
