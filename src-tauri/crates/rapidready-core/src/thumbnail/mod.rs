@@ -487,18 +487,35 @@ pub fn get_preview_jpeg_with_orient_and_hints(
     // Fast-path 1: Embedded JPEG preview extraction for RAW files (< 2ms)
     // Camera RAW files (CR2, CR3, NEF, ARW, DNG, RAF, RW2, ORF, PEF, X3F, etc.) contain an embedded preview.
     // For scale 0 (micro-icons) or RAW files, extract the embedded preview:
+    let mut micro_thumb_fallback: Option<Vec<u8>> = None;
     if is_raw || (is_jpeg && scale == 0) {
-        let raw_preview_bytes = extract_embedded_thumbnail(path, target_orient).or_else(|| {
-            // Universal safety net for RAW files:
-            // If the fast 256/768 KB header extraction did not find the preview
-            // (e.g. Sigma X3F FOVb container, deep Olympus ORF preview, or rare exotic RAWs),
-            // fall back to scanning for the embedded JPEG rather than failing and showing an empty black tile!
-            if is_raw {
-                extract_largest_embedded_jpeg(path, target_orient)
-            } else {
-                None
-            }
-        });
+        let raw_preview_bytes = extract_embedded_thumbnail(path, target_orient)
+            .and_then(|bytes| {
+                // Guard for DNGs/RAWs that only embed a tiny 160x120 IFD0 micro-thumbnail (e.g. Leica M240):
+                // For grid thumbnails (scale > 0), discard micro-thumbnails before checking larger embedded previews
+                // or falling back to Stage 2/3.
+                let is_micro_thumb = scale > 0
+                    && parse_jpeg_dimensions(&bytes)
+                        .map(|(w, h)| w.max(h) <= 200)
+                        .unwrap_or(false);
+                if is_micro_thumb {
+                    micro_thumb_fallback = Some(bytes);
+                    None
+                } else {
+                    Some(bytes)
+                }
+            })
+            .or_else(|| {
+                // Universal safety net for local RAW files (skipped on NAS/SMB to avoid 40 MB scans for grid thumbs):
+                // If the fast 256/768 KB header extraction only found a micro-thumbnail or nothing
+                // (e.g. Leica M240 S/W preview, Sigma X3F FOVb container, deep Olympus ORF preview),
+                // fall back to scanning for the largest embedded JPEG rather than full-sensor RAW demosaic!
+                if is_raw && !crate::metadata_resolver::is_network_or_remote_path(path) {
+                    extract_largest_embedded_jpeg(path, target_orient)
+                } else {
+                    None
+                }
+            });
 
         if let Some(fast_bytes) = raw_preview_bytes {
             // Downscale any grid thumbnail (scale < 100) whose dimensions exceed target_px (720px / 160px)
@@ -707,6 +724,11 @@ pub fn get_preview_jpeg_with_orient_and_hints(
                 record_thumbnail_cache(&cache_key, blake3_key.as_deref(), scale, &raster_bytes);
                 return Ok(raster_bytes);
             }
+            // Last-resort fallback: if Stage 2 & 3 failed, return the tiny micro-thumbnail rather than a blank tile
+            if let Some(micro_bytes) = micro_thumb_fallback {
+                record_thumbnail_cache(&cache_key, blake3_key.as_deref(), scale, &micro_bytes);
+                return Ok(micro_bytes);
+            }
             return Err(anyhow::anyhow!("thumb_rs returned an all-black or invalid thumbnail"));
         }
     };
@@ -879,16 +901,25 @@ pub fn get_max_preview_jpeg_with_orient_and_hints(
 
     // 1. Fast path: Extract largest embedded full-res JPEG directly from RAW container
     // Provides full 20-60 MP sensor resolution in < 20ms instead of QuickLook downscaling!
+    let mut small_dng_fallback: Option<Vec<u8>> = None;
     if let Some(bytes) = extract_largest_embedded_jpeg(path, explicit_orient) {
-        record_thumbnail_cache(&cache_key, blake3_key.as_deref(), 100, &bytes);
-        return Ok(bytes);
+        let is_small_dng_preview = ext == "dng"
+            && parse_jpeg_dimensions(&bytes)
+                .map(|(w, h)| w.max(h) < 1600)
+                .unwrap_or(false);
+        if is_small_dng_preview {
+            small_dng_fallback = Some(bytes);
+        } else {
+            record_thumbnail_cache(&cache_key, blake3_key.as_deref(), 100, &bytes);
+            return Ok(bytes);
+        }
     }
 
     // 2. Native macOS in-process ImageIO fast path (2560px preview for HEIC, PNG, WebP, or JPEG-less RAWs)
     #[cfg(target_os = "macos")]
     {
         let is_raw = RAW_EXTENSIONS.contains(&ext.as_str());
-        if is_raw {
+        if is_raw && small_dng_fallback.is_none() {
             if let Some(bytes) = extract_embedded_thumbnail(path, explicit_orient) {
                 if parse_jpeg_dimensions(&bytes)
                     .map(|(w, h)| w.max(h) >= 640)
@@ -900,24 +931,33 @@ pub fn get_max_preview_jpeg_with_orient_and_hints(
             }
         }
         if let Some(mut imgio_bytes) = extract_macos_imageio_thumbnail(path, 2560) {
-            let explicit_o = explicit_orient.or_else(|| crate::culling::read_sidecar(path).orientation);
-            if let Some(target_o) = explicit_o {
-                let file_orient = read_exif_orientation(path).unwrap_or(1);
-                let file_deg = orientation_to_degrees(file_orient);
-                let target_deg = orientation_to_degrees(target_o);
-                let delta_deg = (target_deg + 360 - file_deg) % 360;
-                if delta_deg != 0 {
-                    let delta_tag = match delta_deg {
-                        90 => 6,
-                        180 => 3,
-                        270 => 8,
-                        _ => 1,
-                    };
-                    imgio_bytes = inject_orientation_into_jpeg(&imgio_bytes, delta_tag);
+            let accept_imgio = if small_dng_fallback.is_some() {
+                parse_jpeg_dimensions(&imgio_bytes)
+                    .map(|(w, h)| w.max(h) >= 1600)
+                    .unwrap_or(false)
+            } else {
+                true
+            };
+            if accept_imgio {
+                let explicit_o = explicit_orient.or_else(|| crate::culling::read_sidecar(path).orientation);
+                if let Some(target_o) = explicit_o {
+                    let file_orient = read_exif_orientation(path).unwrap_or(1);
+                    let file_deg = orientation_to_degrees(file_orient);
+                    let target_deg = orientation_to_degrees(target_o);
+                    let delta_deg = (target_deg + 360 - file_deg) % 360;
+                    if delta_deg != 0 {
+                        let delta_tag = match delta_deg {
+                            90 => 6,
+                            180 => 3,
+                            270 => 8,
+                            _ => 1,
+                        };
+                        imgio_bytes = inject_orientation_into_jpeg(&imgio_bytes, delta_tag);
+                    }
                 }
+                record_thumbnail_cache(&cache_key, blake3_key.as_deref(), 100, &imgio_bytes);
+                return Ok(imgio_bytes);
             }
-            record_thumbnail_cache(&cache_key, blake3_key.as_deref(), 100, &imgio_bytes);
-            return Ok(imgio_bytes);
         }
     }
 
@@ -940,19 +980,33 @@ pub fn get_max_preview_jpeg_with_orient_and_hints(
         }
     }
     
+    let small_dng_max_dim = small_dng_fallback
+        .as_ref()
+        .and_then(|b| parse_jpeg_dimensions(b))
+        .map(|(w, h)| w.max(h))
+        .unwrap_or(0);
+
     if let Some(img) = best_thumb_img {
-        let dyn_img = image::DynamicImage::ImageRgba8(img);
-        let file_orient = read_exif_orientation(path);
-        let rotated_img = apply_effective_orientation(dyn_img, Some(target_orient), file_orient);
-        let rgb_img = rotated_img.into_rgb8();
-        
-        let mut buffer = Cursor::new(Vec::new());
-        rgb_img.write_to(&mut buffer, ImageFormat::Jpeg)
-            .context("Failed to encode JPEG")?;
+        let thumb_max_dim = img.width().max(img.height()) as usize;
+        if small_dng_fallback.is_none() || thumb_max_dim > small_dng_max_dim {
+            let dyn_img = image::DynamicImage::ImageRgba8(img);
+            let file_orient = read_exif_orientation(path);
+            let rotated_img = apply_effective_orientation(dyn_img, Some(target_orient), file_orient);
+            let rgb_img = rotated_img.into_rgb8();
             
-        let bytes = buffer.into_inner();
+            let mut buffer = Cursor::new(Vec::new());
+            rgb_img.write_to(&mut buffer, ImageFormat::Jpeg)
+                .context("Failed to encode JPEG")?;
+                
+            let bytes = buffer.into_inner();
+            record_thumbnail_cache(&cache_key, blake3_key.as_deref(), 100, &bytes);
+                
+            return Ok(bytes);
+        }
+    }
+
+    if let Some(bytes) = small_dng_fallback {
         record_thumbnail_cache(&cache_key, blake3_key.as_deref(), 100, &bytes);
-            
         return Ok(bytes);
     }
 

@@ -1264,3 +1264,68 @@ fn extract_largest_embedded_jpeg_real_digikam_dng() {
         "decoded DNG preview must not be all-black"
     );
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn leica_m240_dngs_render_sharply_in_grid_and_loupe() {
+    let manifest_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let workspace_root = manifest_dir
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap();
+    let dng_dir = workspace_root.join("testdata").join("dest").join("DNG-Problem");
+
+    let files = [
+        "Leica - M (Typ 240) - 16bit 16bit compressed (3_2).DNG",
+        "Leica - M (Typ 240) - 16bit 16bit uncompressed (3_2).DNG",
+        "RAW_LEICA_M240.DNG",
+    ];
+
+    for name in files {
+        let path = dng_dir.join(name);
+        if !path.exists() {
+            continue;
+        }
+
+        // 1. Grid thumbnail (scale = 1) must be ~720px, NOT 160x120
+        let grid_bytes = get_preview_jpeg(&path, 1)
+            .unwrap_or_else(|e| panic!("grid preview failed for {}: {}", name, e));
+        let (gw, gh) = parse_jpeg_dimensions(&grid_bytes)
+            .unwrap_or_else(|| panic!("grid JPEG dimensions missing for {}", name));
+        assert!(
+            gw.max(gh) >= 600 && gw.max(gh) <= 800,
+            "{}: expected ~720px grid thumbnail, got {}x{}",
+            name,
+            gw,
+            gh
+        );
+        image::load_from_memory(&grid_bytes)
+            .unwrap_or_else(|e| panic!("grid JPEG decode failed for {}: {}", name, e));
+
+        // 2. Loupe/Fullscreen preview (scale = 100) must be >= 2000px (~2560px), NOT 160x120 or < 1600px
+        let loupe_bytes = get_max_preview_jpeg(&path)
+            .unwrap_or_else(|e| panic!("loupe preview failed for {}: {}", name, e));
+        let (lw, lh) = parse_jpeg_dimensions(&loupe_bytes)
+            .unwrap_or_else(|| panic!("loupe JPEG dimensions missing for {}", name));
+        assert!(
+            lw.max(lh) >= 2000,
+            "{}: expected high-res loupe preview (>= 2000px), got {}x{}",
+            name,
+            lw,
+            lh
+        );
+        let decoded = image::load_from_memory(&loupe_bytes)
+            .unwrap_or_else(|e| panic!("loupe JPEG decode failed for {}: {}", name, e));
+        let rgb = decoded.to_rgb8();
+        assert!(
+            rgb.pixels().any(|p| p[0] > 10 || p[1] > 10 || p[2] > 10),
+            "{}: decoded loupe preview must not be all-black",
+            name
+        );
+    }
+}

@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.8.1] - Unreleased
 
 ### Fixed
+- **Sharp Rendering for Micro-Thumbnail DNGs (e.g. Leica M Typ 240 compressed & uncompressed) (`thumbnail/mod.rs`, `imageio_ffi.rs`):** Discards tiny `<= 200 px` `IFD0` micro-thumbnails (`160×120`) for grid previews so Stage 2 renders crisp `720 px` thumbnails, and adds a `CGImageSourceCreateImageAtIndex` full-image fallback with `max_pixel_size` downscaling on macOS when `CGImageSourceCreateThumbnailAtIndex` returns only the `160×120` thumbnail.
 - **Lossless-JPEG DNG Preview Extraction (`jpeg_extract.rs`, `thumbnail/mod.rs`):** Replaced raw byte-scanning in `extract_largest_embedded_jpeg` with a structured JPEG segment parser (`parse_displayable_jpeg_at` / `is_valid_displayable_jpeg`) that skips non-displayable Lossless JPEG RAW tiles (`SOF3`, e.g., digiKam-converted `.orf` → `.dng` files) and embedded `APP1` thumbnail markers, plus automatic L1/L2 cache self-healing for previously cached invalid full-res entries.
 
 ## [0.8.0] - 2026-12-14

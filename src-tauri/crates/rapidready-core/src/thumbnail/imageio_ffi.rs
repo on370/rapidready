@@ -16,6 +16,9 @@ pub(crate) mod imageio {
         ) -> *mut c_void;
         pub fn CGImageSourceCreateWithURL(url: *const c_void, options: *const c_void) -> *mut c_void;
         pub fn CGImageSourceCreateThumbnailAtIndex(isrc: *const c_void, index: usize, options: *const c_void) -> *mut c_void;
+        pub fn CGImageSourceCreateImageAtIndex(isrc: *const c_void, index: usize, options: *const c_void) -> *mut c_void;
+        pub fn CGImageGetWidth(image: *const c_void) -> usize;
+        pub fn CGImageGetHeight(image: *const c_void) -> usize;
         pub fn CGImageDestinationCreateWithData(data: *mut c_void, uti: *const c_void, count: usize, options: *const c_void) -> *mut c_void;
         pub fn CGImageDestinationAddImage(dest: *mut c_void, image: *const c_void, properties: *const c_void);
         pub fn CGImageDestinationFinalize(dest: *mut c_void) -> bool;
@@ -220,7 +223,34 @@ pub(crate) mod imageio {
                 &kCFTypeDictionaryValueCallBacks,
             );
 
-            let cg_image = CGImageSourceCreateThumbnailAtIndex(isrc, 0, thumb_options);
+            let mut cg_image = CGImageSourceCreateThumbnailAtIndex(isrc, 0, thumb_options);
+            let mut used_full_image_fallback = false;
+            let mut full_dims = (0usize, 0usize);
+
+            let cur_max_dim = if cg_image.is_null() {
+                0
+            } else {
+                CGImageGetWidth(cg_image).max(CGImageGetHeight(cg_image))
+            };
+            let is_too_small = cur_max_dim <= 200 && max_pixel_size > 200;
+
+            if is_too_small {
+                let full_img = CGImageSourceCreateImageAtIndex(isrc, 0, std::ptr::null());
+                if !full_img.is_null() {
+                    let fw = CGImageGetWidth(full_img);
+                    let fh = CGImageGetHeight(full_img);
+                    if fw.max(fh) > 200 {
+                        if !cg_image.is_null() {
+                            CGImageRelease(cg_image);
+                        }
+                        cg_image = full_img;
+                        used_full_image_fallback = true;
+                        full_dims = (fw, fh);
+                    } else {
+                        CGImageRelease(full_img);
+                    }
+                }
+            }
 
             if !cf_size.is_null() {
                 CFRelease(cf_size);
@@ -259,7 +289,7 @@ pub(crate) mod imageio {
 
             let len = CFDataGetLength(mutable_data) as usize;
             let ptr = CFDataGetBytePtr(mutable_data);
-            let result = if !ptr.is_null() && len > 0 {
+            let mut result = if !ptr.is_null() && len > 0 {
                 let slice = std::slice::from_raw_parts(ptr, len);
                 Some(slice.to_vec())
             } else {
@@ -267,6 +297,23 @@ pub(crate) mod imageio {
             };
 
             CFRelease(mutable_data);
+
+            if used_full_image_fallback {
+                if let Some(bytes) = result.take() {
+                    let scaled = if full_dims.0.max(full_dims.1) > max_pixel_size as usize {
+                        extract_thumbnail_from_data(&bytes, max_pixel_size).unwrap_or(bytes)
+                    } else {
+                        bytes
+                    };
+                    let final_bytes = if let Some(o) = crate::thumbnail::read_exif_orientation(path).filter(|&o| o != 1) {
+                        crate::thumbnail::inject_orientation_into_jpeg(&scaled, o as u16)
+                    } else {
+                        scaled
+                    };
+                    result = Some(final_bytes);
+                }
+            }
+
             result
         }
     }
