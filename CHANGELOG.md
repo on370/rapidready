@@ -5,7 +5,9 @@ All notable changes to RapidReady will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.8.1] - Unreleased
+## [0.8.1] - 2026-12-16
+
+Patch release fixing black previews on Lossless-JPEG DNGs (e.g., digiKam `.orf` → `.dng`), pixelated thumbnails/Loupe previews on micro-thumbnail DNGs (e.g., Leica M Typ 240 compressed & uncompressed), and persistence of `invertScrollZoom` & `autoAdvance` preferences.
 
 ### Fixed
 - **Persistent `invertScrollZoom` & `autoAdvance` Preferences (`libraryUIStore.ts`, `libraryStore.ts`):** Persisted *Invert Scroll Wheel for Zoom* and *Auto-Advance* in `localStorage` and synchronized both stores so user preferences survive app restarts and updates.
