@@ -15,6 +15,12 @@ interface ZoomableImageProps {
   imagePath?: string;
   fallbackRawPath?: string;
   cullingOrientation?: number | null;
+  externalScale?: number;
+  onScaleChange?: (nextScale: number) => void;
+  externalAnchor?: { relX: number; relY: number; version: number };
+  onAnchorChange?: (anchor: { relX: number; relY: number }) => void;
+  disableKeyboardShortcuts?: boolean;
+  hideMinimap?: boolean;
 }
 
 export function ZoomableImage({
@@ -26,9 +32,34 @@ export function ZoomableImage({
   imagePath,
   fallbackRawPath,
   cullingOrientation,
+  externalScale,
+  onScaleChange,
+  externalAnchor,
+  onAnchorChange,
+  disableKeyboardShortcuts = false,
+  hideMinimap = false,
 }: ZoomableImageProps) {
   const { t } = useTranslation('library');
-  const { invertScrollZoom, loupeScale, setLoupeScale } = useLibraryUIStore();
+  const { invertScrollZoom, loupeScale: storeLoupeScale, setLoupeScale: storeSetLoupeScale } = useLibraryUIStore();
+  const isExternallyControlled = externalScale !== undefined;
+  const effectiveLoupeScale = isExternallyControlled ? externalScale : storeLoupeScale;
+
+  const onScaleChangeRef = useRef(onScaleChange);
+  onScaleChangeRef.current = onScaleChange;
+  const onAnchorChangeRef = useRef(onAnchorChange);
+  onAnchorChangeRef.current = onAnchorChange;
+
+  const setEffectiveScale = useCallback(
+    (next: number) => {
+      if (onScaleChangeRef.current) {
+        onScaleChangeRef.current(next);
+      } else {
+        storeSetLoupeScale(next);
+      }
+    },
+    [storeSetLoupeScale]
+  );
+
   const [currentSrc, setCurrentSrc] = useState(previewSrc || src);
   const [loadFailed, setLoadFailed] = useState(false);
   const [position, setPosition] = useState({ x: 0, y: 0 });
@@ -38,12 +69,13 @@ export function ZoomableImage({
   const zoomTransitionTimeoutRef = useRef<number | null>(null);
   const prevResetKeyRef = useRef<string | undefined>(resetZoomKey ?? src);
   const zoomAnchorRef = useRef<{ relX: number; relY: number }>({ relX: 0, relY: 0 });
+  const lastExternalAnchorVersionRef = useRef<number>(-1);
 
   const isVideo = isVideoFilename(alt) || ['wmv', 'flv'].includes(alt.split('.').pop()?.toLowerCase() || '');
   const extension = (alt.split('.').pop() || 'VIDEO').toUpperCase();
   
-  const isZoomed = loupeScale > 0;
-  const scale = loupeScale > 0 ? loupeScale : 1;
+  const isZoomed = effectiveLoupeScale > 0;
+  const scale = effectiveLoupeScale > 0 ? effectiveLoupeScale : 1;
 
   const containerRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
@@ -70,8 +102,8 @@ export function ZoomableImage({
     const currentKey = resetZoomKey ?? src;
     if (currentKey !== prevResetKeyRef.current) {
       prevResetKeyRef.current = currentKey;
-      if (!useLibraryUIStore.getState().lockLoupeZoom) {
-        setLoupeScale(0);
+      if (!isExternallyControlled && !useLibraryUIStore.getState().lockLoupeZoom) {
+        storeSetLoupeScale(0);
         setPosition({ x: 0, y: 0 });
         zoomAnchorRef.current = { relX: 0, relY: 0 };
       }
@@ -106,7 +138,7 @@ export function ZoomableImage({
       img.onerror = null;
       img.src = '';
     };
-  }, [src, previewSrc, resetZoomKey, setLoupeScale]);
+  }, [src, previewSrc, resetZoomKey, isExternallyControlled, storeSetLoupeScale]);
 
   // Check if current visible image failed on mount / src change
   useEffect(() => {
@@ -115,7 +147,7 @@ export function ZoomableImage({
     }
   }, [currentSrc, src]);
 
-  const clampAndSetPosition = useCallback((x: number, y: number, currentScale = scale, updateAnchor = true) => {
+  const clampAndSetPosition = useCallback((x: number, y: number, currentScale = scale, updateAnchor = true, notifyAnchor = false) => {
     if (!containerRef.current || !imageRef.current) return;
     const contRect = containerRef.current.getBoundingClientRect();
     
@@ -129,10 +161,14 @@ export function ZoomableImage({
     const clampedY = Math.max(-maxTy, Math.min(maxTy, y));
 
     if (updateAnchor && imgW > 0 && imgH > 0) {
-      zoomAnchorRef.current = {
+      const nextAnchor = {
         relX: -clampedX / imgW,
         relY: -clampedY / imgH,
       };
+      zoomAnchorRef.current = nextAnchor;
+      if (notifyAnchor && onAnchorChangeRef.current) {
+        onAnchorChangeRef.current(nextAnchor);
+      }
     }
 
     setPosition({
@@ -141,24 +177,43 @@ export function ZoomableImage({
     });
   }, [scale]);
 
-  // Keep position clamped when loupeScale changes externally
+  // Keep position clamped when effectiveLoupeScale changes externally
   useEffect(() => {
-    if (loupeScale <= 0) {
+    if (effectiveLoupeScale <= 0) {
       setPosition({ x: 0, y: 0 });
       zoomAnchorRef.current = { relX: 0, relY: 0 };
     } else if (imageRef.current && imageRef.current.naturalWidth > 0 && imageRef.current.naturalHeight > 0) {
       const natW = imageRef.current.naturalWidth;
       const natH = imageRef.current.naturalHeight;
       clampAndSetPosition(
-        -zoomAnchorRef.current.relX * natW * loupeScale,
-        -zoomAnchorRef.current.relY * natH * loupeScale,
-        loupeScale,
+        -zoomAnchorRef.current.relX * natW * effectiveLoupeScale,
+        -zoomAnchorRef.current.relY * natH * effectiveLoupeScale,
+        effectiveLoupeScale,
         false
       );
     } else {
-      clampAndSetPosition(position.x, position.y, loupeScale, false);
+      clampAndSetPosition(position.x, position.y, effectiveLoupeScale, false);
     }
-  }, [loupeScale, clampAndSetPosition]);
+  }, [effectiveLoupeScale, clampAndSetPosition]);
+
+  // Sync position immediately when externalAnchor version changes (e.g. Compare View sync pan)
+  useEffect(() => {
+    if (!externalAnchor) return;
+    if (externalAnchor.version === lastExternalAnchorVersionRef.current) return;
+    lastExternalAnchorVersionRef.current = externalAnchor.version;
+    zoomAnchorRef.current = { relX: externalAnchor.relX, relY: externalAnchor.relY };
+    if (effectiveLoupeScale > 0 && imageRef.current && imageRef.current.naturalWidth > 0 && imageRef.current.naturalHeight > 0) {
+      setIsZoomTransitioning(false);
+      const natW = imageRef.current.naturalWidth;
+      const natH = imageRef.current.naturalHeight;
+      clampAndSetPosition(
+        -externalAnchor.relX * natW * effectiveLoupeScale,
+        -externalAnchor.relY * natH * effectiveLoupeScale,
+        effectiveLoupeScale,
+        false
+      );
+    }
+  }, [externalAnchor, effectiveLoupeScale, clampAndSetPosition]);
 
   const getFitScale = useCallback(() => {
     if (!containerRef.current || !imageRef.current) return 0.25;
@@ -173,23 +228,24 @@ export function ZoomableImage({
 
   const performZoomIn = useCallback((factor = 1.2) => {
     const fitScale = getFitScale();
-    const base = loupeScale <= 0 ? (fitScale >= 1 ? 1 : fitScale) : loupeScale;
+    const base = effectiveLoupeScale <= 0 ? (fitScale >= 1 ? 1 : fitScale) : effectiveLoupeScale;
     const next = Math.min(5, Math.round(base * factor * 1000) / 1000);
-    setLoupeScale(next);
-  }, [loupeScale, getFitScale, setLoupeScale]);
+    setEffectiveScale(next);
+  }, [effectiveLoupeScale, getFitScale, setEffectiveScale]);
 
   const performZoomOut = useCallback((factor = 1.2) => {
-    if (loupeScale <= 0) return;
+    if (effectiveLoupeScale <= 0) return;
     const fitScale = getFitScale();
-    const next = Math.round((loupeScale / factor) * 1000) / 1000;
+    const next = Math.round((effectiveLoupeScale / factor) * 1000) / 1000;
     if (next <= fitScale * 1.05) {
-      setLoupeScale(0);
+      setEffectiveScale(0);
       setPosition({ x: 0, y: 0 });
       zoomAnchorRef.current = { relX: 0, relY: 0 };
+      onAnchorChangeRef.current?.({ relX: 0, relY: 0 });
     } else {
-      setLoupeScale(next);
+      setEffectiveScale(next);
     }
-  }, [loupeScale, getFitScale, setLoupeScale]);
+  }, [effectiveLoupeScale, getFitScale, setEffectiveScale]);
 
   const toggleZoom = useCallback((e?: ReactMouseEvent) => {
     setIsZoomTransitioning(true);
@@ -202,12 +258,13 @@ export function ZoomableImage({
     }, 250);
 
     if (isZoomed) {
-      setLoupeScale(0);
+      setEffectiveScale(0);
       setPosition({ x: 0, y: 0 });
       zoomAnchorRef.current = { relX: 0, relY: 0 };
+      onAnchorChangeRef.current?.({ relX: 0, relY: 0 });
     } else {
       lastZoomInAtRef.current = performance.now();
-      setLoupeScale(1); // 1 is 100% native resolution
+      setEffectiveScale(1); // 1 is 100% native resolution
       if (e && imageRef.current && imageRef.current.naturalWidth > 0 && imageRef.current.naturalHeight > 0) {
         const imgRect = imageRef.current.getBoundingClientRect();
         const natW = imageRef.current.naturalWidth;
@@ -220,15 +277,18 @@ export function ZoomableImage({
         const relX = drawnW > 0 ? Math.max(-0.5, Math.min(0.5, clickX / drawnW)) : 0;
         const relY = drawnH > 0 ? Math.max(-0.5, Math.min(0.5, clickY / drawnH)) : 0;
         zoomAnchorRef.current = { relX, relY };
+        onAnchorChangeRef.current?.({ relX, relY });
         clampAndSetPosition(-relX * natW * 1, -relY * natH * 1, 1, false);
       } else {
         setPosition({ x: 0, y: 0 });
         zoomAnchorRef.current = { relX: 0, relY: 0 };
+        onAnchorChangeRef.current?.({ relX: 0, relY: 0 });
       }
     }
-  }, [isZoomed, setLoupeScale, clampAndSetPosition]);
+  }, [isZoomed, setEffectiveScale, clampAndSetPosition]);
 
   useEffect(() => {
+    if (disableKeyboardShortcuts) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (document.activeElement?.tagName === 'INPUT') return;
       if (e.key === 'z' || e.key === 'Z') {
@@ -246,7 +306,7 @@ export function ZoomableImage({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [toggleZoom, performZoomIn, performZoomOut]);
+  }, [disableKeyboardShortcuts, toggleZoom, performZoomIn, performZoomOut]);
 
   const onMouseDown = (e: ReactMouseEvent) => {
     if (e.button !== 0) return;
@@ -297,7 +357,7 @@ export function ZoomableImage({
     const maxTx = Math.max(0, (imgW - contRect.width) / 2);
     const maxTy = Math.max(0, (imgH - contRect.height) / 2);
 
-    clampAndSetPosition((0.5 - px) * maxTx * 2, (0.5 - py) * maxTy * 2, scale, true);
+    clampAndSetPosition((0.5 - px) * maxTx * 2, (0.5 - py) * maxTy * 2, scale, true, true);
   }, [scale, clampAndSetPosition]);
 
   const onMinimapMouseDown = (e: ReactMouseEvent) => {
@@ -330,7 +390,10 @@ export function ZoomableImage({
         }
         clampAndSetPosition(
           e.clientX - startDragPos.current.x,
-          e.clientY - startDragPos.current.y
+          e.clientY - startDragPos.current.y,
+          scale,
+          true,
+          true
         );
       }
     };
@@ -411,7 +474,7 @@ export function ZoomableImage({
       onWheel={onWheel}
       onContextMenu={onContextMenu}
     >
-      {isZoomed && !(loadFailed && isVideo) && (
+      {isZoomed && !hideMinimap && !(loadFailed && isVideo) && (
         <div 
           ref={minimapRef}
           onMouseDown={onMinimapMouseDown}
@@ -466,7 +529,7 @@ export function ZoomableImage({
             crossOrigin="anonymous"
             onLoad={() => {
               setLoadFailed(false);
-              if (loupeScale > 0 && imageRef.current && imageRef.current.naturalWidth > 0 && imageRef.current.naturalHeight > 0) {
+              if (effectiveLoupeScale > 0 && imageRef.current && imageRef.current.naturalWidth > 0 && imageRef.current.naturalHeight > 0) {
                 const natW = imageRef.current.naturalWidth;
                 const natH = imageRef.current.naturalHeight;
                 clampAndSetPosition(
@@ -499,7 +562,7 @@ export function ZoomableImage({
           <FocusPeakingOverlay
             imageRef={imageRef}
             containerRef={containerRef}
-            triggerUpdate={{ position, currentSrc }}
+            triggerUpdate={{ position, currentSrc, scale: effectiveLoupeScale }}
           />
           <AfPointsOverlay
             imageRef={imageRef}
@@ -508,7 +571,7 @@ export function ZoomableImage({
             fallbackRawPath={fallbackRawPath}
             cullingOrientation={cullingOrientation}
             isVideo={isVideo}
-            triggerUpdate={{ position, currentSrc, loupeScale }}
+            triggerUpdate={{ position, currentSrc, scale: effectiveLoupeScale }}
           />
         </>
       )}

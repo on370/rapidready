@@ -12,8 +12,8 @@ interface UseLibraryShortcutsProps {
   activeImageIndex: number;
   displayedImages: LibraryImage[];
   numColumns?: number;
-  viewMode: 'grid' | 'loupe' | 'fullscreen';
-  setViewMode: (mode: 'grid' | 'loupe' | 'fullscreen') => void;
+  viewMode: 'grid' | 'loupe' | 'compare' | 'fullscreen';
+  setViewMode: (mode: 'grid' | 'loupe' | 'compare' | 'fullscreen') => void;
   setActiveImageIndex: (index: number) => void;
   setSelectedPaths: (paths: Set<string>) => void;
   selectAll: (displayedImages: LibraryImage[]) => void;
@@ -210,10 +210,12 @@ export function useLibraryShortcuts({
       }
 
       if (e.key === 'ArrowRight' || e.key === 'j') {
+        if (viewMode === 'compare' && e.key === 'ArrowRight') return;
         e.preventDefault();
         if (displayedImages.length === 0) return;
         moveTo(Math.min(displayedImages.length - 1, activeImageIndex + 1), e.shiftKey);
       } else if (e.key === 'ArrowLeft' || e.key === 'k') {
+        if (viewMode === 'compare' && e.key === 'ArrowLeft') return;
         e.preventDefault();
         if (displayedImages.length === 0) return;
         moveTo(Math.max(0, activeImageIndex - 1), e.shiftKey);
@@ -287,6 +289,13 @@ export function useLibraryShortcuts({
             setViewMode('loupe');
             e.preventDefault();
             break;
+          case 'c':
+          case 'C':
+            if (displayedImages.length > 0) {
+              setViewMode('compare');
+              e.preventDefault();
+            }
+            break;
           case 'g':
           case 'G':
             setViewMode('grid');
@@ -296,6 +305,9 @@ export function useLibraryShortcuts({
             e.preventDefault();
             if (viewMode === 'fullscreen') {
               useLibraryUIStore.getState().exitFullscreen();
+            } else if (viewMode === 'compare') {
+              const prev = useLibraryUIStore.getState().previousViewMode;
+              setViewMode(prev && prev !== 'compare' ? prev : 'grid');
             } else if (viewMode === 'loupe') {
               setViewMode('grid');
             } else {

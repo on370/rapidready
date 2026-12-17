@@ -3,7 +3,7 @@ import {
   LayoutGrid, PanelRight, ArrowRightToLine, Star, Trash2, Check,
   Rocket, FolderOpen, ZoomIn, ZoomOut, RotateCw, RotateCcw,
   SquareArrowOutUpRight, CircleSlash, Tag, ChevronDown, X, ScanEye, Crosshair,
-  Maximize2,
+  Maximize2, Columns2,
   GalleryThumbnails,
   ArrowDownAZ, Calendar, HardDrive, ArrowUpNarrowWide, ArrowDownWideNarrow,
   Layers, FolderTree
@@ -287,6 +287,15 @@ export const CullingToolbar = React.memo(function CullingToolbar({
             >
               <GalleryThumbnails className="w-3.5 h-3.5" />
               <span>{t('toolbar.viewLoupe', 'Lupe')}</span>
+            </button>
+            <button
+              className={`px-2.5 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5 transition-all duration-150 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${viewMode === 'compare' ? 'bg-accent/15 text-accent' : 'text-txt-tertiary hover:text-txt-secondary'}`}
+              onClick={() => setViewMode('compare')}
+              disabled={displayedImages.length === 0}
+              title={t('toolbar.viewCompareTooltip', 'Vergleichsansicht (C)')}
+            >
+              <Columns2 className="w-3.5 h-3.5" />
+              <span>{t('toolbar.viewCompare', 'Vergleich')}</span>
             </button>
             <button
               className={`px-2.5 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5 transition-all duration-150 cursor-pointer ${viewMode === 'fullscreen' ? 'bg-accent/15 text-accent' : 'text-txt-tertiary hover:text-txt-secondary'}`}

@@ -27,6 +27,10 @@
       "title": "Invert scroll wheel for zoom",
       "desc": "Reverse the direction of the scroll wheel when zooming in Loupe view"
     },
+    "comparePinFirst": {
+      "title": "Compare View: Pin first photo as reference",
+      "desc": "Keeps the left reference photo fixed so arrow keys cycle through candidates on the right. Can also be toggled directly in Compare View."
+    },
     "startupView": {
       "title": "Always start in Import Mode",
       "desc": "Opens the app in Import Mode rather than Library upon startup"

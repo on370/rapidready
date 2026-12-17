@@ -27,6 +27,10 @@
       "title": "Scrollrad für Zoom umkehren",
       "desc": "Kehrt die Richtung des Scrollrads beim Zoomen in der Loupe-Ansicht um"
     },
+    "comparePinFirst": {
+      "title": "Vergleichsansicht: Erstes Foto als Referenz fixieren",
+      "desc": "Hält das linke Referenzfoto fest, sodass Pfeiltasten rechts durch die Kandidaten blättern. Auch direkt in der Vergleichsansicht umschaltbar."
+    },
     "startupView": {
       "title": "Immer im Import-Modus starten",
       "desc": "Öffnet beim App-Start die Import-Ansicht anstelle der Bibliothek"

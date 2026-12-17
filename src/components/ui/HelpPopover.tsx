@@ -5,7 +5,7 @@ import { modSymbol, shiftSymbol, revealLabel } from '../../utils/platform';
 import { useSettingsStore, getRawDeveloperDisplayName } from '../../stores/settingsStore';
 
 interface HelpPopoverProps {
-  viewMode: 'grid' | 'loupe' | 'fullscreen';
+  viewMode: 'grid' | 'loupe' | 'compare' | 'fullscreen';
 }
 
 export function HelpPopover({ viewMode }: HelpPopoverProps) {
@@ -117,6 +117,10 @@ export function HelpPopover({ viewMode }: HelpPopoverProps) {
                   <span className="font-mono bg-app-deepest border border-app-border px-1.5 py-0.5 rounded text-txt-primary">F</span>
                 </div>
                 <div className="flex justify-between items-center text-xs">
+                  <span className="text-txt-secondary">{t('shortcuts.actions.compare', isEn ? 'Compare View' : 'Vergleichsansicht')}</span>
+                  <span className="font-mono bg-app-deepest border border-app-border px-1.5 py-0.5 rounded text-txt-primary">C</span>
+                </div>
+                <div className="flex justify-between items-center text-xs">
                   <span className="text-txt-secondary">{t('shortcuts.actions.grid')}</span>
                   <span className="font-mono bg-app-deepest border border-app-border px-1.5 py-0.5 rounded text-txt-primary">G / Esc</span>
                 </div>
@@ -197,6 +201,10 @@ export function HelpPopover({ viewMode }: HelpPopoverProps) {
                 <div className="flex justify-between items-center text-xs">
                   <span className="text-txt-secondary">{t('shortcuts.actions.fullscreenSlideshow', 'Vollfenster & Diashow')}</span>
                   <span className="font-mono bg-app-deepest border border-app-border px-1.5 py-0.5 rounded text-txt-primary">F</span>
+                </div>
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-txt-secondary">{t('shortcuts.actions.compare', isEn ? 'Compare View' : 'Vergleichsansicht')}</span>
+                  <span className="font-mono bg-app-deepest border border-app-border px-1.5 py-0.5 rounded text-txt-primary">C</span>
                 </div>
                 <div className="flex justify-between items-center text-xs">
                   <span className="text-txt-secondary">{t('shortcuts.actions.deselectOrAllPhotos', 'Gesamtes Archiv / Deselect')}</span>

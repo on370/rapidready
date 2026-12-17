@@ -31,6 +31,21 @@
     "retry": "Retry",
     "checking": "Checking…"
   },
+  "compare": {
+    "layout2Tooltip": "2 photos side by side (1×2)",
+    "layout4Tooltip": "4 photos in a grid (2×2)",
+    "syncZoom": "Sync Zoom",
+    "syncZoomTooltip": "Synchronize zoom and pan across all comparison panes",
+    "zoomFit": "Fit",
+    "resetFitTooltip": "Reset zoom to Fit",
+    "pinFirst": "Pin",
+    "pinFirstTooltip": "Keep the left photo fixed as reference (arrow keys cycle right)",
+    "pinnedBadge": "Ref",
+    "pinnedBadgeTooltip": "Pinned reference photo",
+    "swap": "Swap",
+    "swapTooltip": "Swap focused photo with left reference photo",
+    "singleImageHint": "There is only 1 photo in this view. Select a folder with multiple photos to compare."
+  },
   "header": {
     "lastImport": "Latest Import",
     "allImages": "All Images",
@@ -49,6 +64,8 @@
     "viewGridTooltip": "Grid View (G)",
     "viewLoupe": "Loupe",
     "viewLoupeTooltip": "Loupe View (E)",
+    "viewCompare": "Compare",
+    "viewCompareTooltip": "Compare View (C)",
     "viewFullWindow": "Full Window",
     "viewFullWindowTooltip": "Full Window & Slideshow (F)",
     "viewFullscreen": "Full Window",

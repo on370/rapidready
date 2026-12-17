@@ -90,7 +90,7 @@ function EditableItem({
 export function SettingsView({ isActive = true }: { isActive?: boolean }) {
   const { t, i18n } = useTranslation('settings');
   const { t: tOnboarding } = useTranslation('onboarding');
-  const { invertScrollZoom, setInvertScrollZoom } = useLibraryUIStore();
+  const { invertScrollZoom, setInvertScrollZoom, comparePinFirst, setComparePinFirst } = useLibraryUIStore();
   const {
     /* Unconnected/dummy toggles hidden for MVP:
     autoDetect, setAutoDetect,
@@ -443,6 +443,17 @@ export function SettingsView({ isActive = true }: { isActive?: boolean }) {
                 <p className="text-xs text-txt-tertiary">{t('general.invertScrollZoom.desc')}</p>
               </div>
               <div className={`toggle-track ${invertScrollZoom ? 'on' : ''}`} onClick={() => setInvertScrollZoom(!invertScrollZoom)}>
+                <div className="toggle-knob"></div>
+              </div>
+            </div>
+
+            {/* Compare View: Pin first photo as reference */}
+            <div className="px-5 py-4 flex items-center justify-between">
+              <div>
+                <p className="text-sm text-txt-primary">{t('general.comparePinFirst.title')}</p>
+                <p className="text-xs text-txt-tertiary">{t('general.comparePinFirst.desc')}</p>
+              </div>
+              <div className={`toggle-track ${comparePinFirst ? 'on' : ''}`} onClick={() => setComparePinFirst(!comparePinFirst)}>
                 <div className="toggle-knob"></div>
               </div>
             </div>

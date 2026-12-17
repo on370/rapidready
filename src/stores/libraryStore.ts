@@ -227,8 +227,8 @@ interface LibraryStore {
   ) => void;
   updateImageCullings: (items: Array<{ path: string; culling: CullingState }>) => void;
   
-  viewMode: 'grid' | 'loupe' | 'fullscreen';
-  setViewMode: (mode: 'grid' | 'loupe' | 'fullscreen') => void;
+  viewMode: 'grid' | 'loupe' | 'compare' | 'fullscreen';
+  setViewMode: (mode: 'grid' | 'loupe' | 'compare' | 'fullscreen') => void;
   
   filterMode: string;
   setFilterMode: (mode: string) => void;

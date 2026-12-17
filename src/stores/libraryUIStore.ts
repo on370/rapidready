@@ -13,12 +13,21 @@ const resetOsFullscreenIfActive = async () => {
 };
 
 interface LibraryUIStore {
-  viewMode: 'grid' | 'loupe' | 'fullscreen';
-  previousViewMode: 'grid' | 'loupe';
-  setViewMode: (mode: 'grid' | 'loupe' | 'fullscreen') => void;
+  viewMode: 'grid' | 'loupe' | 'compare' | 'fullscreen';
+  previousViewMode: 'grid' | 'loupe' | 'compare';
+  setViewMode: (mode: 'grid' | 'loupe' | 'compare' | 'fullscreen') => void;
   enterFullscreen: () => void;
   exitFullscreen: () => void;
   toggleFullscreen: () => void;
+
+  compareLayout: '2' | '2x2';
+  setCompareLayout: (layout: '2' | '2x2') => void;
+  compareSyncZoom: boolean;
+  setCompareSyncZoom: (sync: boolean) => void;
+  toggleCompareSyncZoom: () => void;
+  comparePinFirst: boolean;
+  setComparePinFirst: (pin: boolean) => void;
+  toggleComparePinFirst: () => void;
 
   isSlideshowPlaying: boolean;
   setIsSlideshowPlaying: (playing: boolean) => void;
@@ -143,6 +152,28 @@ const getSavedAutoAdvance = (): boolean => {
   return true;
 };
 
+const getSavedCompareLayout = (): '2' | '2x2' => {
+  try {
+    const val = localStorage.getItem('rapidready_compare_layout');
+    if (val === '2' || val === '2x2') return val;
+  } catch (_) {}
+  return '2';
+};
+
+const getSavedCompareSyncZoom = (): boolean => {
+  try {
+    return localStorage.getItem('rapidready_compare_sync_zoom') !== 'false';
+  } catch (_) {}
+  return true;
+};
+
+const getSavedComparePinFirst = (): boolean => {
+  try {
+    return localStorage.getItem('rapidready_compare_pin_first') === 'true';
+  } catch (_) {}
+  return false;
+};
+
 const getSavedLockLoupeZoom = (): boolean => {
   try {
     return localStorage.getItem('rapidready_lock_loupe_zoom') === 'true';
@@ -256,13 +287,25 @@ export const useLibraryUIStore = create<LibraryUIStore>((set) => ({
   viewMode: 'grid',
   previousViewMode: 'grid',
   setViewMode: (mode) => {
-    useSettingsStore.getState().setLastLibraryViewMode(mode);
+    if (mode !== 'compare') {
+      useSettingsStore.getState().setLastLibraryViewMode(mode);
+    }
     set((state) => {
       if (mode === 'fullscreen') {
-        const prev = (state.viewMode === 'fullscreen' ? state.previousViewMode : state.viewMode) as 'grid' | 'loupe';
+        const prev = (state.viewMode === 'fullscreen' ? state.previousViewMode : state.viewMode) as 'grid' | 'loupe' | 'compare';
         return {
           viewMode: 'fullscreen',
           previousViewMode: prev || 'grid',
+        };
+      } else if (mode === 'compare') {
+        resetOsFullscreenIfActive();
+        const prev = state.viewMode === 'fullscreen' || state.viewMode === 'compare'
+          ? state.previousViewMode
+          : state.viewMode;
+        return {
+          viewMode: 'compare',
+          previousViewMode: prev || 'grid',
+          isSlideshowPlaying: false,
         };
       } else {
         resetOsFullscreenIfActive();
@@ -276,7 +319,7 @@ export const useLibraryUIStore = create<LibraryUIStore>((set) => ({
   enterFullscreen: () => {
     useSettingsStore.getState().setLastLibraryViewMode('fullscreen');
     set((state) => {
-      const prev = (state.viewMode === 'fullscreen' ? state.previousViewMode : state.viewMode) as 'grid' | 'loupe';
+      const prev = (state.viewMode === 'fullscreen' ? state.previousViewMode : state.viewMode) as 'grid' | 'loupe' | 'compare';
       return {
         viewMode: 'fullscreen',
         previousViewMode: prev || 'grid',
@@ -286,7 +329,9 @@ export const useLibraryUIStore = create<LibraryUIStore>((set) => ({
   exitFullscreen: () => {
     resetOsFullscreenIfActive();
     const targetMode = useLibraryUIStore.getState().previousViewMode || 'grid';
-    useSettingsStore.getState().setLastLibraryViewMode(targetMode);
+    if (targetMode !== 'compare') {
+      useSettingsStore.getState().setLastLibraryViewMode(targetMode);
+    }
     set((state) => ({
       viewMode: state.previousViewMode || 'grid',
       isSlideshowPlaying: false,
@@ -300,6 +345,44 @@ export const useLibraryUIStore = create<LibraryUIStore>((set) => ({
       state.enterFullscreen();
     }
   },
+
+  compareLayout: getSavedCompareLayout(),
+  setCompareLayout: (layout) => {
+    try {
+      localStorage.setItem('rapidready_compare_layout', layout);
+    } catch (_) {}
+    set({ compareLayout: layout });
+  },
+  compareSyncZoom: getSavedCompareSyncZoom(),
+  setCompareSyncZoom: (sync) => {
+    try {
+      localStorage.setItem('rapidready_compare_sync_zoom', sync ? 'true' : 'false');
+    } catch (_) {}
+    set({ compareSyncZoom: sync });
+  },
+  toggleCompareSyncZoom: () =>
+    set((state) => {
+      const next = !state.compareSyncZoom;
+      try {
+        localStorage.setItem('rapidready_compare_sync_zoom', next ? 'true' : 'false');
+      } catch (_) {}
+      return { compareSyncZoom: next };
+    }),
+  comparePinFirst: getSavedComparePinFirst(),
+  setComparePinFirst: (pin) => {
+    try {
+      localStorage.setItem('rapidready_compare_pin_first', pin ? 'true' : 'false');
+    } catch (_) {}
+    set({ comparePinFirst: pin });
+  },
+  toggleComparePinFirst: () =>
+    set((state) => {
+      const next = !state.comparePinFirst;
+      try {
+        localStorage.setItem('rapidready_compare_pin_first', next ? 'true' : 'false');
+      } catch (_) {}
+      return { comparePinFirst: next };
+    }),
 
   isSlideshowPlaying: false,
   setIsSlideshowPlaying: (playing) => set({ isSlideshowPlaying: playing }),

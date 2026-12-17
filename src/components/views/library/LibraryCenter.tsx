@@ -12,6 +12,7 @@ import { resolveAnchorIndex, computeRangeSelection } from "../../../utils/select
 import { CullingToolbar } from "./components/CullingToolbar";
 import { LibraryGrid } from "./components/LibraryGrid";
 import { LoupeViewer } from "./components/LoupeViewer";
+import { CompareViewer } from "./components/CompareViewer";
 import { FullscreenViewer } from "./components/FullscreenViewer";
 import { useLibraryShortcuts } from "./hooks/useLibraryShortcuts";
 import { AppErrorBoundary } from "../../ui/AppErrorBoundary";
@@ -112,8 +113,8 @@ function getDirAndParent(normPath: string): { dir: string; parentDir: string; fo
 }
 
 interface LibraryCenterProps {
-  viewMode?: 'grid' | 'loupe' | 'fullscreen';
-  setViewMode?: (mode: 'grid' | 'loupe' | 'fullscreen') => void;
+  viewMode?: 'grid' | 'loupe' | 'compare' | 'fullscreen';
+  setViewMode?: (mode: 'grid' | 'loupe' | 'compare' | 'fullscreen') => void;
   toggleInspector?: () => void;
 }
 
@@ -784,7 +785,7 @@ export function LibraryCenter({
   }, [rootPath, activeImage, displayedImages, safeActiveIndex, selectedPaths.size]);
 
   useEffect(() => {
-    if (viewMode !== 'loupe') {
+    if (viewMode !== 'loupe' && viewMode !== 'compare') {
       if (activeImage?.stackMembers && activeImage.stackMembers.length > 1) {
         const prefIdx = getPreferredStackVariantIndex(activeImage, stackDefaultMaster);
         const masterMember = activeImage.stackMembers[prefIdx] || activeImage;
@@ -895,15 +896,15 @@ export function LibraryCenter({
       });
     }
 
-    // Auto-advance only for single selection (even when expanded to stack members)
-    if (autoAdvance && flag !== null && initialPaths.length === 1 && activeImageIndex < displayedImages.length - 1) {
+    // Auto-advance only for single selection (even when expanded to stack members); CompareViewer handles its own reject auto-advance
+    if (viewMode !== 'compare' && autoAdvance && flag !== null && initialPaths.length === 1 && activeImageIndex < displayedImages.length - 1) {
       const nextIdx = activeImageIndex + 1;
       setActiveImageIndex(nextIdx);
       if (displayedImages[nextIdx]) {
         setSelectedPaths(new Set([displayedImages[nextIdx].path]));
       }
     }
-  }, [activeImage, selectedPaths, images, autoAdvance, activeImageIndex, displayedImages, updateBatchCullingState, updateCullingState, setActiveImageIndex, setSelectedPaths, expandWithStackMembers, t]);
+  }, [activeImage, selectedPaths, images, viewMode, autoAdvance, activeImageIndex, displayedImages, updateBatchCullingState, updateCullingState, setActiveImageIndex, setSelectedPaths, expandWithStackMembers, t]);
 
   const handleSetColor = useCallback((newColor: string | null) => {
     if (!activeImage) return;
@@ -1646,6 +1647,23 @@ export function LibraryCenter({
                 setSelectedPaths={setSelectedPaths}
                 onItemClick={handleItemClick}
                 onContextMenu={handleContextMenu}
+              />
+            </AppErrorBoundary>
+          </div>
+        )}
+
+        {/* CompareViewer: mounted on-demand when viewMode === 'compare' */}
+        {viewMode === 'compare' && (
+          <div className="absolute inset-0 z-10 flex flex-col">
+            <AppErrorBoundary fallbackTitle={t('common:errorBoundary.loupeTitle')}>
+              <CompareViewer
+                displayedImages={displayedImages}
+                activeImageIndex={safeActiveIndex}
+                selectedPaths={selectedPaths}
+                setActiveImageIndex={setActiveImageIndex}
+                setSelectedPaths={setSelectedPaths}
+                onContextMenu={handleContextMenu}
+                onExitToGrid={() => setViewMode('grid')}
               />
             </AppErrorBoundary>
           </div>

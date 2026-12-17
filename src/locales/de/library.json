@@ -31,6 +31,21 @@
     "retry": "Erneut prüfen",
     "checking": "Prüfe…"
   },
+  "compare": {
+    "layout2Tooltip": "2 Fotos nebeneinander (1×2)",
+    "layout4Tooltip": "4 Fotos im Raster (2×2)",
+    "syncZoom": "Sync Zoom",
+    "syncZoomTooltip": "Zoom & Ausschnitt über alle Vergleichsfelder synchronisieren",
+    "zoomFit": "Fit",
+    "resetFitTooltip": "Auf Einpassen (Fit) zurücksetzen",
+    "pinFirst": "Pin",
+    "pinFirstTooltip": "Linkes Foto als Referenz fixieren (Pfeiltasten blättern rechts)",
+    "pinnedBadge": "Ref",
+    "pinnedBadgeTooltip": "Fixiertes Referenzfoto",
+    "swap": "Tauschen",
+    "swapTooltip": "Fokussiertes Foto mit Referenzfoto (links) tauschen",
+    "singleImageHint": "In dieser Ansicht befindet sich nur 1 Foto. Wähle einen Ordner mit mehreren Fotos zum Vergleichen."
+  },
   "header": {
     "lastImport": "Letzter Import",
     "allImages": "Alle Bilder",
@@ -49,6 +64,8 @@
     "viewGridTooltip": "Rasteransicht (G)",
     "viewLoupe": "Lupe",
     "viewLoupeTooltip": "Lupenansicht (E)",
+    "viewCompare": "Vergleich",
+    "viewCompareTooltip": "Vergleichsansicht (C)",
     "viewFullWindow": "Vollfenster",
     "viewFullWindowTooltip": "Vollfenster & Diashow (F)",
     "viewFullscreen": "Vollfenster",
