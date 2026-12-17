@@ -24,6 +24,7 @@ export interface ScannedFile {
 }
 
 export type StructureMode = 'date' | 'custom' | 'project' | 'flat';
+export type BackupStructureMode = 'same' | 'import_date' | 'custom';
 
 export const DATE_FORMAT_OPTIONS = [
   { id: '{year}/{year}-{month}-{day}', label: 'YYYY / YYYY-MM-DD' },
@@ -68,6 +69,17 @@ interface ImportState {
   hideImported: boolean;
   targetCollectionId: string | null;
   newCollectionName: string;
+
+  // Optional second-copy backup destination (persisted, opt-in default false)
+  backupEnabled: boolean;
+  backupDirectory: string | null;
+  backupStructureMode: BackupStructureMode;
+  backupCustomPattern: string;
+  setBackupEnabled: (enabled: boolean) => void;
+  setBackupDirectory: (path: string | null) => void;
+  setBackupStructureMode: (mode: BackupStructureMode) => void;
+  setBackupCustomPattern: (pattern: string) => void;
+  getEffectiveBackupTemplate: () => string;
 
   // Session-specific import overrides (non-persistent)
   importDateOverrideEnabled: boolean;
@@ -135,6 +147,29 @@ export const useImportStore = create<ImportState>()(
       hideImported: true,
       targetCollectionId: null,
       newCollectionName: '',
+
+      backupEnabled: false,
+      backupDirectory: null,
+      backupStructureMode: 'same',
+      backupCustomPattern: '{year}/{year}-{month}-{day}',
+      setBackupEnabled: (backupEnabled) => set({ backupEnabled }),
+      setBackupDirectory: (backupDirectory) => set({ backupDirectory }),
+      setBackupStructureMode: (backupStructureMode) => set({ backupStructureMode }),
+      setBackupCustomPattern: (backupCustomPattern) => set({ backupCustomPattern }),
+      getEffectiveBackupTemplate: () => {
+        const state = get();
+        if (state.backupStructureMode === 'same') {
+          return state.getEffectiveTemplate();
+        }
+        if (state.backupStructureMode === 'import_date') {
+          const now = new Date();
+          const yyyy = now.getFullYear();
+          const mm = String(now.getMonth() + 1).padStart(2, '0');
+          const dd = String(now.getDate()).padStart(2, '0');
+          return `Import ${yyyy}-${mm}-${dd}`;
+        }
+        return state.backupCustomPattern.trim() || '{year}/{year}-{month}-{day}';
+      },
 
       importDateOverrideEnabled: false,
       importDateOverride: '',
@@ -361,6 +396,10 @@ export const useImportStore = create<ImportState>()(
         directoryTemplate: state.directoryTemplate,
         activePresetId: state.activePresetId,
         hideImported: state.hideImported,
+        backupEnabled: state.backupEnabled,
+        backupDirectory: state.backupDirectory,
+        backupStructureMode: state.backupStructureMode,
+        backupCustomPattern: state.backupCustomPattern,
       }),
     }
   )

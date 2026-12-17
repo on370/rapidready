@@ -1,6 +1,6 @@
 import { 
   Download, File, Terminal, CheckCircle2, Folder, 
-  LayoutGrid, Rocket, RotateCcw, Zap, Bookmark
+  LayoutGrid, Rocket, RotateCcw, Zap, Bookmark, Copy, AlertTriangle
 } from "lucide-react";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -21,6 +21,15 @@ interface ImportProgress {
   total_bytes: number;
   current_file: string;
   current_file_path: string;
+  backup_warning?: string | null;
+}
+
+interface ImportExecutionResult {
+  imported_paths: string[];
+  backup_copied: number;
+  backup_skipped_existing: number;
+  backup_failed: number;
+  backup_errors: string[];
 }
 
 interface ImportExecuteStepProps {
@@ -36,6 +45,7 @@ export function ImportExecuteStep({ onReset }: ImportExecuteStepProps) {
   const [progress, setProgress] = useState<ImportProgress | null>(null);
   const [logs, setLogs] = useState<string[]>([]);
   const [importedPaths, setImportedPaths] = useState<string[]>([]);
+  const [backupResult, setBackupResult] = useState<Omit<ImportExecutionResult, 'imported_paths'> | null>(null);
   const [assignedAlbum, setAssignedAlbum] = useState<{ id: string; name: string } | null>(null);
   const [isOpeningRapidRaw, setIsOpeningRapidRaw] = useState(false);
   
@@ -78,13 +88,16 @@ export function ImportExecuteStep({ onReset }: ImportExecuteStepProps) {
         
         setLogs(prev => {
             const msg = `Copying ${event.payload.current_file}...`;
-            if (prev[prev.length - 1] === msg) return prev;
-            if (prev.length > 0 && prev[prev.length - 1].endsWith('...')) {
-                const newLogs = [...prev];
-                newLogs[newLogs.length - 1] = newLogs[newLogs.length - 1] + " OK";
-                return [...newLogs, msg];
+            const next = [...prev];
+            if (event.payload.backup_warning) {
+              next.push(`BACKUP WARNING: ${event.payload.backup_warning}`);
             }
-            return [...prev, msg];
+            if (next[next.length - 1] === msg) return next;
+            if (next.length > 0 && next[next.length - 1].endsWith('...')) {
+                next[next.length - 1] = next[next.length - 1] + " OK";
+                return [...next, msg];
+            }
+            return [...next, msg];
         });
       });
 
@@ -98,21 +111,41 @@ export function ImportExecuteStep({ onReset }: ImportExecuteStepProps) {
           importArtistOverride,
           importCopyrightOverride,
           importUsageTermsOverride,
+          backupEnabled,
+          backupDirectory,
+          getEffectiveBackupTemplate,
         } = useImportStore.getState();
 
         const activeDateOverride = (importDateOverrideEnabled && importDateOverride.trim()) 
           ? importDateOverride.trim() 
           : null;
 
-        const resultPaths = await invoke<string[]>('execute_import', {
+        const backupDestination =
+          backupEnabled && backupDirectory
+            ? {
+                base_dir: backupDirectory,
+                template: getEffectiveBackupTemplate(),
+              }
+            : null;
+
+        const execResult = await invoke<ImportExecutionResult>('execute_import', {
           files: selectedFiles,
           destinationBase: destinationDirectory,
           template: directoryTemplate,
           dateOverride: activeDateOverride,
+          backupDestination,
         });
         
-        const imported = resultPaths || [];
+        const imported = execResult?.imported_paths || [];
         setImportedPaths(imported);
+        if (backupDestination && execResult) {
+          setBackupResult({
+            backup_copied: execResult.backup_copied,
+            backup_skipped_existing: execResult.backup_skipped_existing,
+            backup_failed: execResult.backup_failed,
+            backup_errors: execResult.backup_errors || [],
+          });
+        }
         if (imported.length > 0) {
           useLibraryStore.getState().setLastImportPaths(imported);
         }
@@ -180,11 +213,11 @@ export function ImportExecuteStep({ onReset }: ImportExecuteStepProps) {
               const tree = useCollectionsStore.getState().collectionsTree;
               const created = tree.find(i => i.type === 'album' && i.name === name);
               if (created) {
-                await useCollectionsStore.getState().addToCollection(created.id, resultPaths);
+                await useCollectionsStore.getState().addToCollection(created.id, imported);
                 setAssignedAlbum({ id: created.id, name: created.name });
               }
             } else if (targetCollectionId && targetCollectionId !== '__new__') {
-              await useCollectionsStore.getState().addToCollection(targetCollectionId, resultPaths);
+              await useCollectionsStore.getState().addToCollection(targetCollectionId, imported);
               const tree = useCollectionsStore.getState().collectionsTree;
               const existing = findAlbumById(tree, targetCollectionId);
               if (existing) {
@@ -197,12 +230,21 @@ export function ImportExecuteStep({ onReset }: ImportExecuteStepProps) {
         }
 
         setLogs(prev => {
-            if (prev.length > 0 && prev[prev.length - 1].endsWith('...')) {
-                const newLogs = [...prev];
-                newLogs[newLogs.length - 1] = newLogs[newLogs.length - 1] + " OK";
-                return newLogs;
+            const next = [...prev];
+            if (next.length > 0 && next[next.length - 1].endsWith('...')) {
+                next[next.length - 1] = next[next.length - 1] + " OK";
             }
-            return prev;
+            if (backupDestination && execResult) {
+              const totalOk = execResult.backup_copied + execResult.backup_skipped_existing;
+              if (execResult.backup_failed > 0) {
+                next.push(
+                  `Backup summary: ${totalOk} backed up, ${execResult.backup_failed} failed (${execResult.backup_errors[0] || 'unknown error'})`
+                );
+              } else {
+                next.push(`Backup summary: ${totalOk} files backed up to ${backupDestination.base_dir}`);
+              }
+            }
+            return next;
         });
         
         setIsComplete(true);
@@ -397,6 +439,38 @@ export function ImportExecuteStep({ onReset }: ImportExecuteStepProps) {
               <p className="text-sm text-txt-secondary">{importedPaths.length || t_files} {t('execute.filesImported')}</p>
               <p className="text-xs text-txt-tertiary mt-1">{(t_bytes / (1024 * 1024 * 1024)).toFixed(2)} GB {t('execute.copied')}.</p>
             </div>
+
+            {/* Backup Destination Summary */}
+            {backupResult && backupResult.backup_failed === 0 && (backupResult.backup_copied + backupResult.backup_skipped_existing) > 0 && (
+              <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-success/15 border border-success/30 text-xs text-success font-medium">
+                <Copy className="w-4 h-4 flex-shrink-0" />
+                <span>
+                  {t('backup.summarySuccess', {
+                    count: backupResult.backup_copied + backupResult.backup_skipped_existing,
+                    defaultValue: `Sicherungskopie: ${backupResult.backup_copied + backupResult.backup_skipped_existing} Dateien gesichert`,
+                  })}
+                </span>
+              </div>
+            )}
+
+            {backupResult && backupResult.backup_failed > 0 && (
+              <div className="w-full flex items-start gap-2.5 px-4 py-3 rounded-xl bg-warning/10 border border-warning/35 text-warning-fg text-xs">
+                <AlertTriangle className="w-4 h-4 text-warning flex-shrink-0 mt-0.5" />
+                <div className="min-w-0 space-y-0.5">
+                  <p className="font-semibold">
+                    {t('backup.summaryWarningTitle', {
+                      count: backupResult.backup_failed,
+                      defaultValue: `Primärer Import erfolgreich, aber ${backupResult.backup_failed} Sicherungskopien fehlgeschlagen`,
+                    })}
+                  </p>
+                  {backupResult.backup_errors[0] && (
+                    <p className="text-[11px] opacity-85 font-mono truncate" title={backupResult.backup_errors[0]}>
+                      {backupResult.backup_errors[0]}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
 
             {/* Optional Collection Assignment Badge */}
             {assignedAlbum && (

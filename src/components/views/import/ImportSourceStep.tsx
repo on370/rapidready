@@ -5,6 +5,7 @@ import { useImportStore } from '../../../stores/importStore';
 import { SourceDrivePicker } from './components/SourceDrivePicker';
 import { ImportProfileHeader } from './components/ImportProfileHeader';
 import { DestinationSelector } from './components/DestinationSelector';
+import { BackupDestinationCard } from './components/BackupDestinationCard';
 import { StructurePatternPicker } from './components/StructurePatternPicker';
 import { ImportCollectionSelector } from './components/ImportCollectionSelector';
 
@@ -72,6 +73,9 @@ export function ImportSourceStep() {
           <div data-tour="import-destination">
             <DestinationSelector />
           </div>
+
+          {/* 2b. Optional Second Copy (Backup Destination) */}
+          <BackupDestinationCard />
 
           {/* 3. Folder Structuring Options & Live Preview */}
           <div data-tour="import-structure">

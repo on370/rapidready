@@ -1,5 +1,10 @@
 use rapidready_core::scanner::{scan_directory, ScannedFile};
-use rapidready_core::importer::{execute_import as core_execute_import, ImportProgress};
+use rapidready_core::importer::{
+    execute_import_with_backup as core_execute_import_with_backup,
+    BackupDestination,
+    ImportExecutionResult,
+    ImportProgress,
+};
 use rapidready_core::import_index::ImportIndex;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -86,15 +91,17 @@ pub async fn execute_import(
     destination_base: String,
     template: String,
     date_override: Option<String>,
-) -> Result<Vec<String>, String> {
+    backup_destination: Option<BackupDestination>,
+) -> Result<ImportExecutionResult, String> {
     let import_index = get_import_index(&app)?;
     
-    core_execute_import(
+    core_execute_import_with_backup(
         files,
         &destination_base,
         &template,
         &import_index,
         date_override,
+        backup_destination,
         move |progress: ImportProgress| {
             let _ = app.emit("import_progress", progress);
         },

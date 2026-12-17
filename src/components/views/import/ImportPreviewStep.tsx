@@ -1,7 +1,7 @@
 import { 
   GitBranch, Folder, ChevronDown, MousePointerClick, Camera, CheckCircle2, 
   Filter, X, Info, Maximize2, ArrowLeft, AlertTriangle, HardDrive, Film,
-  Check, Minus, Circle 
+  Check, Minus, Circle, Copy 
 } from "lucide-react";
 import { useState, useMemo, useRef, useEffect } from "react";
 import { useTranslation } from "react-i18next";
@@ -73,6 +73,9 @@ export function ImportPreviewStep({ onBack }: ImportPreviewStepProps = {}) {
     setScannedFiles,
     importDateOverrideEnabled,
     importDateOverride,
+    backupEnabled,
+    backupDirectory,
+    getEffectiveBackupTemplate,
   } = useImportStore();
 
   // Monitor source drive / media availability
@@ -414,6 +417,25 @@ export function ImportPreviewStep({ onBack }: ImportPreviewStepProps = {}) {
             </div>
           )}
         </div>
+
+        {/* Active Backup Destination Info Pill */}
+        {backupEnabled && backupDirectory && (
+          <div
+            className="flex items-center gap-2 px-3 py-1.5 mb-2 rounded-lg bg-accent/10 border border-accent/25 text-[11px] text-txt-secondary flex-shrink-0"
+            title={`${backupDirectory} (${getEffectiveBackupTemplate() || '/'})`}
+          >
+            <Copy className="w-3.5 h-3.5 text-accent flex-shrink-0" />
+            <span className="font-semibold text-accent flex-shrink-0">
+              {t('backup.previewBadge', '2. Kopie:')}
+            </span>
+            <span className="font-mono truncate text-txt-primary">{backupDirectory}</span>
+            {getEffectiveBackupTemplate() && (
+              <span className="font-mono text-[10px] text-txt-tertiary truncate flex-shrink-0">
+                /{getEffectiveBackupTemplate()}
+              </span>
+            )}
+          </div>
+        )}
 
         <div className="flex-1 min-h-0 overflow-y-auto bg-app-card border border-app-border rounded-xl p-3 space-y-0.5">
           {Object.entries(groupedPairs).map(([date, pairs]) => {

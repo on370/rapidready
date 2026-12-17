@@ -179,5 +179,25 @@
     "starting": "Starting...",
     "filesProgress": "{{current}} of {{total}} files",
     "bytesProgress": "{{current}} of {{total}} GB"
+  },
+  "backup": {
+    "title": "Second Copy (Backup Destination)",
+    "subtitle": "Optional secondary destination written in the same single-read pass",
+    "browseTitle": "Choose Backup Destination Folder",
+    "noDirectory": "No backup folder selected yet…",
+    "chooseFolder": "Choose Folder",
+    "quickLocations": "Locations:",
+    "sameAsPrimaryWarning": "Backup destination cannot be identical to the primary import destination.",
+    "missingDirWarning": "Please select a backup folder or disable the second copy option.",
+    "structureLabel": "Backup Folder Structure",
+    "modeSame": "Same as primary",
+    "modeImportDate": "{{date}}",
+    "modeCustom": "Custom pattern",
+    "previewLabel": "Preview:",
+    "previewBadge": "2nd Copy:",
+    "summarySuccess": "Backup copy: {{count}} files backed up",
+    "summarySuccess_one": "Backup copy: 1 file backed up",
+    "summaryWarningTitle": "Primary import succeeded, but {{count}} backup copies failed",
+    "summaryWarningTitle_one": "Primary import succeeded, but 1 backup copy failed"
   }
 }

@@ -1,7 +1,7 @@
 use anyhow::Result;
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 use tokio::fs;
@@ -20,6 +20,24 @@ pub struct ImportProgress {
     pub total_bytes: u64,
     pub current_file: String,
     pub current_file_path: String,
+    #[serde(default)]
+    pub backup_warning: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BackupDestination {
+    pub base_dir: String,
+    /// Resolved template (same as primary, literal "Import YYYY-MM-DD", or custom token pattern)
+    pub template: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct ImportExecutionResult {
+    pub imported_paths: Vec<String>,
+    pub backup_copied: usize,
+    pub backup_skipped_existing: usize,
+    pub backup_failed: usize,
+    pub backup_errors: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -169,22 +187,190 @@ fn local_capture_time_to_system_time<Tz: TimeZone>(naive: NaiveDateTime, tz: &Tz
         .map(SystemTime::from)
 }
 
+/// Reads `src` once with a 1 MB buffer and writes each chunk to `primary_dst` (if `Some`)
+/// and `backup_dst` (if `Some`).
+///
+/// Errors on `backup_dst` are strictly isolated: any partial backup file is removed and the
+/// error message is returned in `Ok(Some(err))` while the primary copy completes normally.
+fn copy_single_read(
+    src: &Path,
+    primary_dst: Option<&Path>,
+    backup_dst: Option<&Path>,
+) -> Result<Option<String>> {
+    let mut src_file = File::open(src)?;
+
+    let mut primary_file = if let Some(p) = primary_dst {
+        if let Some(parent) = p.parent() {
+            if !parent.exists() {
+                std::fs::create_dir_all(parent)?;
+            }
+        }
+        if std::fs::symlink_metadata(p).is_ok() {
+            return Err(anyhow::anyhow!(
+                "Target appeared during import, not overwriting: {}",
+                p.display()
+            ));
+        }
+        Some(File::create(p)?)
+    } else {
+        None
+    };
+
+    let mut backup_err: Option<String> = None;
+    let mut backup_file: Option<File> = if let Some(b) = backup_dst {
+        let open_backup = || -> Result<File> {
+            if let Some(parent) = b.parent() {
+                if !parent.exists() {
+                    std::fs::create_dir_all(parent)?;
+                }
+            }
+            if std::fs::symlink_metadata(b).is_ok() {
+                return Err(anyhow::anyhow!(
+                    "Backup target appeared during import, not overwriting: {}",
+                    b.display()
+                ));
+            }
+            Ok(File::create(b)?)
+        };
+        match open_backup() {
+            Ok(f) => Some(f),
+            Err(e) => {
+                backup_err = Some(e.to_string());
+                None
+            }
+        }
+    } else {
+        None
+    };
+
+    if primary_file.is_none() && backup_file.is_none() {
+        return Ok(backup_err);
+    }
+
+    let mut buf = vec![0u8; 1 << 20];
+    loop {
+        let n = match src_file.read(&mut buf) {
+            Ok(0) => break,
+            Ok(n) => n,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(e) => {
+                drop(primary_file);
+                drop(backup_file);
+                if let Some(p) = primary_dst {
+                    let _ = std::fs::remove_file(p);
+                }
+                if let Some(b) = backup_dst {
+                    let _ = std::fs::remove_file(b);
+                }
+                return Err(e.into());
+            }
+        };
+
+        if let Some(ref mut pf) = primary_file {
+            if let Err(e) = pf.write_all(&buf[..n]) {
+                drop(primary_file);
+                drop(backup_file);
+                if let Some(p) = primary_dst {
+                    let _ = std::fs::remove_file(p);
+                }
+                if let Some(b) = backup_dst {
+                    let _ = std::fs::remove_file(b);
+                }
+                return Err(e.into());
+            }
+        }
+
+        if let Some(ref mut bf) = backup_file {
+            if let Err(e) = bf.write_all(&buf[..n]) {
+                drop(backup_file.take());
+                if let Some(b) = backup_dst {
+                    let _ = std::fs::remove_file(b);
+                }
+                backup_err = Some(e.to_string());
+            }
+        }
+    }
+
+    if let Some(ref mut pf) = primary_file {
+        if let Err(e) = pf.flush() {
+            drop(primary_file);
+            if let Some(p) = primary_dst {
+                let _ = std::fs::remove_file(p);
+            }
+            return Err(e.into());
+        }
+    }
+
+    if let Some(ref mut bf) = backup_file {
+        if let Err(e) = bf.flush() {
+            drop(backup_file.take());
+            if let Some(b) = backup_dst {
+                let _ = std::fs::remove_file(b);
+            }
+            backup_err = Some(e.to_string());
+        }
+    }
+
+    Ok(backup_err)
+}
+
+fn apply_capture_mtime(path: &Path, effective_dt: Option<NaiveDateTime>) {
+    if let Some(sys_time) = effective_dt
+        .and_then(|naive_dt| local_capture_time_to_system_time(naive_dt, &chrono::Local))
+    {
+        let times = std::fs::FileTimes::new().set_modified(sys_time);
+        if let Ok(f) = std::fs::OpenOptions::new().write(true).open(path) {
+            let _ = f.set_times(times);
+        }
+    }
+}
+
 pub async fn execute_import<F>(
     files: Vec<ScannedFile>,
     destination_base: &str,
     template: &str,
     import_index: &ImportIndex,
     date_override: Option<String>,
-    mut on_progress: F,
+    on_progress: F,
 ) -> Result<Vec<String>>
 where
     F: FnMut(ImportProgress) + Send + 'static,
 {
+    let res = execute_import_with_backup(
+        files,
+        destination_base,
+        template,
+        import_index,
+        date_override,
+        None,
+        on_progress,
+    )
+    .await?;
+    Ok(res.imported_paths)
+}
+
+pub async fn execute_import_with_backup<F>(
+    files: Vec<ScannedFile>,
+    destination_base: &str,
+    template: &str,
+    import_index: &ImportIndex,
+    date_override: Option<String>,
+    backup: Option<BackupDestination>,
+    mut on_progress: F,
+) -> Result<ImportExecutionResult>
+where
+    F: FnMut(ImportProgress) + Send + 'static,
+{
+    const MAX_BACKUP_ERRORS: usize = 20;
+
     let total_files = files.len() as u32;
     let total_bytes: u64 = files.iter().map(|f| f.size).sum();
     let mut files_processed = 0;
     let mut bytes_processed = 0;
-    let mut imported_paths = Vec::with_capacity(files.len());
+    let mut result = ImportExecutionResult {
+        imported_paths: Vec::with_capacity(files.len()),
+        ..Default::default()
+    };
 
     let dest_base = Path::new(destination_base);
 
@@ -192,36 +378,72 @@ where
         .as_deref()
         .and_then(crate::date_resolver::parse_flexible_datetime);
 
-    let needs_camera = template.contains("{camera}");
+    let needs_camera = template.contains("{camera}")
+        || backup
+            .as_ref()
+            .is_some_and(|b| b.template.contains("{camera}"));
 
-    let target_dirs: Vec<PathBuf> = files
-        .iter()
-        .map(|file| {
-            let date = override_dt.or(file.date).unwrap_or(DateTime::UNIX_EPOCH.naive_utc());
-            let src_path = Path::new(&file.path);
-            let camera = if needs_camera {
-                crate::metadata_resolver::get_image_metadata(src_path).camera
-            } else {
-                None
-            };
-            let relative_dir = build_target_path_for_file(template, &date, Some(src_path), camera.as_deref());
-            // Strip leading slashes to prevent join from replacing the base path
-            dest_base.join(relative_dir.trim_start_matches('/'))
-        })
-        .collect();
+    let mut target_dirs: Vec<PathBuf> = Vec::with_capacity(files.len());
+    let mut backup_dirs_opt: Option<Vec<PathBuf>> = None;
+    let mut backup_init_error: Option<String> = None;
+
+    if let Some(ref b) = backup {
+        let b_base = Path::new(&b.base_dir);
+        if b.base_dir.trim().is_empty() || !b_base.is_dir() {
+            backup_init_error = Some(format!(
+                "Backup destination is not reachable: {}",
+                b.base_dir
+            ));
+        } else {
+            backup_dirs_opt = Some(Vec::with_capacity(files.len()));
+        }
+    }
+
+    for file in &files {
+        let date = override_dt.or(file.date).unwrap_or(DateTime::UNIX_EPOCH.naive_utc());
+        let src_path = Path::new(&file.path);
+        let camera = if needs_camera {
+            crate::metadata_resolver::get_image_metadata(src_path).camera
+        } else {
+            None
+        };
+        let relative_dir = build_target_path_for_file(template, &date, Some(src_path), camera.as_deref());
+        target_dirs.push(dest_base.join(relative_dir.trim_start_matches('/')));
+
+        if let (Some(b), Some(b_dirs)) = (&backup, &mut backup_dirs_opt) {
+            let b_rel = build_target_path_for_file(&b.template, &date, Some(src_path), camera.as_deref());
+            b_dirs.push(Path::new(&b.base_dir).join(b_rel.trim_start_matches('/')));
+        }
+    }
 
     // Name planning touches the destination (stat calls, byte comparison on collisions),
     // so run it off the async executor.
-    let (files, plan) = tokio::task::spawn_blocking(move || {
+    let (files, plan_res, backup_plan_res) = tokio::task::spawn_blocking(move || {
         let plan = plan_targets(&files, &target_dirs);
-        (files, plan)
+        let backup_plan = backup_dirs_opt.map(|b_dirs| plan_targets(&files, &b_dirs));
+        (files, plan, backup_plan)
     })
     .await?;
-    let plan = plan?;
+    let plan = plan_res?;
 
-    for (file, target) in files.into_iter().zip(plan) {
+    let backup_plan: Option<Vec<PlannedTarget>> = match backup_plan_res {
+        Some(Ok(bp)) => Some(bp),
+        Some(Err(e)) => {
+            backup_init_error = Some(e.to_string());
+            None
+        }
+        None => None,
+    };
+
+    if let Some(err_msg) = backup_init_error {
+        result.backup_failed = files.len();
+        result.backup_errors.push(err_msg);
+    }
+
+    for (idx, (file, target)) in files.into_iter().zip(plan).enumerate() {
         let target_path = target.path;
         let target_path_str = target_path.to_string_lossy().into_owned();
+        let backup_target = backup_plan.as_ref().and_then(|bp| bp.get(idx)).cloned();
 
         // Notify progress before copy
         on_progress(ImportProgress {
@@ -231,6 +453,7 @@ where
             total_bytes,
             current_file: file.name.clone(),
             current_file_path: target_path_str.clone(),
+            backup_warning: None,
         });
 
         let source_hash = if !file.hash.is_empty() {
@@ -239,45 +462,71 @@ where
             crate::hasher::hash_file_head(Path::new(&file.path))?
         };
 
-        if target.action == TargetAction::Copy {
-            if let Some(target_dir) = target_path.parent() {
-                if !target_dir.exists() {
-                    fs::create_dir_all(target_dir).await?;
-                }
-            }
+        let need_primary_copy = target.action == TargetAction::Copy;
+        let need_backup_copy = backup_target
+            .as_ref()
+            .is_some_and(|bt| bt.action == TargetAction::Copy);
 
-            // The name was free when the batch was planned; never overwrite something that
-            // appeared since then (another tool or a second import writing to the archive).
-            if fs::symlink_metadata(&target_path).await.is_ok() {
-                return Err(anyhow::anyhow!(
-                    "Target appeared during import, not overwriting: {}",
-                    target_path_str
-                ));
-            }
+        let mut step_backup_warning: Option<String> = None;
 
-            // Copy file
-            fs::copy(&file.path, &target_path).await?;
+        if need_primary_copy || need_backup_copy {
+            let src_for_copy = PathBuf::from(&file.path);
+            let primary_for_copy = if need_primary_copy {
+                Some(target_path.clone())
+            } else {
+                None
+            };
+            let backup_for_copy = if need_backup_copy {
+                backup_target.as_ref().map(|bt| bt.path.clone())
+            } else {
+                None
+            };
 
-            // VERIFY: size of the copy and hash of its head must match the original
-            let source_len = fs::metadata(&file.path).await?.len();
-            let target_len = fs::metadata(&target_path).await?.len();
-            let target_hash = crate::hasher::hash_file_head(&target_path)?;
-            if target_len != source_len || target_hash != source_hash {
-                fs::remove_file(&target_path).await?;
-                return Err(anyhow::anyhow!("Verification failed after copy: {}", file.name));
-            }
+            let backup_err = tokio::task::spawn_blocking(move || {
+                copy_single_read(
+                    &src_for_copy,
+                    primary_for_copy.as_deref(),
+                    backup_for_copy.as_deref(),
+                )
+            })
+            .await??;
 
-            // Set modification time (mtime) on destination file to the capture date.
-            // Capture dates are local wall-clock times, so convert via the local time zone.
             let effective_dt = override_dt.or(file.date);
-            if let Some(sys_time) = effective_dt
-                .and_then(|naive_dt| local_capture_time_to_system_time(naive_dt, &chrono::Local))
-            {
-                let times = std::fs::FileTimes::new().set_modified(sys_time);
-                if let Ok(f) = std::fs::OpenOptions::new().write(true).open(&target_path) {
-                    let _ = f.set_times(times);
+
+            if need_primary_copy {
+                // VERIFY: size of the copy and hash of its head must match the original
+                let source_len = fs::metadata(&file.path).await?.len();
+                let target_len = fs::metadata(&target_path).await?.len();
+                let target_hash = crate::hasher::hash_file_head(&target_path)?;
+                if target_len != source_len || target_hash != source_hash {
+                    fs::remove_file(&target_path).await?;
+                    return Err(anyhow::anyhow!("Verification failed after copy: {}", file.name));
+                }
+
+                // Set modification time (mtime) on destination file to the capture date.
+                apply_capture_mtime(&target_path, effective_dt);
+            }
+
+            if need_backup_copy {
+                if let Some(err) = backup_err {
+                    result.backup_failed += 1;
+                    let formatted = format!("{}: {}", file.name, err);
+                    if result.backup_errors.len() < MAX_BACKUP_ERRORS {
+                        result.backup_errors.push(formatted.clone());
+                    }
+                    step_backup_warning = Some(formatted);
+                } else if let Some(ref bt) = backup_target {
+                    apply_capture_mtime(&bt.path, effective_dt);
+                    result.backup_copied += 1;
                 }
             }
+        }
+
+        if backup_target
+            .as_ref()
+            .is_some_and(|bt| bt.action == TargetAction::AlreadyPresent)
+        {
+            result.backup_skipped_existing += 1;
         }
 
         // Mark as imported
@@ -291,7 +540,7 @@ where
         // Update progress
         files_processed += 1;
         bytes_processed += file.size;
-        imported_paths.push(target_path_str.clone());
+        result.imported_paths.push(target_path_str.clone());
 
         // Notify progress after copy
         on_progress(ImportProgress {
@@ -301,10 +550,11 @@ where
             total_bytes,
             current_file: file.name.clone(),
             current_file_path: target_path_str,
+            backup_warning: step_backup_warning,
         });
     }
 
-    Ok(imported_paths)
+    Ok(result)
 }
 
 #[cfg(test)]
@@ -467,5 +717,132 @@ mod tests {
         let modified: chrono::DateTime<chrono::Local> =
             std::fs::metadata(&out[0]).unwrap().modified().unwrap().into();
         assert_eq!(modified.naive_local(), dt("2026-05-01 10:00:00"));
+    }
+
+    #[test]
+    fn backup_destination_copies_identical_files_and_keeps_pair_suffixes() {
+        let fx = fixture("backup_ok");
+        let backup_root = fx.root.join("backup");
+        std::fs::create_dir_all(&backup_root).unwrap();
+
+        // Pre-populate an existing colliding JPG in the backup folder to verify pair suffix sync
+        let backup_import_dir = backup_root.join("Import 2026-12-17");
+        std::fs::create_dir_all(&backup_import_dir).unwrap();
+        std::fs::write(backup_import_dir.join("DSC00001.JPG"), [b'X'; 1024]).unwrap();
+
+        let raw = source_file(&fx, "100MSDCF/DSC00001.ARW", &[b'R'; 8192], "2026-05-01 10:00:00");
+        let jpg = source_file(&fx, "100MSDCF/DSC00001.JPG", &[b'J'; 4096], "2026-05-01 10:00:00");
+
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        let res = rt
+            .block_on(execute_import_with_backup(
+                vec![raw, jpg],
+                &fx.dest.to_string_lossy(),
+                "{year}/{month}-{day}",
+                &fx.index,
+                None,
+                Some(BackupDestination {
+                    base_dir: backup_root.to_string_lossy().into_owned(),
+                    template: "Import 2026-12-17".to_string(),
+                }),
+                |_| {},
+            ))
+            .unwrap();
+
+        assert_eq!(res.imported_paths.len(), 2);
+        assert_eq!(res.backup_copied, 2);
+        assert_eq!(res.backup_skipped_existing, 0);
+        assert_eq!(res.backup_failed, 0);
+        assert!(res.backup_errors.is_empty());
+
+        // Primary got un-suffixed names, backup got synchronized _1 suffix for RAW+JPEG pair
+        assert_eq!(names_in(&day_dir(&fx)), vec!["DSC00001.ARW", "DSC00001.JPG"]);
+        assert_eq!(
+            names_in(&backup_import_dir),
+            vec!["DSC00001.JPG", "DSC00001_1.ARW", "DSC00001_1.JPG"]
+        );
+        assert_eq!(
+            std::fs::read(day_dir(&fx).join("DSC00001.ARW")).unwrap(),
+            std::fs::read(backup_import_dir.join("DSC00001_1.ARW")).unwrap()
+        );
+        assert_eq!(
+            std::fs::read(day_dir(&fx).join("DSC00001.JPG")).unwrap(),
+            std::fs::read(backup_import_dir.join("DSC00001_1.JPG")).unwrap()
+        );
+    }
+
+    #[test]
+    fn backup_destination_failure_does_not_abort_primary_import() {
+        let fx = fixture("backup_fail");
+        let missing_backup = fx.root.join("nonexistent_drive_mount");
+
+        let a = source_file(&fx, "100MSDCF/IMG_0001.CR3", &[b'A'; 4096], "2026-05-01 10:00:00");
+        let b = source_file(&fx, "100MSDCF/IMG_0002.CR3", &[b'B'; 4096], "2026-05-01 10:05:00");
+
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        let res = rt
+            .block_on(execute_import_with_backup(
+                vec![a, b],
+                &fx.dest.to_string_lossy(),
+                "{year}/{month}-{day}",
+                &fx.index,
+                None,
+                Some(BackupDestination {
+                    base_dir: missing_backup.to_string_lossy().into_owned(),
+                    template: "{year}/{month}-{day}".to_string(),
+                }),
+                |_| {},
+            ))
+            .unwrap();
+
+        assert_eq!(res.imported_paths.len(), 2, "primary import must still succeed 100%");
+        assert_eq!(res.backup_copied, 0);
+        assert_eq!(res.backup_failed, 2);
+        assert!(!res.backup_errors.is_empty());
+        assert_eq!(names_in(&day_dir(&fx)), vec!["IMG_0001.CR3", "IMG_0002.CR3"]);
+    }
+
+    #[test]
+    fn backup_destination_skips_already_present_files_on_reimport() {
+        let fx = fixture("backup_idempotent");
+        let backup_root = fx.root.join("backup");
+        std::fs::create_dir_all(&backup_root).unwrap();
+
+        let a = source_file(&fx, "100MSDCF/DSC00010.ARW", &[b'Q'; 4096], "2026-05-01 10:00:00");
+        let backup_cfg = BackupDestination {
+            base_dir: backup_root.to_string_lossy().into_owned(),
+            template: "{year}/{month}-{day}".to_string(),
+        };
+
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        let first = rt
+            .block_on(execute_import_with_backup(
+                vec![a.clone()],
+                &fx.dest.to_string_lossy(),
+                "{year}/{month}-{day}",
+                &fx.index,
+                None,
+                Some(backup_cfg.clone()),
+                |_| {},
+            ))
+            .unwrap();
+        assert_eq!(first.backup_copied, 1);
+        assert_eq!(first.backup_skipped_existing, 0);
+
+        let second = rt
+            .block_on(execute_import_with_backup(
+                vec![a],
+                &fx.dest.to_string_lossy(),
+                "{year}/{month}-{day}",
+                &fx.index,
+                None,
+                Some(backup_cfg),
+                |_| {},
+            ))
+            .unwrap();
+        assert_eq!(second.imported_paths.len(), 1);
+        assert_eq!(second.backup_copied, 0);
+        assert_eq!(second.backup_skipped_existing, 1);
+        assert_eq!(second.backup_failed, 0);
     }
 }

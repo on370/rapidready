@@ -179,5 +179,25 @@
     "starting": "Wird gestartet...",
     "filesProgress": "{{current}} von {{total}} Dateien",
     "bytesProgress": "{{current}} von {{total}} GB"
+  },
+  "backup": {
+    "title": "Zweite Sicherungskopie (Backup)",
+    "subtitle": "Optionales zweites Ziel im gleichen Lesevorgang (Single-Read)",
+    "browseTitle": "Backup-Zielordner wählen",
+    "noDirectory": "Noch kein Backup-Ordner ausgewählt…",
+    "chooseFolder": "Ordner wählen",
+    "quickLocations": "Standorte:",
+    "sameAsPrimaryWarning": "Das Backup-Ziel darf nicht identisch mit dem primären Import-Ziel sein.",
+    "missingDirWarning": "Bitte wähle einen Zielordner für die zweite Sicherungskopie oder deaktiviere die Option.",
+    "structureLabel": "Ordnerstruktur für Backup",
+    "modeSame": "Wie primäres Ziel",
+    "modeImportDate": "{{date}}",
+    "modeCustom": "Eigenes Schema",
+    "previewLabel": "Vorschau:",
+    "previewBadge": "2. Kopie:",
+    "summarySuccess": "Sicherungskopie: {{count}} Dateien gesichert",
+    "summarySuccess_one": "Sicherungskopie: 1 Datei gesichert",
+    "summaryWarningTitle": "Primärer Import erfolgreich, aber {{count}} Sicherungskopien fehlgeschlagen",
+    "summaryWarningTitle_one": "Primärer Import erfolgreich, aber 1 Sicherungskopie fehlgeschlagen"
   }
 }

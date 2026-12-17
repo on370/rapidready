@@ -5,6 +5,7 @@ import { ImportPreviewStep } from "./import/ImportPreviewStep";
 import { ImportExecuteStep } from "./import/ImportExecuteStep";
 import { ArrowLeft, ArrowRight, AlertTriangle, X } from "lucide-react";
 import { useImportStore } from "../../stores/importStore";
+import { normalizePath } from "../../utils/image";
 
 export function ImportView() {
   const { t } = useTranslation('import');
@@ -23,12 +24,21 @@ export function ImportView() {
     importEditorialEnabled,
     importTitle,
     clearImportOverrides,
+    backupEnabled,
+    backupDirectory,
   } = useImportStore();
 
   const selectedCount = scannedFiles.filter(f => f.selected).length;
 
+  const isBackupInvalid =
+    backupEnabled &&
+    (!backupDirectory ||
+      (destinationDirectory !== null &&
+        normalizePath(backupDirectory) === normalizePath(destinationDirectory)));
+
   const canProceed = () => {
     if (isScanning) return false;
+    if (isBackupInvalid) return false;
     if (currentStep === 1) {
       return (
         sourceDirectory !== null && 
@@ -161,7 +171,11 @@ export function ImportView() {
               disabled={!canProceed() || isScanning}
               title={
                 !canProceed() && !isScanning ? (
-                  currentStep === 1 ? (
+                  isBackupInvalid ? (
+                    !backupDirectory
+                      ? t('backup.missingDirWarning', 'Bitte wähle einen Zielordner für die zweite Sicherungskopie oder deaktiviere die Option.')
+                      : t('backup.sameAsPrimaryWarning', 'Das Backup-Ziel darf nicht identisch mit dem primären Import-Ziel sein.')
+                  ) : currentStep === 1 ? (
                     !sourceDirectory ? t('wizard.hintSelectSource') :
                     !destinationDirectory ? t('wizard.hintSelectDestination') :
                     scannedFiles.length === 0 ? t('wizard.hintNoFiles') : ''
