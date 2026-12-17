@@ -446,7 +446,7 @@ export function ImportPreviewStep({ onBack }: ImportPreviewStepProps = {}) {
             return (
               <div key={date} className="tree-item">
                 <div 
-                  className="flex items-center gap-2 py-1.5 px-2 rounded-lg hover:bg-app-hover transition-colors cursor-pointer group select-none"
+                  className="flex items-center gap-2 h-8 px-2 rounded-lg hover:bg-app-hover cursor-pointer group select-none"
                   onClick={() => toggleDateCollapse(date)}
                 >
                   <ChevronDown className={`w-3.5 h-3.5 text-txt-tertiary transition-transform duration-200 ${isCollapsed ? '-rotate-90' : ''}`} />
@@ -460,8 +460,8 @@ export function ImportPreviewStep({ onBack }: ImportPreviewStepProps = {}) {
                     {allSelected && <CheckboxIcon />}
                   </div>
                   <Folder className="w-4 h-4 text-warning" />
-                  <span className="text-sm text-txt-primary font-medium">{date}</span>
-                  <span className="text-xs text-txt-tertiary ml-auto">
+                  <span className="text-sm leading-none text-txt-primary font-medium">{date}</span>
+                  <span className="text-xs leading-none text-txt-tertiary ml-auto">
                     {pairs.length === 1 ? t('preview.photoCountSingle', { count: 1 }) : t('preview.photosCount', { count: pairs.length })}
                   </span>
                 </div>
@@ -470,7 +470,7 @@ export function ImportPreviewStep({ onBack }: ImportPreviewStepProps = {}) {
                   {pairs.map((pair) => (
                     <div 
                       key={pair.id} 
-                      className={`flex items-center gap-2 py-1.5 px-2 rounded-lg hover:bg-app-hover transition-colors cursor-pointer group ${selectedPairId === pair.id ? 'bg-app-hover' : ''} ${pair.allImported ? 'opacity-50' : ''}`} 
+                      className={`flex items-center gap-2 h-8 px-2 rounded-lg hover:bg-app-hover cursor-pointer group ${selectedPairId === pair.id ? 'bg-app-hover' : ''} ${pair.allImported ? 'opacity-50' : ''}`} 
                       onClick={() => { setSelectedPairId(pair.id); }}
                     >
                       {/* Pair Master Checkbox */}
@@ -488,7 +488,7 @@ export function ImportPreviewStep({ onBack }: ImportPreviewStepProps = {}) {
                       </div>
 
                       {/* Filename Stem */}
-                      <span className="text-xs text-txt-primary truncate flex-1 font-medium" title={pair.stem}>
+                      <span className="text-xs leading-none text-txt-primary truncate flex-1 font-medium" title={pair.stem}>
                         {pair.stem}
                       </span>
 
@@ -555,14 +555,14 @@ export function ImportPreviewStep({ onBack }: ImportPreviewStepProps = {}) {
                           e.stopPropagation();
                           toggleGroupSelection(pair.files.map(f => f.path), false);
                         }}
-                        className="w-4 h-4 rounded flex items-center justify-center text-txt-tertiary hover:text-danger hover:bg-danger/10 transition-all opacity-0 group-hover:opacity-100" 
+                        className="w-4 h-4 rounded flex items-center justify-center text-txt-tertiary hover:text-danger hover:bg-danger/10 invisible group-hover:visible" 
                         title={t('preview.excludePhoto')}
                       >
                         <X className="w-3 h-3" />
                       </button>
 
                       {/* Combined File Size */}
-                      <span className="text-[10px] text-txt-tertiary ml-auto flex-shrink-0">
+                      <span className="text-[10px] leading-none text-txt-tertiary ml-auto flex-shrink-0">
                         {(pair.totalSize / (1024 * 1024)).toFixed(1)} MB
                       </span>
                     </div>

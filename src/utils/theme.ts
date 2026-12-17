@@ -17,17 +17,38 @@ export function resolveTheme(mode: ThemeMode): ResolvedTheme {
  * Also syncs the native window titlebar via the `set_window_theme` command.
  */
 export function applyTheme(mode: ThemeMode): () => void {
-  const apply = () => {
-    const resolved = resolveTheme(mode);
-    document.documentElement.dataset.theme = resolved;
-    invoke('set_window_theme', { theme: resolved }).catch(() => {});
-  };
-  apply();
+  let isActive = true;
+  let rafId: number | null = null;
+
+  if (mode === 'dark' || mode === 'light') {
+    document.documentElement.dataset.theme = mode;
+    invoke('set_window_theme', { theme: mode }).catch(() => {});
+  } else {
+    document.documentElement.dataset.theme = resolveTheme('system');
+    invoke('set_window_theme', { theme: null })
+      .catch(() => {})
+      .finally(() => {
+        if (!isActive) return;
+        rafId = window.requestAnimationFrame(() => {
+          rafId = null;
+          if (!isActive) return;
+          document.documentElement.dataset.theme = resolveTheme('system');
+        });
+      });
+  }
 
   const mq = window.matchMedia('(prefers-color-scheme: light)');
   const onChange = () => {
-    if (mode === 'system') apply();
+    if (mode === 'system' && isActive) {
+      document.documentElement.dataset.theme = resolveTheme('system');
+    }
   };
   mq.addEventListener('change', onChange);
-  return () => mq.removeEventListener('change', onChange);
+  return () => {
+    isActive = false;
+    if (rafId !== null) {
+      window.cancelAnimationFrame(rafId);
+    }
+    mq.removeEventListener('change', onChange);
+  };
 }
