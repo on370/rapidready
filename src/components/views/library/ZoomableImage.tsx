@@ -49,6 +49,9 @@ export function ZoomableImage({
   const imageRef = useRef<HTMLImageElement>(null);
   const minimapRef = useRef<HTMLDivElement>(null);
   const startDragPos = useRef({ x: 0, y: 0 });
+  const mouseDownClientPosRef = useRef({ x: 0, y: 0 });
+  const didDragRef = useRef(false);
+  const lastZoomInAtRef = useRef(0);
 
   // Cleanup zoom transition timeout on unmount
   useEffect(() => {
@@ -157,23 +160,36 @@ export function ZoomableImage({
     }
   }, [loupeScale, clampAndSetPosition]);
 
-  const performZoomIn = useCallback((amount: number) => {
-    const base = loupeScale <= 0 ? 1 : loupeScale;
-    const next = Math.min(5, Math.round((base + amount) * 100) / 100);
-    setLoupeScale(next);
-  }, [loupeScale, setLoupeScale]);
+  const getFitScale = useCallback(() => {
+    if (!containerRef.current || !imageRef.current) return 0.25;
+    const contRect = containerRef.current.getBoundingClientRect();
+    const natW = imageRef.current.naturalWidth;
+    const natH = imageRef.current.naturalHeight;
+    if (contRect.width <= 0 || contRect.height <= 0 || natW <= 0 || natH <= 0) {
+      return 0.25;
+    }
+    return Math.min(1, Math.min(contRect.width / natW, contRect.height / natH));
+  }, []);
 
-  const performZoomOut = useCallback((amount: number) => {
+  const performZoomIn = useCallback((factor = 1.2) => {
+    const fitScale = getFitScale();
+    const base = loupeScale <= 0 ? (fitScale >= 1 ? 1 : fitScale) : loupeScale;
+    const next = Math.min(5, Math.round(base * factor * 1000) / 1000);
+    setLoupeScale(next);
+  }, [loupeScale, getFitScale, setLoupeScale]);
+
+  const performZoomOut = useCallback((factor = 1.2) => {
     if (loupeScale <= 0) return;
-    const next = Math.round((loupeScale - amount) * 100) / 100;
-    if (next < 0.8) {
+    const fitScale = getFitScale();
+    const next = Math.round((loupeScale / factor) * 1000) / 1000;
+    if (next <= fitScale * 1.05) {
       setLoupeScale(0);
       setPosition({ x: 0, y: 0 });
       zoomAnchorRef.current = { relX: 0, relY: 0 };
     } else {
       setLoupeScale(next);
     }
-  }, [loupeScale, setLoupeScale]);
+  }, [loupeScale, getFitScale, setLoupeScale]);
 
   const toggleZoom = useCallback((e?: ReactMouseEvent) => {
     setIsZoomTransitioning(true);
@@ -190,6 +206,7 @@ export function ZoomableImage({
       setPosition({ x: 0, y: 0 });
       zoomAnchorRef.current = { relX: 0, relY: 0 };
     } else {
+      lastZoomInAtRef.current = performance.now();
       setLoupeScale(1); // 1 is 100% native resolution
       if (e && imageRef.current && imageRef.current.naturalWidth > 0 && imageRef.current.naturalHeight > 0) {
         const imgRect = imageRef.current.getBoundingClientRect();
@@ -220,11 +237,11 @@ export function ZoomableImage({
       }
       if (e.key === '+' || e.key === '=') {
         setIsZoomTransitioning(false);
-        performZoomIn(0.5);
+        performZoomIn(1.4);
       }
       if (e.key === '-' || e.key === '_') {
         setIsZoomTransitioning(false);
-        performZoomOut(0.5);
+        performZoomOut(1.4);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -246,10 +263,19 @@ export function ZoomableImage({
       }
     }
     setIsDragging(true);
+    didDragRef.current = false;
+    mouseDownClientPosRef.current = { x: e.clientX, y: e.clientY };
     startDragPos.current = { 
       x: e.clientX - position.x,
       y: e.clientY - position.y
     };
+  };
+
+  const onDoubleClick = (e: ReactMouseEvent) => {
+    if (e.button !== 0) return;
+    if (isZoomed && !didDragRef.current && performance.now() - lastZoomInAtRef.current > 300) {
+      toggleZoom();
+    }
   };
 
   const handleMinimapMove = useCallback((e: ReactMouseEvent | MouseEvent) => {
@@ -297,6 +323,11 @@ export function ZoomableImage({
       if (isMinimapDragging) {
         handleMinimapMove(e);
       } else if (isDragging && isZoomed) {
+        const dx = e.clientX - mouseDownClientPosRef.current.x;
+        const dy = e.clientY - mouseDownClientPosRef.current.y;
+        if (dx * dx + dy * dy > 16) {
+          didDragRef.current = true;
+        }
         clampAndSetPosition(
           e.clientX - startDragPos.current.x,
           e.clientY - startDragPos.current.y
@@ -323,9 +354,9 @@ export function ZoomableImage({
     setIsZoomTransitioning(false);
     const isZoomIn = invertScrollZoom ? e.deltaY > 0 : e.deltaY < 0;
     if (isZoomIn) {
-      performZoomIn(0.15); // Smooth scrolling step
+      performZoomIn(1.2); // Progressive smooth scrolling step
     } else {
-      performZoomOut(0.15);
+      performZoomOut(1.2);
     }
   };
 
@@ -448,6 +479,7 @@ export function ZoomableImage({
             }}
             onError={() => setLoadFailed(true)}
             onMouseDown={onMouseDown}
+            onDoubleClick={onDoubleClick}
             onTransitionEnd={() => setIsZoomTransitioning(false)}
             className={`select-none ${isZoomTransitioning ? "transition-transform duration-200" : ""}`}
             style={{

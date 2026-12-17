@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { X, Star } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { listen } from '@tauri-apps/api/event';
 import { openUrl } from '@tauri-apps/plugin-opener';
@@ -80,9 +80,10 @@ export function AboutModal() {
           <div className="flex flex-col items-center gap-3 mt-8 w-full">
             <button 
               onClick={() => openUrl('https://github.com/on370/rapidready')}
-              className="w-full py-2 bg-app-deepest hover:bg-app-hover border border-app-border rounded-lg text-xs font-medium text-txt-primary transition-colors cursor-pointer"
+              className="w-full py-2 px-3 bg-app-deepest hover:bg-app-hover border border-app-border hover:border-amber-400/40 rounded-lg text-xs font-medium text-txt-primary transition-colors cursor-pointer flex items-center justify-center gap-2"
             >
-              {t('about.repo', 'GitHub Repository')}
+              <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400/20 flex-shrink-0" />
+              <span>{t('about.starOnGithub', 'Enjoying RapidReady? Star on GitHub')}</span>
             </button>
             <button 
               onClick={() => openUrl('https://www.getrapidraw.com/')}
