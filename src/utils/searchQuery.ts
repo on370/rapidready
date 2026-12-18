@@ -236,9 +236,17 @@ function matchesTypeSingle(img: LibraryImage, typeFilter: string): boolean {
   return ext === typeFilter;
 }
 
-function matchesFreeTextOnImage(img: LibraryImage, needle: string): boolean {
+function matchesFreeTextOnImage(
+  img: LibraryImage,
+  needle: string,
+  normRootPrefix?: string
+): boolean {
   if (img.name.toLowerCase().includes(needle)) return true;
-  if (img.path.toLowerCase().includes(needle)) return true;
+  let relPath = img.path.replace(/\\/g, '/').toLowerCase();
+  if (normRootPrefix && relPath.startsWith(normRootPrefix)) {
+    relPath = relPath.slice(normRootPrefix.length);
+  }
+  if (relPath.includes(needle)) return true;
   if (img.camera && img.camera.toLowerCase().includes(needle)) return true;
   if (img.lens && img.lens.toLowerCase().includes(needle)) return true;
   if (img.date && img.date.toLowerCase().includes(needle)) return true;
@@ -251,7 +259,11 @@ function matchesFreeTextOnImage(img: LibraryImage, needle: string): boolean {
   return false;
 }
 
-export function matchesSearchQuery(img: LibraryImage, parsed: ParsedSearchQuery): boolean {
+export function matchesSearchQuery(
+  img: LibraryImage,
+  parsed: ParsedSearchQuery,
+  normRootPrefix?: string
+): boolean {
   if (parsed.isEmpty) return true;
 
   // Camera filters
@@ -332,10 +344,10 @@ export function matchesSearchQuery(img: LibraryImage, parsed: ParsedSearchQuery)
   // Free-text tokens (logical AND across tokens; OR across fields & stackMembers)
   for (let i = 0; i < parsed.freeText.length; i++) {
     const needle = parsed.freeText[i];
-    let matched = matchesFreeTextOnImage(img, needle);
+    let matched = matchesFreeTextOnImage(img, needle, normRootPrefix);
     if (!matched && img.stackMembers && img.stackMembers.length > 0) {
       for (let j = 0; j < img.stackMembers.length; j++) {
-        if (matchesFreeTextOnImage(img.stackMembers[j], needle)) {
+        if (matchesFreeTextOnImage(img.stackMembers[j], needle, normRootPrefix)) {
           matched = true;
           break;
         }

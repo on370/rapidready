@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useTranslation } from "react-i18next";
@@ -162,7 +162,10 @@ function App() {
       "exif-batch-updated",
       (event) => {
         if (event.payload && event.payload.length > 0) {
-          useLibraryStore.getState().updateBatchExifMetadata(event.payload);
+          const payload = event.payload;
+          startTransition(() => {
+            useLibraryStore.getState().updateBatchExifMetadata(payload);
+          });
         }
       }
     );
@@ -171,7 +174,10 @@ function App() {
       "exif-index-progress",
       (event) => {
         if (event.payload) {
-          useLibraryStore.getState().setExifIndexProgress(event.payload);
+          const payload = event.payload;
+          startTransition(() => {
+            useLibraryStore.getState().setExifIndexProgress(payload);
+          });
         }
       }
     );

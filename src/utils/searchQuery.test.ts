@@ -124,4 +124,14 @@ function makeImg(overrides: Partial<LibraryImage> = {}): LibraryImage {
   assertEqual(t2, 'tag:Sunset', 'upsert multi-tag toggle');
 }
 
+// 7. Archive root prefix is ignored in free-text path matching
+{
+  const parsed = parseSearchQuery('ole');
+  const rootPrefix = '/users/ole/photos/';
+  const outsideSubfolder = makeImg({ path: '/Users/ole/Photos/2024/DSC0001.ARW', name: 'DSC0001.ARW' });
+  const insideSubfolder = makeImg({ path: '/Users/ole/Photos/2024/Ole-Trip/DSC0001.ARW', name: 'DSC0001.ARW' });
+  assertEqual(matchesSearchQuery(outsideSubfolder, parsed, rootPrefix), false, 'ignore archive root prefix');
+  assertEqual(matchesSearchQuery(insideSubfolder, parsed, rootPrefix), true, 'match subfolder inside archive');
+}
+
 console.log('All searchQuery assertions passed.');

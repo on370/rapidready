@@ -180,6 +180,17 @@ export function BrowseBySection() {
     !exifIndexProgress.is_complete &&
     exifIndexProgress.total > 0;
 
+  const indexingLabel = isIndexing
+    ? t('browseBy.indexingExif', {
+        done: exifIndexProgress.done.toLocaleString(),
+        total: exifIndexProgress.total.toLocaleString(),
+      })
+    : '';
+  const indexingPercent = isIndexing
+    ? Math.min(100, Math.round((exifIndexProgress.done / exifIndexProgress.total) * 100))
+    : 0;
+  const indexingTooltip = isIndexing ? `${indexingLabel} (${indexingPercent}%)` : undefined;
+
   return (
     <div
       className={`border-t border-app-border flex flex-col flex-shrink-0 ${
@@ -204,7 +215,9 @@ export function BrowseBySection() {
           </h2>
         </div>
         {isIndexing && !browseByOpen && (
-          <Loader2 className="w-3 h-3 text-accent animate-spin flex-shrink-0" />
+          <span className="flex items-center flex-shrink-0" title={indexingTooltip}>
+            <Loader2 className="w-3 h-3 text-accent animate-spin flex-shrink-0" />
+          </span>
         )}
       </button>
 
@@ -213,14 +226,12 @@ export function BrowseBySection() {
         <div className="overflow-y-auto px-2 pb-2 space-y-1 border-t border-app-border/50 pt-1.5">
           {/* Subtle Background EXIF Indexing Progress */}
           {isIndexing && (
-            <div className="flex items-center gap-1.5 px-2 py-1 mb-1 rounded-md bg-accent/10 text-[11px] text-accent">
+            <div
+              className="flex items-center gap-1.5 px-2 py-1 mb-1 rounded-md bg-accent/10 text-[11px] text-accent"
+              title={indexingTooltip}
+            >
               <Loader2 className="w-3 h-3 animate-spin flex-shrink-0" />
-              <span className="truncate tabular-nums">
-                {t('browseBy.indexingExif', {
-                  done: exifIndexProgress.done.toLocaleString(),
-                  total: exifIndexProgress.total.toLocaleString(),
-                })}
-              </span>
+              <span className="truncate tabular-nums">{indexingLabel}</span>
             </div>
           )}
 

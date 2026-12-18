@@ -72,47 +72,54 @@ fn run_background_exif_indexing_pass(
 
     let mut done = 0usize;
     let mut batch: Vec<(String, rapidready_core::metadata_resolver::BasicExifInfo)> =
-        Vec::with_capacity(64);
-    let mut last_flush = std::time::Instant::now();
+        Vec::with_capacity(256);
+    let mut pending_emit: Vec<ExifBatchUpdatedItem> = Vec::with_capacity(256);
+    let mut last_commit = std::time::Instant::now();
+    let mut last_emit = std::time::Instant::now();
 
-    let flush_batch = |batch: &mut Vec<(String, rapidready_core::metadata_resolver::BasicExifInfo)>,
-                       done: usize,
-                       is_complete: bool| {
-        if !batch.is_empty() {
+    let commit_batch =
+        |batch: &mut Vec<(String, rapidready_core::metadata_resolver::BasicExifInfo)>,
+         pending_emit: &mut Vec<ExifBatchUpdatedItem>| {
+            if batch.is_empty() {
+                return;
+            }
             if catalog.commit_exif_index_batch(batch).is_ok() {
-                let updates: Vec<ExifBatchUpdatedItem> = batch
-                    .iter()
-                    .filter(|(_, info)| {
-                        info.camera.is_some()
-                            || info.lens.is_some()
-                            || info.iso.is_some()
-                            || info.aperture.is_some()
-                            || info.shutter.is_some()
-                    })
-                    .map(|(path, info)| ExifBatchUpdatedItem {
-                        path: path.clone(),
-                        camera: info.camera.clone(),
-                        lens: info.lens.clone(),
-                        iso: info.iso.clone(),
-                        aperture: info.aperture.clone(),
-                        shutter: info.shutter.clone(),
-                    })
-                    .collect();
-                if !updates.is_empty() {
-                    let _ = app.emit("exif-batch-updated", updates);
+                for (path, info) in batch.iter() {
+                    if info.camera.is_some()
+                        || info.lens.is_some()
+                        || info.iso.is_some()
+                        || info.aperture.is_some()
+                        || info.shutter.is_some()
+                    {
+                        pending_emit.push(ExifBatchUpdatedItem {
+                            path: path.clone(),
+                            camera: info.camera.clone(),
+                            lens: info.lens.clone(),
+                            iso: info.iso.clone(),
+                            aperture: info.aperture.clone(),
+                            shutter: info.shutter.clone(),
+                        });
+                    }
                 }
             }
             batch.clear();
-        }
-        let _ = app.emit(
-            "exif-index-progress",
-            ExifIndexProgress {
-                done,
-                total,
-                is_complete,
-            },
-        );
-    };
+        };
+
+    let emit_pending =
+        |pending_emit: &mut Vec<ExifBatchUpdatedItem>, done: usize, is_complete: bool| {
+            if !pending_emit.is_empty() {
+                let updates = std::mem::take(pending_emit);
+                let _ = app.emit("exif-batch-updated", updates);
+            }
+            let _ = app.emit(
+                "exif-index-progress",
+                ExifIndexProgress {
+                    done,
+                    total,
+                    is_complete,
+                },
+            );
+        };
 
     for file_path in unchecked_paths {
         if controller.check_pause_or_cancel() {
@@ -133,13 +140,18 @@ fn run_background_exif_indexing_pass(
         batch.push((file_path, info));
         done += 1;
 
-        if batch.len() >= 64 || last_flush.elapsed() >= std::time::Duration::from_millis(300) {
-            flush_batch(&mut batch, done, false);
-            last_flush = std::time::Instant::now();
+        if batch.len() >= 256 || last_commit.elapsed() >= std::time::Duration::from_millis(1000) {
+            commit_batch(&mut batch, &mut pending_emit);
+            last_commit = std::time::Instant::now();
+        }
+        if last_emit.elapsed() >= std::time::Duration::from_millis(1500) {
+            emit_pending(&mut pending_emit, done, false);
+            last_emit = std::time::Instant::now();
         }
     }
 
-    flush_batch(&mut batch, done, true);
+    commit_batch(&mut batch, &mut pending_emit);
+    emit_pending(&mut pending_emit, done, true);
 }
 
 #[derive(Clone)]

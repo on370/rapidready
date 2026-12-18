@@ -552,9 +552,15 @@ export function LibraryCenter({
     [searchQuery]
   );
 
+  const normRootPrefix = React.useMemo(() => {
+    if (!rootPath) return undefined;
+    const normRoot = normalizePath(rootPath).replace(/\/+$/, '').toLowerCase();
+    return normRoot ? `${normRoot}/` : undefined;
+  }, [rootPath]);
+
   const displayedImages = React.useMemo(() => {
     return stackedScopedImages.filter(img => {
-      if (!parsedSearchQuery.isEmpty && !matchesSearchQuery(img, parsedSearchQuery)) {
+      if (!parsedSearchQuery.isEmpty && !matchesSearchQuery(img, parsedSearchQuery, normRootPrefix)) {
         return false;
       }
       if (selectedTagFilter && !img.culling.tags.includes(selectedTagFilter)) {
@@ -574,7 +580,7 @@ export function LibraryCenter({
       }
       return true; // 'all'
     });
-  }, [stackedScopedImages, parsedSearchQuery, selectedTagFilter, selectedColorFilter, selectedRatingFilter, filterMode]);
+  }, [stackedScopedImages, parsedSearchQuery, normRootPrefix, selectedTagFilter, selectedColorFilter, selectedRatingFilter, filterMode]);
 
   const lastCountsRef = useRef<{ tags: { name: string; count: number }[]; colors: Map<string, number>; ratings: number[] }>({
     tags: [],
