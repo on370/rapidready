@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { 
   RotateCw, RotateCcw, Check, X, CircleSlash, Star, Rocket, 
-  FolderOpen, FolderMinus, Bookmark, BookmarkPlus, ChevronRight, Plus 
+  FolderOpen, FolderMinus, Bookmark, BookmarkPlus, ChevronRight, Plus, Download 
 } from 'lucide-react';
 import { modSymbol, shiftSymbol, revealLabel } from '../../../utils/platform';
 import { COLOR_PALETTE } from '../../../constants/culling';
@@ -39,6 +39,7 @@ export interface ContextMenuProps {
   onSetColor?: (color: string | null) => void;
   onOpenInRapidRaw: () => void;
   onShowInFinder: () => void;
+  onExportSelected?: () => void;
   zoomOptions?: {
     currentScale: number;
     onSetScale: (scale: number) => void;
@@ -62,6 +63,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
   onSetColor,
   onOpenInRapidRaw,
   onShowInFinder,
+  onExportSelected,
   zoomOptions,
   onRemoveFromCollection,
   onRemoveFromAllCollections,
@@ -107,7 +109,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
 
   // Adjust coordinates so the menu doesn't overflow screen
   const menuWidth = 240;
-  const menuHeight = zoomOptions ? 490 : 400;
+  const menuHeight = zoomOptions ? 520 : 430;
   // If not enough room to the right, open to the left of the cursor
   const adjX = x + menuWidth > window.innerWidth - 10
     ? Math.max(10, x - menuWidth)
@@ -530,6 +532,22 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
           </div>
           <span className="text-[10px] text-txt-tertiary font-mono">{modSymbol}{shiftSymbol}F</span>
         </button>
+        {onExportSelected && selectedCount > 0 && (
+          <button
+            onClick={() => { onExportSelected(); onClose(); }}
+            className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-app-hover transition-colors cursor-pointer group gap-2"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <Download className="w-3.5 h-3.5 text-txt-tertiary group-hover:text-accent shrink-0" />
+              <span className="truncate">
+                {selectedCount === 1
+                  ? t('contextMenu.exportSelectedSingle')
+                  : t('contextMenu.exportSelectedCount', { count: selectedCount })}
+              </span>
+            </div>
+            <span className="text-[10px] text-txt-tertiary font-mono shrink-0">{modSymbol}{shiftSymbol}E</span>
+          </button>
+        )}
       </div>
     </div>,
     document.body

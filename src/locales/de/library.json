@@ -105,7 +105,8 @@
     "focusSensitivity": "Empfindlichkeit",
     "focusSensHigh": "Hoch",
     "focusSensNormal": "Normal",
-    "focusSensLow": "Niedrig"
+    "focusSensLow": "Niedrig",
+    "exportSelected": "Auswahl exportieren…"
   },
   "contextMenu": {
     "selectedCount": "{{count}} Bilder ausgewählt",
@@ -118,7 +119,9 @@
     "reject": "Als verworfen markieren",
     "unrated": "Markierung aufheben",
     "rating": "Bewertung:",
-    "zeroStars": "0 Sterne"
+    "zeroStars": "0 Sterne",
+    "exportSelectedSingle": "Foto exportieren…",
+    "exportSelectedCount": "{{count}} Fotos exportieren…"
   },
   "filters": {
     "label": "Filter:",
@@ -570,6 +573,11 @@
   },
   "exportModal": {
     "title": "Sammlung exportieren",
+    "selectionTitle_one": "1 ausgewähltes Foto exportieren",
+    "selectionTitle_other": "{{count}} ausgewählte Fotos exportieren",
+    "selectionSubtitle": "In der angezeigten Grid-Reihenfolge",
+    "selectionStackNote": "{{files}} Dateien (aus {{stacks}} Stapeln) · In der angezeigten Grid-Reihenfolge",
+    "selectionSequentialLabel": "Grid-Reihenfolge als feste Sequenz erzwingen (Fotobuch & Web)",
     "photosCount": "Fotos",
     "pickDirTitle": "Zielordner für Export auswählen",
     "errNoDir": "Bitte wähle einen Zielordner aus.",

@@ -20,6 +20,7 @@ pub enum ExportResizeMode {
 #[derive(Serialize, Deserialize, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct CollectionExportOptions {
+    #[serde(default)]
     pub album_id: String,
     pub destination_dir: String,
     pub filename_prefix: String,
@@ -513,6 +514,25 @@ mod tests {
         assert!(!icc2.is_empty(), "Must preserve Display P3 ICC profile");
 
         let _ = fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_collection_export_options_deserializes_without_album_id() {
+        let json = r#"{
+            "destinationDir": "/tmp/out",
+            "filenamePrefix": "",
+            "digits": 3,
+            "preserveOriginalName": true,
+            "resizeMode": { "mode": "original" },
+            "jpegQuality": 92,
+            "synthesizeExifDates": false,
+            "isSequential": false
+        }"#;
+        let opts: CollectionExportOptions = serde_json::from_str(json).expect("deserialize");
+        assert_eq!(opts.album_id, "");
+        assert_eq!(opts.destination_dir, "/tmp/out");
+        assert_eq!(opts.resize_mode, ExportResizeMode::Original);
+        assert!(!opts.is_sequential);
     }
 }
 

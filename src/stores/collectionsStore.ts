@@ -27,8 +27,17 @@ export type ExportResizeMode =
   | { mode: 'longEdge'; value: number }
   | { mode: 'custom'; value: { width: number; height: number } };
 
+export type ExportTarget =
+  | { kind: 'collection'; album: Album }
+  | { kind: 'selection'; paths: string[]; selectedItemCount: number };
+
+export function getExportTargetPaths(target: ExportTarget | null): string[] {
+  if (!target) return [];
+  return target.kind === 'collection' ? target.album.images : target.paths;
+}
+
 export interface CollectionExportOptions {
-  albumId: string;
+  albumId?: string;
   destinationDir: string;
   filenamePrefix: string;
   digits: number;
@@ -58,7 +67,7 @@ interface CollectionsStore {
 
   // Export Modal state
   isExportModalOpen: boolean;
-  exportTarget: Album | null;
+  exportTarget: ExportTarget | null;
 
   // Actions
   loadCollections: () => Promise<void>;
@@ -75,8 +84,9 @@ interface CollectionsStore {
   sortCollectionByExif: (albumId: string) => Promise<void>;
 
   openExportModal: (collection: Album) => void;
+  openSelectionExportModal: (paths: string[], selectedItemCount?: number) => void;
   closeExportModal: () => void;
-  exportCollection: (options: CollectionExportOptions) => Promise<number>;
+  runExport: (options: Omit<CollectionExportOptions, 'albumId'>) => Promise<number>;
   cancelExport: () => Promise<void>;
 }
 
@@ -283,15 +293,38 @@ export const useCollectionsStore = create<CollectionsStore>((set, get) => ({
   },
 
   openExportModal: (collection: Album) => {
-    set({ isExportModalOpen: true, exportTarget: collection });
+    set({ isExportModalOpen: true, exportTarget: { kind: 'collection', album: collection } });
+  },
+
+  openSelectionExportModal: (paths: string[], selectedItemCount?: number) => {
+    set({
+      isExportModalOpen: true,
+      exportTarget: {
+        kind: 'selection',
+        paths,
+        selectedItemCount: selectedItemCount ?? paths.length,
+      },
+    });
   },
 
   closeExportModal: () => {
     set({ isExportModalOpen: false, exportTarget: null });
   },
 
-  exportCollection: async (options: CollectionExportOptions) => {
-    return await invoke<number>('export_collection', { options });
+  runExport: async (options: Omit<CollectionExportOptions, 'albumId'>) => {
+    const target = get().exportTarget;
+    if (!target) {
+      throw new Error('No export target active');
+    }
+    if (target.kind === 'collection') {
+      return await invoke<number>('export_collection', {
+        options: { ...options, albumId: target.album.id },
+      });
+    }
+    return await invoke<number>('export_photos', {
+      paths: target.paths,
+      options,
+    });
   },
 
   cancelExport: async () => {

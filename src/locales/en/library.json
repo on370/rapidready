@@ -105,7 +105,8 @@
     "focusSensitivity": "Sensitivity",
     "focusSensHigh": "High",
     "focusSensNormal": "Normal",
-    "focusSensLow": "Low"
+    "focusSensLow": "Low",
+    "exportSelected": "Export selected…"
   },
   "contextMenu": {
     "selectedCount": "{{count}} images selected",
@@ -118,7 +119,9 @@
     "reject": "Set as Rejected",
     "unrated": "Unflag",
     "rating": "Rating:",
-    "zeroStars": "0 Stars"
+    "zeroStars": "0 Stars",
+    "exportSelectedSingle": "Export photo…",
+    "exportSelectedCount": "Export {{count}} photos…"
   },
   "filters": {
     "label": "Filters:",
@@ -570,6 +573,11 @@
   },
   "exportModal": {
     "title": "Export Collection",
+    "selectionTitle_one": "Export 1 selected photo",
+    "selectionTitle_other": "Export {{count}} selected photos",
+    "selectionSubtitle": "In displayed grid order",
+    "selectionStackNote": "{{files}} files (from {{stacks}} stacks) · In displayed grid order",
+    "selectionSequentialLabel": "Enforce grid order as sequence (Photobook & Web)",
     "photosCount": "photos",
     "pickDirTitle": "Select Destination Folder for Export",
     "errNoDir": "Please select a destination folder.",

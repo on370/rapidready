@@ -8,6 +8,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { normalizePath, getPreferredStackVariantIndex, isRawFilename, isVideoFilename } from "../../../utils/image";
 import { getTopLevelSelectedPaths } from "./LibraryLeftSidebar";
 import { resolveAnchorIndex, computeRangeSelection } from "../../../utils/selection";
+import { collectSelectionForExport } from "../../../utils/exportSelection";
 import { parseSearchQuery, matchesSearchQuery } from "../../../utils/searchQuery";
 
 import { CullingToolbar } from "./components/CullingToolbar";
@@ -1548,6 +1549,25 @@ export function LibraryCenter({
     });
   }, [selectedPaths, setSelectedPaths, setActiveImageIndex]);
 
+  const handleExportSelected = useCallback(() => {
+    if (isArchiveOffline) {
+      useToastStore.getState().showWarning(t('offlineBanner.message'));
+      return;
+    }
+    const selection =
+      selectedPaths.size > 0
+        ? selectedPaths
+        : activeImage
+          ? new Set([activeImage.path])
+          : new Set<string>();
+    const { paths, selectedItemCount } = collectSelectionForExport(displayedImages, selection, {
+      expandStacks: stackRawJpeg,
+    });
+    if (paths.length > 0) {
+      useCollectionsStore.getState().openSelectionExportModal(paths, selectedItemCount);
+    }
+  }, [isArchiveOffline, selectedPaths, activeImage, displayedImages, stackRawJpeg, t]);
+
   // Global Keyboard Shortcuts
   useLibraryShortcuts({
     activeImage,
@@ -1562,6 +1582,7 @@ export function LibraryCenter({
     handleCulling,
     handleSetColor,
     handleRotate,
+    onExportSelected: handleExportSelected,
   });
 
   return (
@@ -1580,6 +1601,7 @@ export function LibraryCenter({
           handleRotate={handleRotate}
           handleDeleteRejected={handleDeleteRejected}
           toggleInspector={toggleInspector}
+          onExportSelected={handleExportSelected}
         />
       </div>
 
@@ -1780,6 +1802,7 @@ export function LibraryCenter({
           onShowInFinder={() => {
             if (activeImage) invoke('show_in_finder', { path: activeImage.path });
           }}
+          onExportSelected={handleExportSelected}
           onRemoveFromCollection={handleRemoveFromCollection}
           onRemoveFromAllCollections={handleRemoveFromAllCollections}
           onAddToCollection={handleAddToCollection}

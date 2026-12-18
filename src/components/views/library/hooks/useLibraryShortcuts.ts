@@ -22,6 +22,7 @@ interface UseLibraryShortcutsProps {
   handleCulling: (flag: number | null, rating: number) => void;
   handleSetColor: (color: string | null) => void;
   handleRotate: (direction: 'cw' | 'ccw') => void;
+  onExportSelected?: () => void;
 }
 
 export function useLibraryShortcuts({
@@ -37,6 +38,7 @@ export function useLibraryShortcuts({
   handleCulling,
   handleSetColor,
   handleRotate,
+  onExportSelected,
 }: UseLibraryShortcutsProps) {
   useEffect(() => {
     // Moves the active photo; with Shift the selection becomes the range from the anchor to it.
@@ -79,6 +81,14 @@ export function useLibraryShortcuts({
         } else {
           void useUndoStore.getState().undo();
         }
+        return;
+      }
+
+      // Shortcut: Cmd/Ctrl + Shift + E -> Export selected photos
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey && (e.key === 'e' || e.key === 'E')) {
+        if (useNavigationStore.getState().activeView !== 'library') return;
+        e.preventDefault();
+        onExportSelected?.();
         return;
       }
 
@@ -410,5 +420,5 @@ export function useLibraryShortcuts({
       window.removeEventListener('rapidready:culling-undo', handleMenuUndo);
       window.removeEventListener('rapidready:culling-redo', handleMenuRedo);
     };
-  }, [activeImage, activeImageIndex, displayedImages, handleCulling, handleSetColor, handleRotate, viewMode, setViewMode, numColumns, selectAll, setSelectedPaths, setActiveImageIndex]);
+  }, [activeImage, activeImageIndex, displayedImages, handleCulling, handleSetColor, handleRotate, onExportSelected, viewMode, setViewMode, numColumns, selectAll, setSelectedPaths, setActiveImageIndex]);
 }

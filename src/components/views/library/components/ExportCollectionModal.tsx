@@ -5,7 +5,7 @@ import { listen, UnlistenFn } from '@tauri-apps/api/event';
 import { Download, Folder, X, Loader2, ChevronDown } from 'lucide-react';
 import {
   useCollectionsStore,
-  CollectionExportOptions,
+  getExportTargetPaths,
   ExportResizeMode,
   ExportProgress,
 } from '../../../../stores/collectionsStore';
@@ -13,7 +13,7 @@ import { useToastStore } from '../../../../stores/toastStore';
 
 export function ExportCollectionModal() {
   const { t } = useTranslation('library');
-  const { isExportModalOpen, exportTarget, closeExportModal, exportCollection, cancelExport } =
+  const { isExportModalOpen, exportTarget, closeExportModal, runExport, cancelExport } =
     useCollectionsStore();
 
   const [destinationDir, setDestinationDir] = useState('');
@@ -38,20 +38,25 @@ export function ExportCollectionModal() {
     setCanScrollDown(hasMore);
   }, [scrollEl]);
 
-  // Auto-calculated zero-padding digits based on collection size (min 3 digits)
-  const autoDigits = exportTarget ? Math.max(3, String(exportTarget.images.length).length) : 3;
+  const targetPaths = getExportTargetPaths(exportTarget);
+  // Auto-calculated zero-padding digits based on target size (min 3 digits)
+  const autoDigits = exportTarget ? Math.max(3, String(targetPaths.length).length) : 3;
 
   // Initialize defaults when modal opens
   useEffect(() => {
-    if (exportTarget) {
-      const sanitized = exportTarget.name
+    if (!exportTarget) return;
+    if (exportTarget.kind === 'collection') {
+      const sanitized = exportTarget.album.name
         .replace(/[^a-zA-Z0-9_\-äöüÄÖÜß]/g, '_')
         .replace(/_+/g, '_');
       setFilenamePrefix(`${sanitized}_`);
-      setProgress(null);
-      setIsExporting(false);
       setIsSequential(true);
+    } else {
+      setFilenamePrefix('');
+      setIsSequential(false);
     }
+    setProgress(null);
+    setIsExporting(false);
   }, [exportTarget]);
 
   // Handle Escape key to close modal (if not currently exporting)
@@ -169,8 +174,7 @@ export function ExportCollectionModal() {
         break;
     }
 
-    const options: CollectionExportOptions = {
-      albumId: exportTarget.id,
+    const options = {
       destinationDir,
       filenamePrefix,
       digits: autoDigits,
@@ -183,8 +187,8 @@ export function ExportCollectionModal() {
 
     try {
       setIsExporting(true);
-      setProgress({ current: 0, total: exportTarget.images.length, filename: '' });
-      const exportedCount = await exportCollection(options);
+      setProgress({ current: 0, total: targetPaths.length, filename: '' });
+      const exportedCount = await runExport(options);
       setIsExporting(false);
       useToastStore.getState().showSuccess(
         t('exportModal.exportSuccess', {
@@ -230,9 +234,25 @@ export function ExportCollectionModal() {
               <Download className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-sm font-semibold">{t('exportModal.title', 'Sammlung exportieren')}</h2>
+              <h2 className="text-sm font-semibold">
+                {exportTarget.kind === 'collection'
+                  ? t('exportModal.title', 'Sammlung exportieren')
+                  : t('exportModal.selectionTitle', { count: exportTarget.selectedItemCount })}
+              </h2>
               <p className="text-xs text-txt-tertiary">
-                {exportTarget.name} ({exportTarget.images.length} {t('exportModal.photosCount', 'Fotos')})
+                {exportTarget.kind === 'collection' ? (
+                  <>
+                    {exportTarget.album.name} ({exportTarget.album.images.length}{' '}
+                    {t('exportModal.photosCount', 'Fotos')})
+                  </>
+                ) : exportTarget.paths.length > exportTarget.selectedItemCount ? (
+                  t('exportModal.selectionStackNote', {
+                    files: exportTarget.paths.length,
+                    stacks: exportTarget.selectedItemCount,
+                  })
+                ) : (
+                  t('exportModal.selectionSubtitle')
+                )}
               </p>
             </div>
           </div>
@@ -297,7 +317,9 @@ export function ExportCollectionModal() {
               />
               <div className="flex flex-col">
                 <span className="font-semibold text-txt-primary text-xs">
-                  {t('exportModal.sequentialTitle', 'Manuelle Reihenfolge als Sequenz erzwingen (Fotobuch & Web)')}
+                  {exportTarget.kind === 'collection'
+                    ? t('exportModal.sequentialTitle', 'Manuelle Reihenfolge als Sequenz erzwingen (Fotobuch & Web)')
+                    : t('exportModal.selectionSequentialLabel')}
                 </span>
                 <span className="text-[11px] text-txt-secondary leading-relaxed mt-0.5">
                   {t(
@@ -544,7 +566,7 @@ export function ExportCollectionModal() {
         {/* Pinned Footer */}
         <div className="px-5 py-3.5 border-t border-app-border bg-app-panel flex items-center justify-between flex-shrink-0">
           <div className="text-[11px] text-txt-tertiary truncate mr-2">
-            {exportTarget.images.length} {t('exportModal.photosCount', 'Fotos')}
+            {targetPaths.length} {t('exportModal.photosCount', 'Fotos')}
             <span className="mx-1.5">•</span>
             {sizePreset === 'original'
               ? t('exportModal.presetOriginalBadge', 'Originalgröße')

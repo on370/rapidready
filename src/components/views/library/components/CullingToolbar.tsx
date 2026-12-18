@@ -6,7 +6,7 @@ import {
   Maximize2, Columns2,
   GalleryThumbnails,
   ArrowDownAZ, Calendar, HardDrive, ArrowUpNarrowWide, ArrowDownWideNarrow,
-  Layers, FolderTree, Search, SlidersHorizontal, Camera, Aperture, Gauge, FileImage
+  Layers, FolderTree, Search, SlidersHorizontal, Camera, Aperture, Gauge, FileImage, Download
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
@@ -32,6 +32,7 @@ export interface CullingToolbarProps {
   handleRotate: (direction: 'cw' | 'ccw') => void;
   handleDeleteRejected: () => void;
   toggleInspector: () => void;
+  onExportSelected?: () => void;
 }
 
 export const CullingToolbar = React.memo(function CullingToolbar({
@@ -46,6 +47,7 @@ export const CullingToolbar = React.memo(function CullingToolbar({
   handleRotate,
   handleDeleteRejected,
   toggleInspector,
+  onExportSelected,
 }: CullingToolbarProps) {
   const { t, i18n } = useTranslation('library');
   const isEn = i18n.language?.startsWith('en');
@@ -1408,6 +1410,27 @@ export const CullingToolbar = React.memo(function CullingToolbar({
                   {modSymbol}{shiftSymbol}F
                 </kbd>
               </button>
+
+              {onExportSelected && (
+                <>
+                  <div className="my-1 border-t border-app-border" />
+                  <button
+                    onClick={() => {
+                      onExportSelected();
+                      setIsShareOpen(false);
+                    }}
+                    className="w-full flex items-center justify-between px-3 py-2 text-xs text-txt-primary hover:bg-app-hover transition-colors cursor-pointer group gap-2"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Download className="w-3.5 h-3.5 text-txt-tertiary group-hover:text-accent transition-colors shrink-0" />
+                      <span className="truncate">{t('toolbar.exportSelected')}</span>
+                    </div>
+                    <kbd className="text-[10px] text-txt-tertiary font-mono px-1 py-0.5 rounded bg-app-panel border border-app-border shrink-0">
+                      {modSymbol}{shiftSymbol}E
+                    </kbd>
+                  </button>
+                </>
+              )}
             </div>
           )}
         </div>
