@@ -13,6 +13,7 @@ import { LastImportContextMenu } from "./components/LastImportContextMenu";
 import { NewFolderModal } from "./components/NewFolderModal";
 import { RenameFolderModal } from "./components/RenameFolderModal";
 import { CollectionsTree, CollectionsTreeRef } from "./components/CollectionsTree";
+import { BrowseBySection } from "./components/BrowseBySection";
 import { TempLocationCollectionsModal } from "./components/TempLocationCollectionsModal";
 import { useCollectionsStore, findAlbumById, countCollectionsInLibrary } from "../../../stores/collectionsStore";
 
@@ -1809,6 +1810,9 @@ export function LibraryLeftSidebar() {
           </div>
         </div>
       </div>
+
+      {/* Collapsible Browse By (Metadata Facets) Section */}
+      <BrowseBySection />
 
       {/* Folder Context Menu */}
       {contextMenu && (

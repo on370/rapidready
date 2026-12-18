@@ -71,6 +71,16 @@ export function useLibraryShortcuts({
         return;
       }
 
+      // Shortcut: Cmd/Ctrl + F or / -> Focus Quick Search
+      if (
+        ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && (e.key === 'f' || e.key === 'F')) ||
+        (!e.metaKey && !e.ctrlKey && !e.altKey && e.key === '/')
+      ) {
+        e.preventDefault();
+        window.dispatchEvent(new CustomEvent('rapidready:focus-search'));
+        return;
+      }
+
       // Shortcut: A (without Cmd, Ctrl, Alt, Shift) -> Toggle AF Focus Point Overlay
       if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && (e.key === 'a' || e.key === 'A')) {
         e.preventDefault();

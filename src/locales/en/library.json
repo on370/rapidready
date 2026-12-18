@@ -682,5 +682,35 @@
     "belowMany": "{{count}} images cached below in RAM",
     "one": "1 image in RAM cache",
     "many": "{{count}} images in RAM cache"
+  },
+  "search": {
+    "openTooltip": "Search ({{shortcut}})",
+    "placeholder": "Search or filter (camera:, lens:, …)",
+    "filtersToggleTooltip": "Show search filters",
+    "clearTooltip": "Clear search (Esc)",
+    "prefixesHeader": "Insert search filter",
+    "suggestionsHeader": "Suggestions for {{prefix}}",
+    "prefixCamera": "Camera",
+    "prefixLens": "Lens",
+    "prefixIso": "ISO",
+    "prefixTag": "Tag",
+    "prefixType": "File Type",
+    "prefixRating": "Rating",
+    "prefixDate": "Date",
+    "noResultsTitle": "No matches for \"{{query}}\"",
+    "noResultsHint": "Check spelling, active folder, or filter prefixes (e.g. camera:, lens:, iso:, tag:, type:, rating:, date:).",
+    "clearButton": "Clear search"
+  },
+  "browseBy": {
+    "title": "Browse by",
+    "cameras": "Cameras",
+    "lenses": "Lenses",
+    "fileTypes": "File Types",
+    "tags": "Tags",
+    "typeJpg": "JPG / Image",
+    "typeVideo": "Video",
+    "emptyGroup": "No data yet",
+    "indexingExif": "Building EXIF index: {{done}} / {{total}}…",
+    "clickHint": "Click: filter · {{mod}}+Click: combine"
   }
 }

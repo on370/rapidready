@@ -6,7 +6,7 @@ import {
   Maximize2, Columns2,
   GalleryThumbnails,
   ArrowDownAZ, Calendar, HardDrive, ArrowUpNarrowWide, ArrowDownWideNarrow,
-  Layers, FolderTree
+  Layers, FolderTree, Search, SlidersHorizontal, Camera, Aperture, Gauge, FileImage
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
@@ -17,6 +17,7 @@ import { useSettingsStore, getRawDeveloperDisplayName, openInConfiguredRawDevelo
 import { HelpPopover } from '../../../ui/HelpPopover';
 import { COLOR_PALETTE, getColorConfig } from '../../../../constants/culling';
 import { normalizeSlash } from '../../../../utils/image';
+import { formatQueryToken, getFileExtensionLower } from '../../../../utils/searchQuery';
 import { modSymbol, shiftSymbol, revealLabel } from '../../../../utils/platform';
 
 export interface CullingToolbarProps {
@@ -64,6 +65,9 @@ export const CullingToolbar = React.memo(function CullingToolbar({
     setSelectedColorFilter,
     selectedTagFilter,
     setSelectedTagFilter,
+    searchQuery,
+    setSearchQuery,
+    images: allArchiveImages,
     selectedPaths,
   } = useLibraryStore();
 
@@ -104,6 +108,8 @@ export const CullingToolbar = React.memo(function CullingToolbar({
   const tagFilterRef = useRef<HTMLDivElement>(null);
   const focusMenuRef = useRef<HTMLDivElement>(null);
   const sortMenuRef = useRef<HTMLDivElement>(null);
+  const searchBoxRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const [isShareOpen, setIsShareOpen] = useState(false);
   const [isColorPaletteOpen, setIsColorPaletteOpen] = useState(false);
@@ -112,6 +118,22 @@ export const CullingToolbar = React.memo(function CullingToolbar({
   const [isTagFilterOpen, setIsTagFilterOpen] = useState(false);
   const [isFocusSettingsOpen, setIsFocusSettingsOpen] = useState(false);
   const [isSortMenuOpen, setIsSortMenuOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isSearchDropdownOpen, setIsSearchDropdownOpen] = useState(false);
+
+  // Listen for global Cmd/Ctrl+F or '/' shortcut event
+  useEffect(() => {
+    const handleFocusSearch = () => {
+      setIsSearchOpen(true);
+      setIsSearchDropdownOpen(true);
+      requestAnimationFrame(() => {
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+      });
+    };
+    window.addEventListener('rapidready:focus-search', handleFocusSearch);
+    return () => window.removeEventListener('rapidready:focus-search', handleFocusSearch);
+  }, []);
 
   // Close menus when clicking outside
   useEffect(() => {
@@ -136,6 +158,12 @@ export const CullingToolbar = React.memo(function CullingToolbar({
       }
       if (sortMenuRef.current && !sortMenuRef.current.contains(e.target as Node)) {
         setIsSortMenuOpen(false);
+      }
+      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
+        setIsSearchDropdownOpen(false);
+        if (!useLibraryStore.getState().searchQuery) {
+          setIsSearchOpen(false);
+        }
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -166,6 +194,106 @@ export const CullingToolbar = React.memo(function CullingToolbar({
     return { count, singleTopPath };
   }, [selectedFolderPaths]);
 
+  // Detect trailing prefix for contextual 1-click value suggestions (only computed while dropdown is open)
+  const trailingPrefixMatch = useMemo(() => {
+    if (!isSearchDropdownOpen) return null;
+    const m = searchQuery.match(/(?:^|\s)(camera|cam|lens|tag|kw|type):([^\s"]*)$/i);
+    if (!m) return null;
+    const rawPrefix = m[1].toLowerCase();
+    const canonical = rawPrefix === 'cam' ? 'camera' : rawPrefix === 'kw' ? 'tag' : rawPrefix;
+    return {
+      canonical: canonical as 'camera' | 'lens' | 'tag' | 'type',
+      partial: m[2].toLowerCase(),
+      matchLen: m[0].length,
+      leadingSpace: m[0].startsWith(' ') ? ' ' : '',
+    };
+  }, [isSearchDropdownOpen, searchQuery]);
+
+  const prefixValueSuggestions = useMemo(() => {
+    if (!isSearchDropdownOpen || !trailingPrefixMatch) return [];
+    const { canonical, partial } = trailingPrefixMatch;
+    const counts = new Map<string, number>();
+
+    if (canonical === 'type') {
+      let rawCount = 0;
+      let jpgCount = 0;
+      let vidCount = 0;
+      const extCounts = new Map<string, number>();
+      for (const img of allArchiveImages) {
+        if (img.is_raw) rawCount++;
+        else if (img.is_video) vidCount++;
+        else {
+          const ext = getFileExtensionLower(img.name);
+          if (ext === 'jpg' || ext === 'jpeg') jpgCount++;
+        }
+        const ext = getFileExtensionLower(img.name);
+        if (ext) extCounts.set(ext.toUpperCase(), (extCounts.get(ext.toUpperCase()) || 0) + 1);
+      }
+      if (rawCount > 0) counts.set('raw', rawCount);
+      if (jpgCount > 0) counts.set('jpg', jpgCount);
+      if (vidCount > 0) counts.set('video', vidCount);
+      for (const [ext, c] of extCounts.entries()) {
+        const lower = ext.toLowerCase();
+        if (lower !== 'jpg' && lower !== 'jpeg') {
+          counts.set(lower, c);
+        }
+      }
+    } else if (canonical === 'camera') {
+      for (const img of allArchiveImages) {
+        if (img.camera) counts.set(img.camera, (counts.get(img.camera) || 0) + 1);
+      }
+    } else if (canonical === 'lens') {
+      for (const img of allArchiveImages) {
+        if (img.lens) counts.set(img.lens, (counts.get(img.lens) || 0) + 1);
+      }
+    } else if (canonical === 'tag') {
+      for (const img of allArchiveImages) {
+        for (const tag of img.culling.tags) {
+          counts.set(tag, (counts.get(tag) || 0) + 1);
+        }
+      }
+    }
+
+    return Array.from(counts.entries())
+      .filter(([val]) => !partial || val.toLowerCase().includes(partial))
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 10)
+      .map(([value, count]) => ({ value, count }));
+  }, [isSearchDropdownOpen, trailingPrefixMatch, allArchiveImages]);
+
+  const handleInsertPrefix = (prefix: string) => {
+    const trimmedEnd = searchQuery.trimEnd();
+    const next = trimmedEnd ? `${trimmedEnd} ${prefix}:` : `${prefix}:`;
+    setSearchQuery(next);
+    setIsSearchOpen(true);
+    setIsSearchDropdownOpen(true);
+    requestAnimationFrame(() => {
+      const el = searchInputRef.current;
+      if (el) {
+        el.focus();
+        el.setSelectionRange(next.length, next.length);
+      }
+    });
+  };
+
+  const handleSelectPrefixValue = (value: string) => {
+    if (!trailingPrefixMatch) return;
+    const base = searchQuery.slice(0, searchQuery.length - trailingPrefixMatch.matchLen);
+    const token = formatQueryToken(trailingPrefixMatch.canonical, value);
+    const next = `${base}${trailingPrefixMatch.leadingSpace}${token} `;
+    setSearchQuery(next);
+    setIsSearchDropdownOpen(false);
+    requestAnimationFrame(() => {
+      const el = searchInputRef.current;
+      if (el) {
+        el.focus();
+        el.setSelectionRange(next.length, next.length);
+      }
+    });
+  };
+
+  const searchExpanded = isSearchOpen || searchQuery.length > 0;
+
   return (
     <>
       {/* 1. Header Bar: Title, Stats, AutoAdvance, Zoom, View Mode */}
@@ -187,6 +315,154 @@ export const CullingToolbar = React.memo(function CullingToolbar({
           </p>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
+          {/* Uncluttered Quick Search (Icon -> Expandable Input + Query Prefix Dropdown) */}
+          <div ref={searchBoxRef} className="relative">
+            {!searchExpanded ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsSearchOpen(true);
+                  setIsSearchDropdownOpen(true);
+                  requestAnimationFrame(() => searchInputRef.current?.focus());
+                }}
+                className="w-[30px] h-[30px] flex items-center justify-center rounded-lg border bg-app-card border-app-border text-txt-tertiary hover:text-txt-secondary hover:border-app-border-hover transition-colors cursor-pointer"
+                title={t('search.openTooltip', { shortcut: `${modSymbol}F` })}
+                aria-label={t('search.openTooltip', { shortcut: `${modSymbol}F` })}
+              >
+                <Search className="w-3.5 h-3.5" />
+              </button>
+            ) : (
+              <div
+                title={searchQuery.trim() ? searchQuery : undefined}
+                className={`h-[30px] flex items-center gap-1.5 px-2 rounded-lg bg-app-input border focus-within:border-accent transition-all ${
+                  searchQuery.trim() !== ''
+                    ? 'w-72 lg:w-80 xl:w-96 border-accent/50'
+                    : 'w-60 border-app-border'
+                }`}
+              >
+                <Search className="w-3.5 h-3.5 text-txt-tertiary flex-shrink-0" />
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  value={searchQuery}
+                  title={searchQuery.trim() ? searchQuery : undefined}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setIsSearchDropdownOpen(true);
+                  }}
+                  onFocus={() => setIsSearchDropdownOpen(true)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      e.preventDefault();
+                      setSearchQuery('');
+                      setIsSearchDropdownOpen(false);
+                      setIsSearchOpen(false);
+                      searchInputRef.current?.blur();
+                    } else if (e.key === 'Enter') {
+                      e.preventDefault();
+                      setIsSearchDropdownOpen(false);
+                      searchInputRef.current?.blur();
+                    }
+                  }}
+                  placeholder={t('search.placeholder')}
+                  className="flex-1 min-w-0 bg-transparent text-xs text-txt-primary placeholder:text-txt-tertiary outline-none"
+                />
+                {searchQuery.trim() !== '' && (
+                  <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-accent/15 text-accent flex-shrink-0 tabular-nums leading-none">
+                    {displayedImages.length}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsSearchDropdownOpen((prev) => !prev);
+                    searchInputRef.current?.focus();
+                  }}
+                  className={`p-0.5 rounded transition-colors cursor-pointer flex-shrink-0 ${
+                    isSearchDropdownOpen ? 'text-accent bg-accent/10' : 'text-txt-tertiary hover:text-txt-secondary'
+                  }`}
+                  title={t('search.filtersToggleTooltip')}
+                >
+                  <SlidersHorizontal className="w-3 h-3" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setIsSearchDropdownOpen(false);
+                    setIsSearchOpen(false);
+                  }}
+                  className="w-5 h-5 rounded-full flex items-center justify-center bg-hi-10 hover:bg-danger/20 text-txt-primary hover:text-danger transition-colors cursor-pointer flex-shrink-0"
+                  title={t('search.clearTooltip')}
+                >
+                  <X className="w-3 h-3 stroke-[2.25]" />
+                </button>
+              </div>
+            )}
+
+            {/* Query Prefix & Value Suggestions Dropdown */}
+            {searchExpanded && isSearchDropdownOpen && (
+              <div className="absolute top-full right-0 mt-1.5 w-72 rounded-xl bg-app-menu border border-app-border shadow-2xl py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100">
+                {trailingPrefixMatch && prefixValueSuggestions.length > 0 ? (
+                  <>
+                    <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-txt-tertiary">
+                      {t('search.suggestionsHeader', { prefix: `${trailingPrefixMatch.canonical}:` })}
+                    </div>
+                    <div className="max-h-56 overflow-y-auto">
+                      {prefixValueSuggestions.map(({ value, count }) => (
+                        <button
+                          key={value}
+                          type="button"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => handleSelectPrefixValue(value)}
+                          className="w-full flex items-center justify-between gap-2 px-3 py-1.5 text-xs text-left text-txt-secondary hover:bg-hi-5 hover:text-txt-primary transition-colors cursor-pointer"
+                        >
+                          <span className="truncate">{value}</span>
+                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-hi-5 border border-hi-10 text-txt-tertiary tabular-nums flex-shrink-0">
+                            {count}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-txt-tertiary">
+                      {t('search.prefixesHeader')}
+                    </div>
+                    {[
+                      { prefix: 'camera', label: t('search.prefixCamera'), hint: 'camera:"Sony…"', icon: <Camera className="w-3.5 h-3.5 text-txt-tertiary" /> },
+                      { prefix: 'lens', label: t('search.prefixLens'), hint: 'lens:"24mm"', icon: <Aperture className="w-3.5 h-3.5 text-txt-tertiary" /> },
+                      { prefix: 'iso', label: t('search.prefixIso'), hint: 'iso:>=1600', icon: <Gauge className="w-3.5 h-3.5 text-txt-tertiary" /> },
+                      { prefix: 'tag', label: t('search.prefixTag'), hint: 'tag:sunset', icon: <Tag className="w-3.5 h-3.5 text-txt-tertiary" /> },
+                      { prefix: 'type', label: t('search.prefixType'), hint: 'type:raw', icon: <FileImage className="w-3.5 h-3.5 text-txt-tertiary" /> },
+                      { prefix: 'rating', label: t('search.prefixRating'), hint: 'rating:>=4', icon: <Star className="w-3.5 h-3.5 text-txt-tertiary" /> },
+                      { prefix: 'date', label: t('search.prefixDate'), hint: 'date:2024-08', icon: <Calendar className="w-3.5 h-3.5 text-txt-tertiary" /> },
+                    ].map((item) => (
+                      <button
+                        key={item.prefix}
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => handleInsertPrefix(item.prefix)}
+                        className="w-full flex items-center justify-between gap-2 px-3 py-1.5 text-xs text-left text-txt-secondary hover:bg-hi-5 hover:text-txt-primary transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          {item.icon}
+                          <span className="truncate font-medium">{item.label}</span>
+                        </div>
+                        <code className="text-[10px] font-mono text-txt-tertiary bg-hi-5 px-1.5 py-0.5 rounded flex-shrink-0">
+                          {item.hint}
+                        </code>
+                      </button>
+                    ))}
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="w-px h-5 bg-app-border mx-0.5"></div>
+
           {/* Auto-Advance Toggle */}
           <button
             onClick={() => setAutoAdvance(!autoAdvance)}

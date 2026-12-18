@@ -238,6 +238,8 @@ interface LibraryStore {
   setSelectedColorFilter: (color: string | null) => void;
   selectedTagFilter: string | null;
   setSelectedTagFilter: (tag: string | null) => void;
+  searchQuery: string;
+  setSearchQuery: (q: string) => void;
   
   autoAdvance: boolean;
   setAutoAdvance: (val: boolean) => void;
@@ -976,6 +978,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
         scanState: 'idle',
         scanProgress: null,
         exifIndexProgress: null,
+        searchQuery: '',
         isInitialScan: false,
         isFullyIndexed: false,
         isArchiveOffline: false,
@@ -1038,6 +1041,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
             isFullyIndexed,
             scanStartTime: isFullyIndexed ? null : Date.now(),
             exifIndexProgress: null,
+            searchQuery: '',
             scanProgress: isFullyIndexed ? null : {
               scan_id: scanId,
               files_found: 0,
@@ -1092,6 +1096,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
       viewMode: 'grid',
       isLoading: true,
       isInitialScan: isInitial,
+      searchQuery: isContinuing ? s.searchQuery : '',
       scanStartTime: isInitial ? Date.now() : null,
       scanState: isContinuing ? 'scanning' : 'connecting',
       scanProgress: isContinuing ? {
@@ -1565,6 +1570,8 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
   setSelectedColorFilter: (color) => set({ selectedColorFilter: color, activeImageIndex: 0 }),
   selectedTagFilter: null,
   setSelectedTagFilter: (tag) => set({ selectedTagFilter: tag, activeImageIndex: 0 }),
+  searchQuery: '',
+  setSearchQuery: (q) => set({ searchQuery: q, activeImageIndex: 0 }),
   
   autoAdvance: useLibraryUIStore.getState().autoAdvance,
   setAutoAdvance: (val) => {

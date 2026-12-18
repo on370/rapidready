@@ -115,11 +115,13 @@ fn run_background_exif_indexing_pass(
     };
 
     for file_path in unchecked_paths {
-        if !controller.check_pause_or_cancel() {
+        if controller.check_pause_or_cancel() {
             break;
         }
-        rapidready_core::thumbnail::wait_while_viewport_active(Some(controller));
-        if !controller.check_pause_or_cancel() {
+        if !rapidready_core::thumbnail::wait_while_viewport_active(Some(controller)) {
+            break;
+        }
+        if controller.check_pause_or_cancel() {
             break;
         }
         let p = Path::new(&file_path);

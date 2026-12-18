@@ -682,5 +682,35 @@
     "belowMany": "{{count}} Bilder unterhalb im RAM-Cache",
     "one": "1 Bild im RAM-Cache",
     "many": "{{count}} Bilder im RAM-Cache"
+  },
+  "search": {
+    "openTooltip": "Suchen ({{shortcut}})",
+    "placeholder": "Suchen oder Filter (camera:, lens:, …)",
+    "filtersToggleTooltip": "Suchfilter anzeigen",
+    "clearTooltip": "Suche leeren (Esc)",
+    "prefixesHeader": "Suchfilter einfügen",
+    "suggestionsHeader": "Vorschläge für {{prefix}}",
+    "prefixCamera": "Kamera",
+    "prefixLens": "Objektiv",
+    "prefixIso": "ISO",
+    "prefixTag": "Schlagwort",
+    "prefixType": "Dateityp",
+    "prefixRating": "Bewertung",
+    "prefixDate": "Datum",
+    "noResultsTitle": "Keine Treffer für „{{query}}“",
+    "noResultsHint": "Prüfe Schreibweise, aktiven Ordner oder Filterpräfixe (z. B. camera:, lens:, iso:, tag:, type:, rating:, date:).",
+    "clearButton": "Suche zurücksetzen"
+  },
+  "browseBy": {
+    "title": "Durchsuchen nach",
+    "cameras": "Kameras",
+    "lenses": "Objektive",
+    "fileTypes": "Dateitypen",
+    "tags": "Schlagwörter",
+    "typeJpg": "JPG / Bild",
+    "typeVideo": "Video",
+    "emptyGroup": "Noch keine Daten",
+    "indexingExif": "EXIF-Index wird aufgebaut: {{done}} / {{total}}…",
+    "clickHint": "Klick: filtern · {{mod}}+Klick: kombinieren"
   }
 }

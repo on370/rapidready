@@ -8,6 +8,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { normalizePath, getPreferredStackVariantIndex, isRawFilename, isVideoFilename } from "../../../utils/image";
 import { getTopLevelSelectedPaths } from "./LibraryLeftSidebar";
 import { resolveAnchorIndex, computeRangeSelection } from "../../../utils/selection";
+import { parseSearchQuery, matchesSearchQuery } from "../../../utils/searchQuery";
 
 import { CullingToolbar } from "./components/CullingToolbar";
 import { LibraryGrid } from "./components/LibraryGrid";
@@ -22,7 +23,7 @@ import { useToastStore } from "../../../stores/toastStore";
 import { useDialogStore } from "../../../stores/dialogStore";
 import { useCollectionsStore, findAlbumById } from "../../../stores/collectionsStore";
 import { useSettingsStore, openInConfiguredRawDeveloper } from "../../../stores/settingsStore";
-import { FolderHeart, Download, ArrowDownAZ, X, WifiOff, RefreshCw } from "lucide-react";
+import { FolderHeart, Download, ArrowDownAZ, X, WifiOff, RefreshCw, Search } from "lucide-react";
 
 const numericCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
@@ -148,6 +149,8 @@ export function LibraryCenter({
     selectedRatingFilter,
     selectedColorFilter,
     selectedTagFilter,
+    searchQuery,
+    setSearchQuery,
     lastImportPaths, isViewingLastImport, rootPath, scanState,
     isArchiveOffline, checkArchiveAvailability,
   } = useLibraryStore();
@@ -544,8 +547,16 @@ export function LibraryCenter({
     return result;
   }, [scopedImages, stackRawJpeg, activeCollectionId]);
 
+  const parsedSearchQuery = React.useMemo(
+    () => parseSearchQuery(searchQuery),
+    [searchQuery]
+  );
+
   const displayedImages = React.useMemo(() => {
     return stackedScopedImages.filter(img => {
+      if (!parsedSearchQuery.isEmpty && !matchesSearchQuery(img, parsedSearchQuery)) {
+        return false;
+      }
       if (selectedTagFilter && !img.culling.tags.includes(selectedTagFilter)) {
         return false;
       }
@@ -563,7 +574,7 @@ export function LibraryCenter({
       }
       return true; // 'all'
     });
-  }, [stackedScopedImages, selectedTagFilter, selectedColorFilter, selectedRatingFilter, filterMode]);
+  }, [stackedScopedImages, parsedSearchQuery, selectedTagFilter, selectedColorFilter, selectedRatingFilter, filterMode]);
 
   const lastCountsRef = useRef<{ tags: { name: string; count: number }[]; colors: Map<string, number>; ratings: number[] }>({
     tags: [],
@@ -1666,6 +1677,28 @@ export function LibraryCenter({
                 onExitToGrid={() => setViewMode('grid')}
               />
             </AppErrorBoundary>
+          </div>
+        )}
+
+        {/* Search Empty-State Overlay */}
+        {displayedImages.length === 0 && searchQuery.trim() !== '' && viewMode !== 'fullscreen' && (
+          <div className="absolute inset-0 z-15 flex flex-col items-center justify-center bg-app-bg/95 p-8 text-center">
+            <div className="w-12 h-12 rounded-2xl bg-app-panel border border-app-border flex items-center justify-center mb-3 text-txt-tertiary">
+              <Search className="w-6 h-6" />
+            </div>
+            <p className="text-sm font-semibold text-txt-primary mb-1">
+              {t('search.noResultsTitle', { query: searchQuery.trim() })}
+            </p>
+            <p className="text-xs text-txt-tertiary max-w-md mb-4">
+              {t('search.noResultsHint')}
+            </p>
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              className="px-3.5 py-1.5 rounded-lg text-xs font-medium bg-accent hover:bg-accent/90 text-white transition-colors cursor-pointer"
+            >
+              {t('search.clearButton')}
+            </button>
           </div>
         )}
 
