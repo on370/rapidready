@@ -20,6 +20,12 @@ import { AppErrorBoundary } from "../../ui/AppErrorBoundary";
 
 import { useLibraryUIStore } from "../../../stores/libraryUIStore";
 import { useToastStore } from "../../../stores/toastStore";
+import {
+  captureCullingSnapshots,
+  recordCullingUndo,
+  recordRotationUndo,
+  trackCullingWrite,
+} from "../../../stores/undoStore";
 import { useDialogStore } from "../../../stores/dialogStore";
 import { useCollectionsStore, findAlbumById } from "../../../stores/collectionsStore";
 import { useSettingsStore, openInConfiguredRawDeveloper } from "../../../stores/settingsStore";
@@ -848,12 +854,15 @@ export function LibraryCenter({
     const targetPaths = expandWithStackMembers(initialPaths);
 
     try {
-      const res = await invoke<Array<{ path: string; culling: CullingState }>>('rotate_images', {
-        paths: targetPaths,
-        direction,
-      });
+      const res = await trackCullingWrite(
+        invoke<Array<{ path: string; culling: CullingState }>>('rotate_images', {
+          paths: targetPaths,
+          direction,
+        })
+      );
       if (res && res.length > 0) {
         updateImageCullings(res);
+        recordRotationUndo(targetPaths, direction);
       }
     } catch (err) {
       console.error('Failed to rotate images:', err);
@@ -872,15 +881,21 @@ export function LibraryCenter({
       : [activeImage.path];
 
     const targetPaths = expandWithStackMembers(initialPaths);
+    const beforeMap = captureCullingSnapshots(targetPaths);
 
     if (targetPaths.length > 1) {
       updateBatchCullingState(targetPaths, { flag, rating });
-      invoke<{ total: number; succeeded: number; failed: number }>('set_culling_state_batch', {
-        paths: targetPaths,
-        flag: flag === null ? 0 : flag,
-        rating,
-        color: null,
-      }).then((res) => {
+      const afterMap = captureCullingSnapshots(targetPaths);
+      recordCullingUndo(targetPaths, (p) => beforeMap.get(p), (p) => afterMap.get(p));
+
+      trackCullingWrite(
+        invoke<{ total: number; succeeded: number; failed: number }>('set_culling_state_batch', {
+          paths: targetPaths,
+          flag: flag === null ? 0 : flag,
+          rating,
+          color: null,
+        })
+      ).then((res) => {
         if (res && res.failed > 0) {
           useToastStore.getState().showWarning(
             t('errors.batchSaveFailed', { failed: res.failed, total: res.total, defaultValue: `Fehler beim Speichern von ${res.failed} von ${res.total} Dateien.` }),
@@ -897,14 +912,18 @@ export function LibraryCenter({
     } else {
       const globalIndex = images.findIndex(img => img.path === activeImage.path);
       if (globalIndex !== -1) updateCullingState(globalIndex, { flag, rating });
+      const afterMap = captureCullingSnapshots(targetPaths);
+      recordCullingUndo(targetPaths, (p) => beforeMap.get(p), (p) => afterMap.get(p));
       
-      invoke('set_culling_state', { 
-        path: activeImage.path,
-        flag,
-        rating,
-        color: activeImage.culling.color,
-        tags: activeImage.culling.tags,
-      }).catch((err) => {
+      trackCullingWrite(
+        invoke('set_culling_state', { 
+          path: activeImage.path,
+          flag,
+          rating,
+          color: activeImage.culling.color,
+          tags: activeImage.culling.tags,
+        })
+      ).catch((err) => {
         console.error('Failed to save culling state:', err);
         useToastStore.getState().showError(
           t('errors.cullingSaveFailedDesc', { defaultValue: 'Die Sidecar-Datei (.rrdata) konnte nicht geschrieben werden.' }),
@@ -931,13 +950,19 @@ export function LibraryCenter({
       : [activeImage.path];
 
     const targetPaths = expandWithStackMembers(initialPaths);
+    const beforeMap = captureCullingSnapshots(targetPaths);
 
     if (targetPaths.length > 1) {
       updateBatchCullingState(targetPaths, { color: newColor });
-      invoke<{ total: number; succeeded: number; failed: number }>('set_culling_state_batch', {
-        paths: targetPaths,
-        color: newColor || 'none',
-      }).then((res) => {
+      const afterMap = captureCullingSnapshots(targetPaths);
+      recordCullingUndo(targetPaths, (p) => beforeMap.get(p), (p) => afterMap.get(p));
+
+      trackCullingWrite(
+        invoke<{ total: number; succeeded: number; failed: number }>('set_culling_state_batch', {
+          paths: targetPaths,
+          color: newColor || 'none',
+        })
+      ).then((res) => {
         if (res && res.failed > 0) {
           useToastStore.getState().showWarning(
             t('errors.batchSaveFailed', { failed: res.failed, total: res.total, defaultValue: `Fehler beim Speichern von ${res.failed} von ${res.total} Dateien.` }),
@@ -954,14 +979,18 @@ export function LibraryCenter({
     } else {
       const globalIndex = images.findIndex(img => img.path === activeImage.path);
       if (globalIndex !== -1) updateCullingState(globalIndex, { color: newColor });
+      const afterMap = captureCullingSnapshots(targetPaths);
+      recordCullingUndo(targetPaths, (p) => beforeMap.get(p), (p) => afterMap.get(p));
 
-      invoke('set_culling_state', { 
-        path: activeImage.path,
-        flag: activeImage.culling.flag,
-        rating: activeImage.culling.rating,
-        color: newColor,
-        tags: activeImage.culling.tags,
-      }).catch((err) => {
+      trackCullingWrite(
+        invoke('set_culling_state', { 
+          path: activeImage.path,
+          flag: activeImage.culling.flag,
+          rating: activeImage.culling.rating,
+          color: newColor,
+          tags: activeImage.culling.tags,
+        })
+      ).catch((err) => {
         console.error('Failed to set color:', err);
         useToastStore.getState().showError(
           t('errors.cullingSaveFailedDesc', { defaultValue: 'Die Sidecar-Datei (.rrdata) konnte nicht geschrieben werden.' }),
@@ -1154,12 +1183,14 @@ export function LibraryCenter({
     if (imagesToUnreject.length > 0) {
       const unrejectPaths = imagesToUnreject.map(i => i.path);
       updateBatchCullingState(unrejectPaths, { flag: null });
-      invoke('set_culling_state_batch', {
-        paths: unrejectPaths,
-        flag: 0,
-        rating: null,
-        color: null,
-      }).catch((err) => console.error('Failed to unreject kept stack members:', err));
+      trackCullingWrite(
+        invoke('set_culling_state_batch', {
+          paths: unrejectPaths,
+          flag: 0,
+          rating: null,
+          color: null,
+        })
+      ).catch((err) => console.error('Failed to unreject kept stack members:', err));
     }
 
     try {

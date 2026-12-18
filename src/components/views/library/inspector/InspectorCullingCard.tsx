@@ -2,8 +2,15 @@ import { useTranslation } from "react-i18next";
 import { ChevronDown, ChevronRight, Check, Star, CircleSlash, RotateCcw, RotateCw } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { LibraryImage, useLibraryStore } from "../../../../stores/libraryStore";
+import { useLibraryUIStore } from "../../../../stores/libraryUIStore";
 import { COLOR_PALETTE } from "../../../../constants/culling";
 import { useToastStore } from "../../../../stores/toastStore";
+import {
+  captureCullingSnapshots,
+  recordCullingUndo,
+  recordRotationUndo,
+  trackCullingWrite,
+} from "../../../../stores/undoStore";
 
 interface InspectorCullingCardProps {
   activeImage: LibraryImage;
@@ -22,19 +29,34 @@ export function InspectorCullingCard({
     updateCullingState, updateBatchCullingState, updateImageCullings 
   } = useLibraryStore();
 
+  const expandWithStackMembers = (paths: string[]): string[] => {
+    if (!useLibraryUIStore.getState().stackRawJpeg) return paths;
+    const set = new Set(paths);
+    if (set.has(activeImage.path) && activeImage.stackMembers) {
+      for (const m of activeImage.stackMembers) set.add(m.path);
+    }
+    return Array.from(set);
+  };
+
   const handleCulling = (flag: number | null, rating: number) => {
-    const pathsToUpdate = selectedPaths.has(activeImage.path) && selectedPaths.size > 1
+    const initialPaths = selectedPaths.has(activeImage.path) && selectedPaths.size > 1
       ? Array.from(selectedPaths)
       : [activeImage.path];
+    const pathsToUpdate = expandWithStackMembers(initialPaths);
+    const beforeMap = captureCullingSnapshots(pathsToUpdate);
 
     if (pathsToUpdate.length > 1) {
       updateBatchCullingState(pathsToUpdate, { flag, rating });
-      invoke<{ total: number; succeeded: number; failed: number }>('set_culling_state_batch', { 
-        paths: pathsToUpdate, 
-        flag: flag === null ? 0 : flag, 
-        rating, 
-        color: null 
-      }).then((res) => {
+      const afterMap = captureCullingSnapshots(pathsToUpdate);
+      recordCullingUndo(pathsToUpdate, (p) => beforeMap.get(p), (p) => afterMap.get(p));
+      trackCullingWrite(
+        invoke<{ total: number; succeeded: number; failed: number }>('set_culling_state_batch', { 
+          paths: pathsToUpdate, 
+          flag: flag === null ? 0 : flag, 
+          rating, 
+          color: null 
+        })
+      ).then((res) => {
         if (res && res.failed > 0) {
           useToastStore.getState().showWarning(
             t('errors.batchSaveFailed', { failed: res.failed, total: res.total, defaultValue: `Fehler beim Speichern von ${res.failed} von ${res.total} Dateien.` }),
@@ -51,13 +73,17 @@ export function InspectorCullingCard({
     } else {
       const globalIndex = images.findIndex(img => img.path === activeImage.path);
       if (globalIndex !== -1) updateCullingState(globalIndex, { flag, rating });
-      invoke<import('../../../../stores/libraryStore').CullingState>('set_culling_state', { 
-        path: activeImage.path, 
-        flag, 
-        rating, 
-        color: activeImage.culling.color,
-        tags: activeImage.culling.tags,
-      }).then((updatedState) => {
+      const afterMap = captureCullingSnapshots(pathsToUpdate);
+      recordCullingUndo(pathsToUpdate, (p) => beforeMap.get(p), (p) => afterMap.get(p));
+      trackCullingWrite(
+        invoke<import('../../../../stores/libraryStore').CullingState>('set_culling_state', { 
+          path: activeImage.path, 
+          flag, 
+          rating, 
+          color: activeImage.culling.color,
+          tags: activeImage.culling.tags,
+        })
+      ).then((updatedState) => {
         if (updatedState && globalIndex !== -1) {
           updateCullingState(globalIndex, updatedState);
         }
@@ -72,16 +98,22 @@ export function InspectorCullingCard({
   };
 
   const handleSetColor = (color: string | null) => {
-    const pathsToUpdate = selectedPaths.has(activeImage.path) && selectedPaths.size > 1
+    const initialPaths = selectedPaths.has(activeImage.path) && selectedPaths.size > 1
       ? Array.from(selectedPaths)
       : [activeImage.path];
+    const pathsToUpdate = expandWithStackMembers(initialPaths);
+    const beforeMap = captureCullingSnapshots(pathsToUpdate);
 
     if (pathsToUpdate.length > 1) {
       updateBatchCullingState(pathsToUpdate, { color });
-      invoke<{ total: number; succeeded: number; failed: number }>('set_culling_state_batch', {
-        paths: pathsToUpdate,
-        color: color || 'none',
-      }).then((res) => {
+      const afterMap = captureCullingSnapshots(pathsToUpdate);
+      recordCullingUndo(pathsToUpdate, (p) => beforeMap.get(p), (p) => afterMap.get(p));
+      trackCullingWrite(
+        invoke<{ total: number; succeeded: number; failed: number }>('set_culling_state_batch', {
+          paths: pathsToUpdate,
+          color: color || 'none',
+        })
+      ).then((res) => {
         if (res && res.failed > 0) {
           useToastStore.getState().showWarning(
             t('errors.batchSaveFailed', { failed: res.failed, total: res.total, defaultValue: `Fehler beim Speichern von ${res.failed} von ${res.total} Dateien.` }),
@@ -98,13 +130,17 @@ export function InspectorCullingCard({
     } else {
       const globalIndex = images.findIndex(img => img.path === activeImage.path);
       if (globalIndex !== -1) updateCullingState(globalIndex, { color });
-      invoke<import('../../../../stores/libraryStore').CullingState>('set_culling_state', { 
-        path: activeImage.path, 
-        flag: activeImage.culling.flag, 
-        rating: activeImage.culling.rating, 
-        color,
-        tags: activeImage.culling.tags,
-      }).then((updatedState) => {
+      const afterMap = captureCullingSnapshots(pathsToUpdate);
+      recordCullingUndo(pathsToUpdate, (p) => beforeMap.get(p), (p) => afterMap.get(p));
+      trackCullingWrite(
+        invoke<import('../../../../stores/libraryStore').CullingState>('set_culling_state', { 
+          path: activeImage.path, 
+          flag: activeImage.culling.flag, 
+          rating: activeImage.culling.rating, 
+          color,
+          tags: activeImage.culling.tags,
+        })
+      ).then((updatedState) => {
         if (updatedState && globalIndex !== -1) {
           updateCullingState(globalIndex, updatedState);
         }
@@ -119,17 +155,21 @@ export function InspectorCullingCard({
   };
 
   const handleRotate = async (direction: 'cw' | 'ccw') => {
-    const pathsToRotate = selectedPaths.has(activeImage.path) && selectedPaths.size > 1
+    const initialPaths = selectedPaths.has(activeImage.path) && selectedPaths.size > 1
       ? Array.from(selectedPaths)
       : [activeImage.path];
+    const pathsToRotate = expandWithStackMembers(initialPaths);
 
     try {
-      const res = await invoke<Array<{ path: string; culling: any }>>('rotate_images', {
-        paths: pathsToRotate,
-        direction,
-      });
+      const res = await trackCullingWrite(
+        invoke<Array<{ path: string; culling: any }>>('rotate_images', {
+          paths: pathsToRotate,
+          direction,
+        })
+      );
       if (res && res.length > 0) {
         updateImageCullings(res);
+        recordRotationUndo(pathsToRotate, direction);
       }
     } catch (err) {
       console.error('Failed to rotate images:', err);

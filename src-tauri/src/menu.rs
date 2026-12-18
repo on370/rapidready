@@ -167,13 +167,29 @@ pub fn build_menu(app: &AppHandle, lang: &str) -> tauri::Result<Menu<tauri::Wry>
         ],
     )?;
 
+    let edit_undo = MenuItem::with_id(
+        app,
+        "edit_undo",
+        if is_de { "Widerrufen" } else { "Undo" },
+        true,
+        Some("CmdOrCtrl+Z"),
+    )?;
+
+    let edit_redo = MenuItem::with_id(
+        app,
+        "edit_redo",
+        if is_de { "Wiederholen" } else { "Redo" },
+        true,
+        Some("CmdOrCtrl+Shift+Z"),
+    )?;
+
     let edit_menu = Submenu::with_items(
         app,
         if is_de { "Bearbeiten" } else { "Edit" },
         true,
         &[
-            &PredefinedMenuItem::undo(app, if is_de { Some("Widerrufen") } else { None })?,
-            &PredefinedMenuItem::redo(app, if is_de { Some("Wiederholen") } else { None })?,
+            &edit_undo,
+            &edit_redo,
             &PredefinedMenuItem::separator(app)?,
             &PredefinedMenuItem::cut(app, if is_de { Some("Ausschneiden") } else { None })?,
             &PredefinedMenuItem::copy(app, if is_de { Some("Kopieren") } else { None })?,

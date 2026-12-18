@@ -290,8 +290,14 @@ export function ZoomableImage({
   useEffect(() => {
     if (disableKeyboardShortcuts) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (document.activeElement?.tagName === 'INPUT') return;
-      if (e.key === 'z' || e.key === 'Z') {
+      const activeEl = document.activeElement as HTMLElement | null;
+      if (
+        activeEl &&
+        (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.isContentEditable)
+      ) {
+        return;
+      }
+      if (!e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 'z' || e.key === 'Z')) {
         e.preventDefault();
         toggleZoom();
       }

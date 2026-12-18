@@ -712,5 +712,21 @@
     "emptyGroup": "No data yet",
     "indexingExif": "Building EXIF index: {{done}} / {{total}}…",
     "clickHint": "Click: filter · {{mod}}+Click: combine"
+  },
+  "undo": {
+    "undid_one": "Undid: {{action}} (1 photo)",
+    "undid_other": "Undid: {{action}} ({{count}} photos)",
+    "redid_one": "Redid: {{action}} (1 photo)",
+    "redid_other": "Redid: {{action}} ({{count}} photos)",
+    "nothingToUndo": "Nothing to undo",
+    "nothingToRedo": "Nothing to redo",
+    "kind": {
+      "flag": "Flag",
+      "rating": "Rating",
+      "color": "Color label",
+      "tags": "Tags",
+      "culling": "Culling",
+      "rotation": "Rotation"
+    }
   }
 }

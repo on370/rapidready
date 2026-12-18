@@ -113,6 +113,37 @@ function App() {
     };
   }, [setActiveView]);
 
+  // Listen for native Edit -> Undo / Redo menu events (route to text undo inside inputs, otherwise culling undo)
+  useEffect(() => {
+    const isTextEditable = (el: Element | null): boolean => {
+      if (!el) return false;
+      const tag = el.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") return true;
+      return (el as HTMLElement).isContentEditable === true;
+    };
+
+    const unlistenUndo = listen("menu-undo", () => {
+      if (isTextEditable(document.activeElement)) {
+        document.execCommand("undo");
+      } else {
+        window.dispatchEvent(new CustomEvent("rapidready:culling-undo"));
+      }
+    });
+
+    const unlistenRedo = listen("menu-redo", () => {
+      if (isTextEditable(document.activeElement)) {
+        document.execCommand("redo");
+      } else {
+        window.dispatchEvent(new CustomEvent("rapidready:culling-redo"));
+      }
+    });
+
+    return () => {
+      unlistenUndo.then((unlisten) => unlisten());
+      unlistenRedo.then((unlisten) => unlisten());
+    };
+  }, []);
+
   // Global view switching keyboard shortcuts (Cmd+1, Cmd+2, Cmd+,)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {

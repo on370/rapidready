@@ -712,5 +712,21 @@
     "emptyGroup": "Noch keine Daten",
     "indexingExif": "EXIF-Index wird aufgebaut: {{done}} / {{total}}…",
     "clickHint": "Klick: filtern · {{mod}}+Klick: kombinieren"
+  },
+  "undo": {
+    "undid_one": "Widerrufen: {{action}} (1 Foto)",
+    "undid_other": "Widerrufen: {{action}} ({{count}} Fotos)",
+    "redid_one": "Wiederholt: {{action}} (1 Foto)",
+    "redid_other": "Wiederholt: {{action}} ({{count}} Fotos)",
+    "nothingToUndo": "Nichts zum Widerrufen",
+    "nothingToRedo": "Nichts zum Wiederholen",
+    "kind": {
+      "flag": "Markierung",
+      "rating": "Bewertung",
+      "color": "Farblabel",
+      "tags": "Schlagwörter",
+      "culling": "Culling",
+      "rotation": "Drehung"
+    }
   }
 }

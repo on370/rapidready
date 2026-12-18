@@ -4,6 +4,7 @@ import { normalizePath, normalizeSlash, foldPathCase } from '../utils/image';
 import { useLibraryUIStore } from './libraryUIStore';
 import { useSettingsStore } from './settingsStore';
 import { useToastStore } from './toastStore';
+import { useUndoStore } from './undoStore';
 import i18n from '../i18n';
 
 let hasRestoredInitialFolder = false;
@@ -959,6 +960,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
     if (isCurrentAffected) {
       // Cancel active scan/thumbnailing
       await invoke('cancel_archive_scan').catch(console.error);
+      useUndoStore.getState().clear();
       nextScanCounter++;
 
       set({
@@ -991,6 +993,10 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
   },
   loadArchive: async (path: string, preserveExisting = false) => {
     const scanId = nextScanCounter++;
+    const prevRoot = useLibraryStore.getState().rootPath;
+    if (!preserveExisting && (!prevRoot || normalizePath(prevRoot) !== normalizePath(path))) {
+      useUndoStore.getState().clear();
+    }
     const currentImages = useLibraryStore.getState().images;
     const isContinuing = preserveExisting && currentImages.length > 0;
     const { rememberLastViewMode, lastLibraryViewMode } = useSettingsStore.getState();

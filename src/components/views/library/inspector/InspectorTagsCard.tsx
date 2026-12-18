@@ -5,6 +5,11 @@ import { invoke } from "@tauri-apps/api/core";
 import { LibraryImage, useLibraryStore } from "../../../../stores/libraryStore";
 import { useLibraryUIStore } from "../../../../stores/libraryUIStore";
 import { useToastStore } from "../../../../stores/toastStore";
+import {
+  captureCullingSnapshots,
+  recordCullingUndo,
+  trackCullingWrite,
+} from "../../../../stores/undoStore";
 import { parseCommaTags } from "../../../../utils/tags";
 
 export { parseCommaTags };
@@ -102,6 +107,7 @@ export function InspectorTagsCard({
       : [activeImage.path];
 
     const pathsToUpdate = expandWithStackMembers(initialPaths);
+    const beforeMap = captureCullingSnapshots(pathsToUpdate);
 
     if (pathsToUpdate.length > 1) {
       const missingForActive = parsedTags.filter(
@@ -124,10 +130,15 @@ export function InspectorTagsCard({
           }
         }
       }
-      invoke<{ total: number; succeeded: number; failed: number }>('set_culling_state_batch', {
-        paths: pathsToUpdate,
-        addTags: parsedTags,
-      }).then((res) => {
+      const afterMap = captureCullingSnapshots(pathsToUpdate);
+      recordCullingUndo(pathsToUpdate, (p) => beforeMap.get(p), (p) => afterMap.get(p));
+
+      trackCullingWrite(
+        invoke<{ total: number; succeeded: number; failed: number }>('set_culling_state_batch', {
+          paths: pathsToUpdate,
+          addTags: parsedTags,
+        })
+      ).then((res) => {
         if (res && res.failed > 0) {
           useToastStore.getState().showWarning(
             t('errors.batchSaveFailed', { failed: res.failed, total: res.total, defaultValue: `Fehler beim Speichern von ${res.failed} von ${res.total} Dateien.` }),
@@ -156,13 +167,18 @@ export function InspectorTagsCard({
 
       const globalIndex = images.findIndex(img => img.path === activeImage.path);
       if (globalIndex !== -1) updateCullingState(globalIndex, { tags: newTags });
-      invoke('set_culling_state', { 
-        path: activeImage.path, 
-        flag: activeImage.culling.flag, 
-        rating: activeImage.culling.rating, 
-        color: activeImage.culling.color,
-        tags: newTags,
-      }).catch((err) => {
+      const afterMap = captureCullingSnapshots(pathsToUpdate);
+      recordCullingUndo(pathsToUpdate, (p) => beforeMap.get(p), (p) => afterMap.get(p));
+
+      trackCullingWrite(
+        invoke('set_culling_state', { 
+          path: activeImage.path, 
+          flag: activeImage.culling.flag, 
+          rating: activeImage.culling.rating, 
+          color: activeImage.culling.color,
+          tags: newTags,
+        })
+      ).catch((err) => {
         console.error('Failed to add tags:', err);
         useToastStore.getState().showError(
           t('errors.cullingSaveFailedDesc', { defaultValue: 'Die Sidecar-Datei (.rrdata) konnte nicht geschrieben werden.' }),
@@ -212,14 +228,15 @@ export function InspectorTagsCard({
   };
 
   const handleRemoveTag = (tagToRemove: string) => {
-    const newTags = activeImage.culling.tags.filter(t => t !== tagToRemove);
-    activeImage.culling.tags = newTags;
-
     const initialPaths = selectedPaths.has(activeImage.path) && selectedPaths.size > 1
       ? Array.from(selectedPaths)
       : [activeImage.path];
 
     const pathsToUpdate = expandWithStackMembers(initialPaths);
+    const beforeMap = captureCullingSnapshots(pathsToUpdate);
+
+    const newTags = activeImage.culling.tags.filter(t => t !== tagToRemove);
+    activeImage.culling.tags = newTags;
 
     if (pathsToUpdate.length > 1) {
       for (const p of pathsToUpdate) {
@@ -230,10 +247,15 @@ export function InspectorTagsCard({
           if (idx !== -1) updateCullingState(idx, { tags: updated });
         }
       }
-      invoke<{ total: number; succeeded: number; failed: number }>('set_culling_state_batch', {
-        paths: pathsToUpdate,
-        removeTag: tagToRemove,
-      }).then((res) => {
+      const afterMap = captureCullingSnapshots(pathsToUpdate);
+      recordCullingUndo(pathsToUpdate, (p) => beforeMap.get(p), (p) => afterMap.get(p));
+
+      trackCullingWrite(
+        invoke<{ total: number; succeeded: number; failed: number }>('set_culling_state_batch', {
+          paths: pathsToUpdate,
+          removeTag: tagToRemove,
+        })
+      ).then((res) => {
         if (res && res.failed > 0) {
           useToastStore.getState().showWarning(
             t('errors.batchSaveFailed', { failed: res.failed, total: res.total, defaultValue: `Fehler beim Speichern von ${res.failed} von ${res.total} Dateien.` }),
@@ -250,13 +272,18 @@ export function InspectorTagsCard({
     } else {
       const globalIndex = images.findIndex(img => img.path === activeImage.path);
       if (globalIndex !== -1) updateCullingState(globalIndex, { tags: newTags });
-      invoke('set_culling_state', { 
-        path: activeImage.path, 
-        flag: activeImage.culling.flag, 
-        rating: activeImage.culling.rating, 
-        color: activeImage.culling.color,
-        tags: newTags,
-      }).catch((err) => {
+      const afterMap = captureCullingSnapshots(pathsToUpdate);
+      recordCullingUndo(pathsToUpdate, (p) => beforeMap.get(p), (p) => afterMap.get(p));
+
+      trackCullingWrite(
+        invoke('set_culling_state', { 
+          path: activeImage.path, 
+          flag: activeImage.culling.flag, 
+          rating: activeImage.culling.rating, 
+          color: activeImage.culling.color,
+          tags: newTags,
+        })
+      ).catch((err) => {
         console.error('Failed to remove tag:', err);
         useToastStore.getState().showError(
           t('errors.cullingSaveFailedDesc', { defaultValue: 'Die Sidecar-Datei (.rrdata) konnte nicht geschrieben werden.' }),

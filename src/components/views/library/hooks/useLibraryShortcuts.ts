@@ -4,6 +4,8 @@ import { useLibraryStore, LibraryImage } from '../../../../stores/libraryStore';
 import { useCollectionsStore } from '../../../../stores/collectionsStore';
 import { useDialogStore } from '../../../../stores/dialogStore';
 import { useLibraryUIStore } from '../../../../stores/libraryUIStore';
+import { useNavigationStore } from '../../../../stores/navigationStore';
+import { useUndoStore } from '../../../../stores/undoStore';
 import { useSettingsStore, openInConfiguredRawDeveloper } from '../../../../stores/settingsStore';
 import { resolveAnchorIndex, computeRangeSelection } from '../../../../utils/selection';
 
@@ -64,6 +66,22 @@ export function useLibraryShortcuts({
 
       const shortcutPreset = useSettingsStore.getState().shortcutPreset;
       
+      // Shortcut: Cmd/Ctrl + Z (Undo) & Cmd/Ctrl + Shift + Z / Ctrl + Y (Redo)
+      if (
+        ((e.metaKey || e.ctrlKey) && !e.altKey && (e.key === 'z' || e.key === 'Z')) ||
+        (e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && (e.key === 'y' || e.key === 'Y'))
+      ) {
+        if (useNavigationStore.getState().activeView !== 'library') return;
+        e.preventDefault();
+        const isRedo = e.shiftKey || e.key === 'y' || e.key === 'Y';
+        if (isRedo) {
+          void useUndoStore.getState().redo();
+        } else {
+          void useUndoStore.getState().undo();
+        }
+        return;
+      }
+
       // Shortcut: Cmd/Ctrl + A -> Select All
       if ((e.metaKey || e.ctrlKey) && (e.key === 'a' || e.key === 'A')) {
         e.preventDefault();
@@ -362,7 +380,35 @@ export function useLibraryShortcuts({
         }
       }
     };
+    const canRunLibraryUndo = () => {
+      if (useNavigationStore.getState().activeView !== 'library') return false;
+      const active = document.activeElement as HTMLElement | null;
+      if (active && (['INPUT', 'TEXTAREA'].includes(active.tagName) || active.isContentEditable)) {
+        return false;
+      }
+      if (useDialogStore.getState().isOpen) return false;
+      if (useCollectionsStore.getState().isExportModalOpen) return false;
+      if (document.querySelector('.fixed.inset-0, [data-context-menu]')) return false;
+      return true;
+    };
+
+    const handleMenuUndo = () => {
+      if (!canRunLibraryUndo()) return;
+      void useUndoStore.getState().undo();
+    };
+
+    const handleMenuRedo = () => {
+      if (!canRunLibraryUndo()) return;
+      void useUndoStore.getState().redo();
+    };
+
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('rapidready:culling-undo', handleMenuUndo);
+    window.addEventListener('rapidready:culling-redo', handleMenuRedo);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('rapidready:culling-undo', handleMenuUndo);
+      window.removeEventListener('rapidready:culling-redo', handleMenuRedo);
+    };
   }, [activeImage, activeImageIndex, displayedImages, handleCulling, handleSetColor, handleRotate, viewMode, setViewMode, numColumns, selectAll, setSelectedPaths, setActiveImageIndex]);
 }

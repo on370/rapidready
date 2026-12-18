@@ -253,6 +253,10 @@ pub fn run() {
                     let _ = app.emit("navigate-view", "library");
                 } else if event.id() == "view_settings" {
                     let _ = app.emit("navigate-view", "settings");
+                } else if event.id() == "edit_undo" {
+                    let _ = app.emit("menu-undo", ());
+                } else if event.id() == "edit_redo" {
+                    let _ = app.emit("menu-redo", ());
                 } else if event.id() == "quit_app" {
                     rapidready_core::chunk_cache::shutdown_global_chunk_cache(
                         std::time::Duration::from_millis(500),
