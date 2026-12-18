@@ -225,6 +225,12 @@ impl ArchiveCatalog {
             [],
         );
 
+        // Idempotent column migration for one-time background EXIF search indexing
+        let _ = conn.execute(
+            "ALTER TABLE archive_files ADD COLUMN exif_indexed INTEGER NOT NULL DEFAULT 0",
+            [],
+        );
+
         Ok(())
     }
 
@@ -529,11 +535,26 @@ impl ArchiveCatalog {
                         WHEN archive_files.mtime == excluded.mtime AND archive_files.exif_date IS NOT NULL THEN archive_files.exif_date
                         ELSE COALESCE(excluded.exif_date, archive_files.exif_date)
                     END,
-                    camera = excluded.camera,
-                    lens = excluded.lens,
-                    iso = excluded.iso,
-                    aperture = excluded.aperture,
-                    shutter = excluded.shutter,
+                    camera = CASE
+                        WHEN excluded.file_size != archive_files.file_size OR excluded.mtime != archive_files.mtime THEN COALESCE(excluded.camera, archive_files.camera)
+                        ELSE COALESCE(archive_files.camera, excluded.camera)
+                    END,
+                    lens = CASE
+                        WHEN excluded.file_size != archive_files.file_size OR excluded.mtime != archive_files.mtime THEN COALESCE(excluded.lens, archive_files.lens)
+                        ELSE COALESCE(archive_files.lens, excluded.lens)
+                    END,
+                    iso = CASE
+                        WHEN excluded.file_size != archive_files.file_size OR excluded.mtime != archive_files.mtime THEN COALESCE(excluded.iso, archive_files.iso)
+                        ELSE COALESCE(archive_files.iso, excluded.iso)
+                    END,
+                    aperture = CASE
+                        WHEN excluded.file_size != archive_files.file_size OR excluded.mtime != archive_files.mtime THEN COALESCE(excluded.aperture, archive_files.aperture)
+                        ELSE COALESCE(archive_files.aperture, excluded.aperture)
+                    END,
+                    shutter = CASE
+                        WHEN excluded.file_size != archive_files.file_size OR excluded.mtime != archive_files.mtime THEN COALESCE(excluded.shutter, archive_files.shutter)
+                        ELSE COALESCE(archive_files.shutter, excluded.shutter)
+                    END,
                     is_raw = excluded.is_raw,
                     is_video = excluded.is_video,
                     sidecar_mtime = excluded.sidecar_mtime,
@@ -541,6 +562,10 @@ impl ArchiveCatalog {
                     embedded_xmp_checked = CASE
                         WHEN excluded.file_size != archive_files.file_size OR excluded.mtime != archive_files.mtime THEN 0
                         ELSE archive_files.embedded_xmp_checked
+                    END,
+                    exif_indexed = CASE
+                        WHEN excluded.file_size != archive_files.file_size OR excluded.mtime != archive_files.mtime THEN 0
+                        ELSE archive_files.exif_indexed
                     END,
                     indexed_at = excluded.indexed_at;"
             )?;
@@ -681,6 +706,94 @@ impl ArchiveCatalog {
             }
         }
         tx.commit()?;
+        Ok(())
+    }
+
+    /// Returns canonical paths in `root` that have not yet been indexed for searchable EXIF fields (`exif_indexed = 0`).
+    pub fn get_unindexed_exif_paths(&self, root: &str) -> Result<Vec<String>> {
+        let norm_root = normalize_canonical_path(root);
+        let like_pattern = format!("{}/%", norm_root);
+        let conn = self.get_read_conn()?;
+        let mut stmt = conn.prepare(
+            "SELECT canonical_path FROM archive_files
+             WHERE (archive_root = ?1 OR canonical_path = ?1 OR canonical_path LIKE ?2)
+               AND exif_indexed = 0",
+        )?;
+        let rows = stmt.query_map(rusqlite::params![norm_root, like_pattern], |row| {
+            row.get::<_, String>(0)
+        })?;
+        let mut paths = Vec::new();
+        for r in rows {
+            if let Ok(p) = r {
+                paths.push(p);
+            }
+        }
+        Ok(paths)
+    }
+
+    /// Atomically persists a batch of extracted basic EXIF fields and marks each row `exif_indexed = 1`.
+    pub fn commit_exif_index_batch(
+        &self,
+        items: &[(String, crate::metadata_resolver::BasicExifInfo)],
+    ) -> Result<()> {
+        if items.is_empty() {
+            return Ok(());
+        }
+        let mut conn = self.conn.lock().unwrap();
+        let tx = conn.transaction()?;
+        {
+            let mut stmt = tx.prepare(
+                "UPDATE archive_files
+                 SET camera = COALESCE(?2, camera),
+                     lens = COALESCE(?3, lens),
+                     iso = COALESCE(?4, iso),
+                     aperture = COALESCE(?5, aperture),
+                     shutter = COALESCE(?6, shutter),
+                     exif_indexed = 1
+                 WHERE canonical_path = ?1",
+            )?;
+            for (p, info) in items {
+                let norm = normalize_canonical_path(p);
+                stmt.execute(rusqlite::params![
+                    norm,
+                    info.camera,
+                    info.lens,
+                    info.iso,
+                    info.aperture,
+                    info.shutter,
+                ])?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Updates searchable EXIF fields and marks `exif_indexed = 1` for a single file (e.g. Inspector lazy-load).
+    pub fn update_exif_metadata(
+        &self,
+        path: &str,
+        info: &crate::metadata_resolver::BasicExifInfo,
+    ) -> Result<()> {
+        let norm = normalize_canonical_path(path);
+        let conn = self.conn.lock().unwrap();
+        conn.execute(
+            "UPDATE archive_files
+             SET camera = COALESCE(?2, camera),
+                 lens = COALESCE(?3, lens),
+                 iso = COALESCE(?4, iso),
+                 aperture = COALESCE(?5, aperture),
+                 shutter = COALESCE(?6, shutter),
+                 exif_indexed = 1
+             WHERE canonical_path = ?1",
+            rusqlite::params![
+                norm,
+                info.camera,
+                info.lens,
+                info.iso,
+                info.aperture,
+                info.shutter,
+            ],
+        )?;
         Ok(())
     }
 
@@ -1430,6 +1543,96 @@ mod tests {
 
         let unchecked_after = catalog.get_unchecked_embedded_xmp_paths(&root_str).unwrap();
         assert_eq!(unchecked_after, vec![p_embedded]);
+
+        let _ = fs::remove_dir_all(&temp_dir);
+    }
+
+    #[test]
+    fn test_exif_indexed_migration_batch_commit_and_upsert_preservation() {
+        let temp_dir = std::env::temp_dir().join(format!(
+            "rr_test_exif_index_{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&temp_dir);
+        fs::create_dir_all(&temp_dir).unwrap();
+
+        let catalog = ArchiveCatalog::new(&temp_dir).unwrap();
+        let root_str = temp_dir.to_string_lossy().to_string();
+        let p1 = temp_dir.join("a.arw").to_string_lossy().to_string();
+        let p2 = temp_dir.join("b.jpg").to_string_lossy().to_string();
+
+        let make_file = |path: &str, name: &str, mtime: i64| ArchiveFile {
+            path: path.to_string(),
+            name: name.to_string(),
+            date: None,
+            size: 1234,
+            mtime,
+            camera: None,
+            lens: None,
+            iso: None,
+            aperture: None,
+            shutter: None,
+            is_raw: name.ends_with(".arw"),
+            is_video: false,
+            culling: CullingState::default(),
+        };
+
+        catalog
+            .upsert_archive_files(
+                &root_str,
+                &[make_file(&p1, "a.arw", 1000), make_file(&p2, "b.jpg", 1000)],
+                &[root_str.clone()],
+            )
+            .unwrap();
+
+        let mut unindexed = catalog.get_unindexed_exif_paths(&root_str).unwrap();
+        unindexed.sort();
+        assert_eq!(unindexed, vec![p1.clone(), p2.clone()]);
+
+        catalog
+            .commit_exif_index_batch(&[
+                (
+                    p1.clone(),
+                    crate::metadata_resolver::BasicExifInfo {
+                        camera: Some("Sony ILCE-7RM5".to_string()),
+                        lens: Some("FE 35mm F1.4 GM".to_string()),
+                        iso: Some("ISO 100".to_string()),
+                        aperture: Some("f/1.4".to_string()),
+                        shutter: Some("1/500s".to_string()),
+                    },
+                ),
+                (p2.clone(), crate::metadata_resolver::BasicExifInfo::default()),
+            ])
+            .unwrap();
+
+        assert!(
+            catalog.get_unindexed_exif_paths(&root_str).unwrap().is_empty(),
+            "committed rows must not appear as unindexed anymore"
+        );
+
+        let cached = catalog.get_cached_archive_files(&root_str).unwrap();
+        let f1 = cached.files.iter().find(|f| f.path == p1).unwrap();
+        assert_eq!(f1.camera.as_deref(), Some("Sony ILCE-7RM5"));
+        assert_eq!(f1.lens.as_deref(), Some("FE 35mm F1.4 GM"));
+        assert_eq!(f1.iso.as_deref(), Some("ISO 100"));
+        assert_eq!(f1.aperture.as_deref(), Some("f/1.4"));
+        assert_eq!(f1.shutter.as_deref(), Some("1/500s"));
+
+        // Re-upsert with unchanged size+mtime preserves exif_indexed = 1 and EXIF values;
+        // modified mtime resets exif_indexed back to 0.
+        catalog
+            .upsert_archive_files(
+                &root_str,
+                &[make_file(&p1, "a.arw", 1000), make_file(&p2, "b.jpg", 2000)],
+                &[root_str.clone()],
+            )
+            .unwrap();
+
+        let unindexed_after = catalog.get_unindexed_exif_paths(&root_str).unwrap();
+        assert_eq!(unindexed_after, vec![p2]);
+        let cached_after = catalog.get_cached_archive_files(&root_str).unwrap();
+        let f1_after = cached_after.files.iter().find(|f| f.path == p1).unwrap();
+        assert_eq!(f1_after.camera.as_deref(), Some("Sony ILCE-7RM5"));
 
         let _ = fs::remove_dir_all(&temp_dir);
     }

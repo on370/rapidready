@@ -33,6 +33,113 @@ pub struct ArchiveScanState {
     pub next_id: Arc<AtomicU64>,
 }
 
+#[derive(Clone, Serialize)]
+pub struct ExifBatchUpdatedItem {
+    pub path: String,
+    pub camera: Option<String>,
+    pub lens: Option<String>,
+    pub iso: Option<String>,
+    pub aperture: Option<String>,
+    pub shutter: Option<String>,
+}
+
+#[derive(Clone, Serialize)]
+pub struct ExifIndexProgress {
+    pub done: usize,
+    pub total: usize,
+    pub is_complete: bool,
+}
+
+fn run_background_exif_indexing_pass(
+    app: &AppHandle,
+    catalog: &rapidready_core::archive_catalog::ArchiveCatalog,
+    root_path: &str,
+    controller: &rapidready_core::archive::ScanController,
+) {
+    if controller.is_cancelled() || !Path::new(root_path).exists() {
+        return;
+    }
+
+    let unchecked_paths = match catalog.get_unindexed_exif_paths(root_path) {
+        Ok(p) => p,
+        Err(_) => return,
+    };
+
+    let total = unchecked_paths.len();
+    if total == 0 {
+        return;
+    }
+
+    let mut done = 0usize;
+    let mut batch: Vec<(String, rapidready_core::metadata_resolver::BasicExifInfo)> =
+        Vec::with_capacity(64);
+    let mut last_flush = std::time::Instant::now();
+
+    let flush_batch = |batch: &mut Vec<(String, rapidready_core::metadata_resolver::BasicExifInfo)>,
+                       done: usize,
+                       is_complete: bool| {
+        if !batch.is_empty() {
+            if catalog.commit_exif_index_batch(batch).is_ok() {
+                let updates: Vec<ExifBatchUpdatedItem> = batch
+                    .iter()
+                    .filter(|(_, info)| {
+                        info.camera.is_some()
+                            || info.lens.is_some()
+                            || info.iso.is_some()
+                            || info.aperture.is_some()
+                            || info.shutter.is_some()
+                    })
+                    .map(|(path, info)| ExifBatchUpdatedItem {
+                        path: path.clone(),
+                        camera: info.camera.clone(),
+                        lens: info.lens.clone(),
+                        iso: info.iso.clone(),
+                        aperture: info.aperture.clone(),
+                        shutter: info.shutter.clone(),
+                    })
+                    .collect();
+                if !updates.is_empty() {
+                    let _ = app.emit("exif-batch-updated", updates);
+                }
+            }
+            batch.clear();
+        }
+        let _ = app.emit(
+            "exif-index-progress",
+            ExifIndexProgress {
+                done,
+                total,
+                is_complete,
+            },
+        );
+    };
+
+    for file_path in unchecked_paths {
+        if !controller.check_pause_or_cancel() {
+            break;
+        }
+        rapidready_core::thumbnail::wait_while_viewport_active(Some(controller));
+        if !controller.check_pause_or_cancel() {
+            break;
+        }
+        let p = Path::new(&file_path);
+        if !p.exists() {
+            continue;
+        }
+
+        let info = rapidready_core::metadata_resolver::extract_basic_exif_for_index(p);
+        batch.push((file_path, info));
+        done += 1;
+
+        if batch.len() >= 64 || last_flush.elapsed() >= std::time::Duration::from_millis(300) {
+            flush_batch(&mut batch, done, false);
+            last_flush = std::time::Instant::now();
+        }
+    }
+
+    flush_batch(&mut batch, done, true);
+}
+
 #[derive(Clone)]
 pub struct ArchiveCatalogState {
     pub catalog: Arc<rapidready_core::archive_catalog::ArchiveCatalog>,
@@ -534,6 +641,7 @@ pub async fn reconcile_archive_delta(
     }
 
     let app_clone = app.clone();
+    let app_for_exif = app.clone();
     let catalog = catalog_state.catalog.clone();
     let scan_state_clone = scan_state.current_scan.clone();
     let path_clone = path.clone();
@@ -568,6 +676,15 @@ pub async fn reconcile_archive_delta(
                     );
                 }
             }
+        }
+
+        if !controller_clone.is_cancelled() {
+            run_background_exif_indexing_pass(
+                &app_for_exif,
+                &catalog,
+                &path_clone,
+                &controller_clone,
+            );
         }
 
         Ok(delta_res)
@@ -784,6 +901,15 @@ pub async fn start_archive_thumbnailing(
 
                 flush_batch(true);
             }
+        }
+
+        if !controller_clone.is_cancelled() {
+            run_background_exif_indexing_pass(
+                &app_final,
+                &catalog,
+                &path_clone,
+                &controller_clone,
+            );
         }
 
         Ok(count)

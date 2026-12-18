@@ -501,8 +501,18 @@ pub async fn get_image_metadata(
     let catalog = catalog_state.catalog.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let meta = rapidready_core::metadata_resolver::get_image_metadata(std::path::Path::new(&path));
-        if let Some(ref d) = meta.date {
-            let _ = catalog.update_exif_date(&path, &d.format("%Y-%m-%dT%H:%M:%S").to_string());
+        if std::path::Path::new(&path).exists() {
+            if let Some(ref d) = meta.date {
+                let _ = catalog.update_exif_date(&path, &d.format("%Y-%m-%dT%H:%M:%S").to_string());
+            }
+            let basic = rapidready_core::metadata_resolver::BasicExifInfo {
+                camera: meta.camera.clone(),
+                lens: meta.lens.clone(),
+                iso: meta.iso.clone(),
+                aperture: meta.aperture.clone(),
+                shutter: meta.shutter.clone(),
+            };
+            let _ = catalog.update_exif_metadata(&path, &basic);
         }
         Ok(meta)
     })

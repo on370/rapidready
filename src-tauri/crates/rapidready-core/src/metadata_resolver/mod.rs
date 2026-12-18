@@ -12,6 +12,15 @@ mod monochrome;
 pub use formatters::*;
 pub use monochrome::*;
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct BasicExifInfo {
+    pub camera: Option<String>,
+    pub lens: Option<String>,
+    pub iso: Option<String>,
+    pub aperture: Option<String>,
+    pub shutter: Option<String>,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ImageMetadata {
     pub date: Option<NaiveDateTime>,
@@ -218,6 +227,232 @@ fn read_up_to(file: &mut File, max_bytes: usize) -> std::io::Result<Vec<u8>> {
     Ok(buf)
 }
 
+fn read_exif_blocks_bounded(file: &mut File, allow_large_fallback: bool) -> Vec<exif::Exif> {
+    let mut magic16 = [0u8; 16];
+    let mut target_offset = 0u64;
+    if file.read_exact(&mut magic16).is_ok() && &magic16 == b"FUJIFILMCCD-RAW " {
+        let mut dir = [0u8; 92];
+        if file.seek(SeekFrom::Start(0)).is_ok() && file.read_exact(&mut dir).is_ok() {
+            let jpeg_offset = u32::from_be_bytes([dir[84], dir[85], dir[86], dir[87]]) as u64;
+            if jpeg_offset > 0 {
+                target_offset = jpeg_offset;
+            }
+        }
+    }
+
+    if cr3_exif::is_cr3_magic(&magic16) {
+        cr3_exif::read_cr3_exif_blocks(file)
+    } else if &magic16[0..2] == b"II" || &magic16[0..2] == b"MM" {
+        // TIFF-based container (CR2, ARW, NEF, DNG, ORF, RW2, etc.):
+        // Read via read_raw on 256 KB slice to avoid reading entire multi-MB file over SMB
+        let _ = file.seek(SeekFrom::Start(target_offset));
+        let read_res = read_up_to(file, 256 * 1024).ok();
+
+        let exif_opt = read_res.and_then(|mut buf| {
+            if buf.len() < 8 {
+                return None;
+            }
+            crate::thumbnail::header_parser::normalize_tiff_magic_for_exif(&mut buf);
+            let parse_slice = |slice_buf: Vec<u8>| -> Option<exif::Exif> {
+                let mut r = exif::Reader::new();
+                r.continue_on_error(true);
+                match r.read_raw(slice_buf) {
+                    Ok(exif) if exif.fields().next().is_some() => Some(exif),
+                    Err(exif::Error::PartialResult(pr)) => {
+                        let (exif, _) = pr.into_inner();
+                        if exif.fields().next().is_some() {
+                            Some(exif)
+                        } else {
+                            None
+                        }
+                    }
+                    _ => None,
+                }
+            };
+
+            let first = parse_slice(buf);
+            if first.is_some() || !allow_large_fallback {
+                return first;
+            }
+
+            // 2 MB fallback buffer
+            let _ = file.seek(SeekFrom::Start(target_offset));
+            let mut large_buf = read_up_to(file, 2 * 1024 * 1024).ok()?;
+            crate::thumbnail::header_parser::normalize_tiff_magic_for_exif(&mut large_buf);
+            parse_slice(large_buf).or_else(|| {
+                // Reverse-layout TIFF/DNG fallback (IFD0 near EOF > 2 MB, e.g. Capture One DNG exports)
+                if file.seek(SeekFrom::Start(target_offset)).is_ok() {
+                    let mut bufreader = std::io::BufReader::new(&*file);
+                    let mut reader3 = exif::Reader::new();
+                    reader3.continue_on_error(true);
+                    match reader3.read_from_container(&mut bufreader) {
+                        Ok(exif) => Some(exif),
+                        Err(exif::Error::PartialResult(pr)) => Some(pr.into_inner().0),
+                        Err(_) => None,
+                    }
+                } else {
+                    None
+                }
+            })
+        });
+        exif_opt.into_iter().collect()
+    } else {
+        let _ = file.seek(SeekFrom::Start(target_offset));
+        let mut bufreader = std::io::BufReader::new(file);
+        let exifreader = exif::Reader::new();
+        exifreader.read_from_container(&mut bufreader).ok().into_iter().collect()
+    }
+}
+
+fn extract_ascii_exif_field(f: &exif::Field) -> String {
+    match &f.value {
+        exif::Value::Ascii(vec) => vec
+            .iter()
+            .find_map(|bytes| {
+                std::str::from_utf8(bytes)
+                    .ok()
+                    .map(|s| s.trim().trim_matches('"').trim())
+                    .filter(|s| !s.is_empty())
+            })
+            .unwrap_or("")
+            .to_string(),
+        _ => f.display_value().to_string(),
+    }
+}
+
+fn extract_basic_exif_from_blocks(exif_blocks: &[exif::Exif]) -> BasicExifInfo {
+    let mut info = BasicExifInfo::default();
+    if exif_blocks.is_empty() {
+        return info;
+    }
+
+    let find_field = |pred: &dyn Fn(&exif::Field) -> bool| -> Option<&exif::Field> {
+        exif_blocks.iter().find_map(|e| e.fields().find(|f| pred(f)))
+    };
+
+    // Camera Make & Model
+    let raw_make = find_field(&|f| f.tag == exif::Tag::Make).map(extract_ascii_exif_field);
+    let raw_model = find_field(&|f| f.tag == exif::Tag::Model).map(extract_ascii_exif_field);
+    info.camera = combine_camera_make_and_model(raw_make.as_deref(), raw_model.as_deref());
+
+    // Lens Model & Fallback via LensSpecification (0xA432)
+    if let Some(field) = find_field(&|f| {
+        f.tag == exif::Tag::LensModel || f.tag == exif::Tag(exif::Context::Tiff, 0xA434)
+    }) {
+        let raw = extract_ascii_exif_field(field);
+        info.lens = clean_lens_model(&raw);
+    }
+
+    if info.lens.is_none() {
+        let lens_spec_field = find_field(&|f| {
+            f.tag == exif::Tag::LensSpecification
+                || f.tag == exif::Tag(exif::Context::Exif, 0xA432)
+                || f.tag == exif::Tag(exif::Context::Tiff, 0xA432)
+        });
+        if let Some(field) = lens_spec_field {
+            if let exif::Value::Rational(ref vec) = field.value {
+                if vec.len() >= 4 {
+                    let min_fl = rational_to_f64(&vec[0]).unwrap_or(0.0);
+                    let max_fl = rational_to_f64(&vec[1]).unwrap_or(0.0);
+                    let min_ap = rational_to_f64(&vec[2]).unwrap_or(0.0);
+                    let max_ap = rational_to_f64(&vec[3]).unwrap_or(0.0);
+
+                    if min_fl > 0.0 {
+                        let fl_str = if (min_fl - max_fl).abs() < 0.1 || max_fl <= 0.0 {
+                            if (min_fl - min_fl.round()).abs() < 0.05 {
+                                format!("{} mm", min_fl.round() as i64)
+                            } else {
+                                format!("{:.1} mm", min_fl)
+                            }
+                        } else {
+                            let min_s = if (min_fl - min_fl.round()).abs() < 0.05 {
+                                format!("{}", min_fl.round() as i64)
+                            } else {
+                                format!("{:.1}", min_fl)
+                            };
+                            let max_s = if (max_fl - max_fl.round()).abs() < 0.05 {
+                                format!("{}", max_fl.round() as i64)
+                            } else {
+                                format!("{:.1}", max_fl)
+                            };
+                            format!("{}-{} mm", min_s, max_s)
+                        };
+
+                        let ap_str = if min_ap > 0.0 {
+                            if (min_ap - max_ap).abs() < 0.05 || max_ap <= 0.0 {
+                                let s = if (min_ap - min_ap.round()).abs() < 0.05 {
+                                    format!("{}", min_ap.round() as i64)
+                                } else {
+                                    format!("{:.1}", min_ap)
+                                };
+                                format!(" f/{}", s)
+                            } else {
+                                let min_s = if (min_ap - min_ap.round()).abs() < 0.05 {
+                                    format!("{}", min_ap.round() as i64)
+                                } else {
+                                    format!("{:.1}", min_ap)
+                                };
+                                let max_s = if (max_ap - max_ap.round()).abs() < 0.05 {
+                                    format!("{}", max_ap.round() as i64)
+                                } else {
+                                    format!("{:.1}", max_ap)
+                                };
+                                format!(" f/{}-{}", min_s, max_s)
+                            }
+                        } else {
+                            String::new()
+                        };
+
+                        let combined = format!("{}{}", fl_str, ap_str);
+                        info.lens = clean_lens_model(&combined);
+                    }
+                }
+            }
+        }
+    }
+
+    // ISO
+    let iso_tag = find_field(&|f| f.tag == exif::Tag::PhotographicSensitivity)
+        .or_else(|| find_field(&|f| f.tag == exif::Tag::ISOSpeed));
+    if let Some(field) = iso_tag {
+        let iso = field.display_value().to_string().trim().to_string();
+        if !iso.is_empty() {
+            info.iso = Some(clean_iso(&iso));
+        }
+    }
+
+    // Aperture (FNumber)
+    if let Some(field) = find_field(&|f| f.tag == exif::Tag::FNumber) {
+        let f_str = field.display_value().to_string().trim().to_string();
+        if !f_str.is_empty() {
+            info.aperture = Some(clean_aperture(&f_str));
+        }
+    }
+
+    // Shutter Speed (ExposureTime)
+    if let Some(field) = find_field(&|f| f.tag == exif::Tag::ExposureTime) {
+        let exp_str = field.display_value().to_string().trim().to_string();
+        if !exp_str.is_empty() {
+            info.shutter = Some(clean_shutter_speed(&exp_str));
+        }
+    }
+
+    info
+}
+
+/// Fast, header-bounded EXIF extractor for one-time catalog search indexing.
+/// Skips videos (0 file opens), monochrome checks, sidecars, and 2-MB/EOF fallbacks.
+pub fn extract_basic_exif_for_index(path: &Path) -> BasicExifInfo {
+    if is_video_path(path) {
+        return BasicExifInfo::default();
+    }
+    let Ok(mut file) = File::open(path) else {
+        return BasicExifInfo::default();
+    };
+    let exif_blocks = read_exif_blocks_bounded(&mut file, false);
+    extract_basic_exif_from_blocks(&exif_blocks)
+}
+
 pub fn get_image_metadata(path: &Path) -> ImageMetadata {
     let mut meta = ImageMetadata::default();
 
@@ -225,77 +460,7 @@ pub fn get_image_metadata(path: &Path) -> ImageMetadata {
     let mut exif_capture_date = None;
     let mut exif_modify_date = None;
     if let Ok(mut file) = File::open(path) {
-        let mut magic16 = [0u8; 16];
-        let mut target_offset = 0u64;
-        if file.read_exact(&mut magic16).is_ok() && &magic16 == b"FUJIFILMCCD-RAW " {
-            let mut dir = [0u8; 92];
-            if file.seek(SeekFrom::Start(0)).is_ok() && file.read_exact(&mut dir).is_ok() {
-                let jpeg_offset = u32::from_be_bytes([dir[84], dir[85], dir[86], dir[87]]) as u64;
-                if jpeg_offset > 0 {
-                    target_offset = jpeg_offset;
-                }
-            }
-        }
-
-        let exif_blocks: Vec<exif::Exif> = if cr3_exif::is_cr3_magic(&magic16) {
-            cr3_exif::read_cr3_exif_blocks(&mut file)
-        } else if &magic16[0..2] == b"II" || &magic16[0..2] == b"MM" {
-            // TIFF-based container (CR2, ARW, NEF, DNG, ORF, RW2, etc.):
-            // Read via read_raw on 256 KB slice (with 2 MB fallback) to avoid reading entire multi-MB file over SMB
-            let _ = file.seek(SeekFrom::Start(target_offset));
-            let read_res = read_up_to(&mut file, 256 * 1024).ok();
-            
-            let exif_opt = read_res.and_then(|mut buf| {
-                if buf.len() < 8 { return None; }
-                crate::thumbnail::header_parser::normalize_tiff_magic_for_exif(&mut buf);
-                let parse_slice = |slice_buf: Vec<u8>| -> Option<exif::Exif> {
-                    let mut r = exif::Reader::new();
-                    r.continue_on_error(true);
-                    match r.read_raw(slice_buf) {
-                        Ok(exif) if exif.fields().next().is_some() => Some(exif),
-                        Err(exif::Error::PartialResult(pr)) => {
-                            let (exif, _) = pr.into_inner();
-                            if exif.fields().next().is_some() {
-                                Some(exif)
-                            } else {
-                                None
-                            }
-                        }
-                        _ => None,
-                    }
-                };
-
-                parse_slice(buf)
-                    .or_else(|| {
-                        // 2 MB fallback buffer
-                        let _ = file.seek(SeekFrom::Start(target_offset));
-                        let mut large_buf = read_up_to(&mut file, 2 * 1024 * 1024).ok()?;
-                        crate::thumbnail::header_parser::normalize_tiff_magic_for_exif(&mut large_buf);
-                        parse_slice(large_buf)
-                    })
-                    .or_else(|| {
-                        // Reverse-layout TIFF/DNG fallback (IFD0 near EOF > 2 MB, e.g. Capture One DNG exports)
-                        if file.seek(SeekFrom::Start(target_offset)).is_ok() {
-                            let mut bufreader = std::io::BufReader::new(&mut file);
-                            let mut reader3 = exif::Reader::new();
-                            reader3.continue_on_error(true);
-                            match reader3.read_from_container(&mut bufreader) {
-                                Ok(exif) => Some(exif),
-                                Err(exif::Error::PartialResult(pr)) => Some(pr.into_inner().0),
-                                Err(_) => None,
-                            }
-                        } else {
-                            None
-                        }
-                    })
-            });
-            exif_opt.into_iter().collect()
-        } else {
-            let _ = file.seek(SeekFrom::Start(target_offset));
-            let mut bufreader = std::io::BufReader::new(file);
-            let exifreader = exif::Reader::new();
-            exifreader.read_from_container(&mut bufreader).ok().into_iter().collect()
-        };
+        let exif_blocks = read_exif_blocks_bounded(&mut file, true);
 
         if !exif_blocks.is_empty() {
             let find_field_with_exif = |pred: &dyn Fn(&exif::Field) -> bool| -> Option<(&exif::Exif, &exif::Field)> {
@@ -344,106 +509,15 @@ pub fn get_image_metadata(path: &Path) -> ImageMetadata {
                 exif_modify_date = parse_field_date(f);
             }
 
-            let extract_ascii_field = |f: &exif::Field| -> String {
-                match &f.value {
-                    exif::Value::Ascii(vec) => {
-                        vec.iter()
-                            .find_map(|bytes| {
-                                std::str::from_utf8(bytes).ok()
-                                    .map(|s| s.trim().trim_matches('"').trim())
-                                    .filter(|s| !s.is_empty())
-                            })
-                            .unwrap_or("")
-                            .to_string()
-                    }
-                    _ => f.display_value().to_string(),
-                }
-            };
+            let extract_ascii_field = extract_ascii_exif_field;
 
-            // 3. Camera Make & Model
-            let raw_make = find_field(&|f| f.tag == exif::Tag::Make).map(&extract_ascii_field);
-            let raw_model = find_field(&|f| f.tag == exif::Tag::Model).map(&extract_ascii_field);
-            meta.camera = combine_camera_make_and_model(raw_make.as_deref(), raw_model.as_deref());
-
-            // 4. Lens Model & Fallback via LensSpecification (0xA432)
-            if let Some(field) = find_field(&|f| {
-                f.tag == exif::Tag::LensModel || f.tag == exif::Tag(exif::Context::Tiff, 0xA434)
-            }) {
-                let raw = extract_ascii_field(field);
-                meta.lens = clean_lens_model(&raw);
-            }
-
-            if meta.lens.is_none() {
-                let lens_spec_field = find_field(&|f| {
-                    f.tag == exif::Tag::LensSpecification || f.tag == exif::Tag(exif::Context::Exif, 0xA432) || f.tag == exif::Tag(exif::Context::Tiff, 0xA432)
-                });
-                if let Some(field) = lens_spec_field {
-                    if let exif::Value::Rational(ref vec) = field.value {
-                        if vec.len() >= 4 {
-                            let min_fl = rational_to_f64(&vec[0]).unwrap_or(0.0);
-                            let max_fl = rational_to_f64(&vec[1]).unwrap_or(0.0);
-                            let min_ap = rational_to_f64(&vec[2]).unwrap_or(0.0);
-                            let max_ap = rational_to_f64(&vec[3]).unwrap_or(0.0);
-
-                            if min_fl > 0.0 {
-                                let fl_str = if (min_fl - max_fl).abs() < 0.1 || max_fl <= 0.0 {
-                                    if (min_fl - min_fl.round()).abs() < 0.05 {
-                                        format!("{} mm", min_fl.round() as i64)
-                                    } else {
-                                        format!("{:.1} mm", min_fl)
-                                    }
-                                } else {
-                                    let min_s = if (min_fl - min_fl.round()).abs() < 0.05 { format!("{}", min_fl.round() as i64) } else { format!("{:.1}", min_fl) };
-                                    let max_s = if (max_fl - max_fl.round()).abs() < 0.05 { format!("{}", max_fl.round() as i64) } else { format!("{:.1}", max_fl) };
-                                    format!("{}-{} mm", min_s, max_s)
-                                };
-
-                                let ap_str = if min_ap > 0.0 {
-                                    if (min_ap - max_ap).abs() < 0.05 || max_ap <= 0.0 {
-                                        let s = if (min_ap - min_ap.round()).abs() < 0.05 { format!("{}", min_ap.round() as i64) } else { format!("{:.1}", min_ap) };
-                                        format!(" f/{}", s)
-                                    } else {
-                                        let min_s = if (min_ap - min_ap.round()).abs() < 0.05 { format!("{}", min_ap.round() as i64) } else { format!("{:.1}", min_ap) };
-                                        let max_s = if (max_ap - max_ap.round()).abs() < 0.05 { format!("{}", max_ap.round() as i64) } else { format!("{:.1}", max_ap) };
-                                        format!(" f/{}-{}", min_s, max_s)
-                                    }
-                                } else {
-                                    String::new()
-                                };
-
-                                let combined = format!("{}{}", fl_str, ap_str);
-                                meta.lens = clean_lens_model(&combined);
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 5. ISO
-            let iso_tag = find_field(&|f| f.tag == exif::Tag::PhotographicSensitivity)
-                .or_else(|| find_field(&|f| f.tag == exif::Tag::ISOSpeed));
-            if let Some(field) = iso_tag {
-                let iso = field.display_value().to_string().trim().to_string();
-                if !iso.is_empty() {
-                    meta.iso = Some(clean_iso(&iso));
-                }
-            }
-
-            // 6. Aperture (FNumber)
-            if let Some(field) = find_field(&|f| f.tag == exif::Tag::FNumber) {
-                let f_str = field.display_value().to_string().trim().to_string();
-                if !f_str.is_empty() {
-                    meta.aperture = Some(clean_aperture(&f_str));
-                }
-            }
-
-            // 7. Shutter Speed (ExposureTime)
-            if let Some(field) = find_field(&|f| f.tag == exif::Tag::ExposureTime) {
-                let exp_str = field.display_value().to_string().trim().to_string();
-                if !exp_str.is_empty() {
-                    meta.shutter = Some(clean_shutter_speed(&exp_str));
-                }
-            }
+            // 3–7. Basic EXIF fields (shared with extract_basic_exif_for_index)
+            let basic = extract_basic_exif_from_blocks(&exif_blocks);
+            meta.camera = basic.camera;
+            meta.lens = basic.lens;
+            meta.iso = basic.iso;
+            meta.aperture = basic.aperture;
+            meta.shutter = basic.shutter;
 
             // 8. Exposure Bias Value (Exposure compensation in EV)
             if let Some(field) = find_field(&|f| f.tag == exif::Tag::ExposureBiasValue) {
@@ -1244,5 +1318,33 @@ mod tests {
         }
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_extract_basic_exif_for_index_video_and_real_raw() {
+        assert_eq!(
+            extract_basic_exif_for_index(Path::new("/nonexistent/clip.mp4")),
+            BasicExifInfo::default()
+        );
+        assert_eq!(
+            extract_basic_exif_for_index(Path::new("/nonexistent/clip.MOV")),
+            BasicExifInfo::default()
+        );
+
+        let manifest_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let workspace_root = manifest_dir
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap();
+        let raw_path = workspace_root.join("testdata/dest/2015/2015-03-24/DSC06201.ARW");
+        if raw_path.exists() {
+            let info = extract_basic_exif_for_index(&raw_path);
+            assert!(info.camera.is_some(), "expected camera for {:?}", raw_path);
+        }
     }
 }

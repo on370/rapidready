@@ -268,6 +268,8 @@ interface LibraryStore {
   closeArchiveRoot: (removedPath: string, fallbackPath?: string | null) => Promise<void>;
   setScanState: (state: 'idle' | 'connecting' | 'scanning' | 'paused' | 'stopped' | 'completed') => void;
   setScanProgress: (progress: ArchiveScanProgress | null) => void;
+  exifIndexProgress: { done: number; total: number; is_complete: boolean } | null;
+  setExifIndexProgress: (progress: { done: number; total: number; is_complete: boolean } | null) => void;
   pauseScan: () => void;
   resumeScan: () => void;
   cancelScan: () => void;
@@ -275,6 +277,7 @@ interface LibraryStore {
   loadArchive: (path: string, preserveExisting?: boolean) => Promise<void>;
 
   updateImageMetadata: (path: string, meta: Partial<LibraryImage>) => void;
+  updateBatchExifMetadata: (items: Array<{ path: string; camera?: string | null; lens?: string | null; iso?: string | null; aperture?: string | null; shutter?: string | null }>) => void;
   lastImportPaths: string[];
   isViewingLastImport: boolean;
   setIsViewingLastImport: (viewing: boolean) => void;
@@ -400,6 +403,8 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
   activeScanId: null,
   scanState: 'idle',
   scanProgress: null,
+  exifIndexProgress: null,
+  setExifIndexProgress: (progress) => set({ exifIndexProgress: progress && progress.is_complete ? null : progress }),
   isInitialScan: false,
   isFullyIndexed: false,
   setIsFullyIndexed: (val) => set({ isFullyIndexed: val }),
@@ -970,6 +975,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
         isLoading: false,
         scanState: 'idle',
         scanProgress: null,
+        exifIndexProgress: null,
         isInitialScan: false,
         isFullyIndexed: false,
         isArchiveOffline: false,
@@ -1031,6 +1037,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
             isInitialScan: !isFullyIndexed,
             isFullyIndexed,
             scanStartTime: isFullyIndexed ? null : Date.now(),
+            exifIndexProgress: null,
             scanProgress: isFullyIndexed ? null : {
               scan_id: scanId,
               files_found: 0,
@@ -1479,6 +1486,27 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
           latitude: coords.latitude,
           longitude: coords.longitude,
           altitude: coords.altitude !== undefined ? coords.altitude : (coords.latitude === null ? null : newImages[idx].altitude),
+        };
+        changed = true;
+      }
+    }
+    return changed ? { images: newImages } : state;
+  }),
+  updateBatchExifMetadata: (items) => set((state) => {
+    if (!items || items.length === 0) return state;
+    const newImages = [...state.images];
+    let changed = false;
+    for (const item of items) {
+      const idx = state.imageIndexMap.get(normalizePath(item.path));
+      if (idx !== undefined && newImages[idx]) {
+        const cur = newImages[idx];
+        newImages[idx] = {
+          ...cur,
+          camera: item.camera ?? cur.camera,
+          lens: item.lens ?? cur.lens,
+          iso: item.iso ?? cur.iso,
+          aperture: item.aperture ?? cur.aperture,
+          shutter: item.shutter ?? cur.shutter,
         };
         changed = true;
       }

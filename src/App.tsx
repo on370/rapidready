@@ -151,6 +151,31 @@ function App() {
       }
     );
 
+    const unlistenExifBatchPromise = listen<Array<{
+      path: string;
+      camera?: string | null;
+      lens?: string | null;
+      iso?: string | null;
+      aperture?: string | null;
+      shutter?: string | null;
+    }>>(
+      "exif-batch-updated",
+      (event) => {
+        if (event.payload && event.payload.length > 0) {
+          useLibraryStore.getState().updateBatchExifMetadata(event.payload);
+        }
+      }
+    );
+
+    const unlistenExifProgressPromise = listen<{ done: number; total: number; is_complete: boolean }>(
+      "exif-index-progress",
+      (event) => {
+        if (event.payload) {
+          useLibraryStore.getState().setExifIndexProgress(event.payload);
+        }
+      }
+    );
+
     const unlistenFilesChanged = listen<{
       added: LibraryImage[];
       removed: string[];
@@ -200,6 +225,8 @@ function App() {
     return () => {
       unlistenPromise.then((unlisten) => unlisten());
       unlistenBatchPromise.then((unlisten) => unlisten());
+      unlistenExifBatchPromise.then((unlisten) => unlisten());
+      unlistenExifProgressPromise.then((unlisten) => unlisten());
       unlistenFilesChanged.then((unlisten) => unlisten());
       unlistenWatcherError.then((unlisten) => unlisten());
       window.removeEventListener("focus", handleWindowFocus);
