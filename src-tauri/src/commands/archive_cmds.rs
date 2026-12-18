@@ -45,6 +45,7 @@ pub struct ExifBatchUpdatedItem {
 
 #[derive(Clone, Serialize)]
 pub struct ExifIndexProgress {
+    pub root_path: String,
     pub done: usize,
     pub total: usize,
     pub is_complete: bool,
@@ -114,6 +115,7 @@ fn run_background_exif_indexing_pass(
             let _ = app.emit(
                 "exif-index-progress",
                 ExifIndexProgress {
+                    root_path: root_path.to_string(),
                     done,
                     total,
                     is_complete,
@@ -151,7 +153,9 @@ fn run_background_exif_indexing_pass(
     }
 
     commit_batch(&mut batch, &mut pending_emit);
-    emit_pending(&mut pending_emit, done, true);
+    if !controller.is_cancelled() {
+        emit_pending(&mut pending_emit, done, true);
+    }
 }
 
 #[derive(Clone)]

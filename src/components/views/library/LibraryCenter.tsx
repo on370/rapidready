@@ -159,7 +159,7 @@ export function LibraryCenter({
     searchQuery,
     setSearchQuery,
     lastImportPaths, isViewingLastImport, rootPath, scanState,
-    isArchiveOffline, checkArchiveAvailability,
+    isArchiveOffline, checkArchiveAvailability, cullingVersion,
   } = useLibraryStore();
 
   const [isCheckingAvailability, setIsCheckingAvailability] = useState(false);
@@ -596,14 +596,18 @@ export function LibraryCenter({
   });
   const lastCalcTimeRef = useRef<number>(0);
 
+  const scopedImagesRef = useRef(scopedImages);
+  scopedImagesRef.current = scopedImages;
+
   const availableTags = React.useMemo(() => {
+    const currentScoped = scopedImagesRef.current;
     const isScanning = scanState === 'scanning';
     const now = Date.now();
-    if (isScanning && scopedImages.length > 2000 && now - lastCalcTimeRef.current < 1500 && lastCountsRef.current.tags.length > 0) {
+    if (isScanning && currentScoped.length > 2000 && now - lastCalcTimeRef.current < 1500 && lastCountsRef.current.tags.length > 0) {
       return lastCountsRef.current.tags;
     }
     const tagCounts = new Map<string, number>();
-    for (const img of scopedImages) {
+    for (const img of currentScoped) {
       for (const tag of img.culling.tags) {
         tagCounts.set(tag, (tagCounts.get(tag) || 0) + 1);
       }
@@ -614,32 +618,34 @@ export function LibraryCenter({
     lastCountsRef.current.tags = result;
     lastCalcTimeRef.current = now;
     return result;
-  }, [scopedImages, scanState]);
+  }, [cullingVersion, scanState, activeFolderPath, selectedFolderPaths, activeCollectionId, isViewingLastImport, rootPath]);
 
   const colorCounts = React.useMemo(() => {
+    const currentScoped = scopedImagesRef.current;
     const isScanning = scanState === 'scanning';
     const now = Date.now();
-    if (isScanning && scopedImages.length > 2000 && now - lastCalcTimeRef.current < 1500 && lastCountsRef.current.colors.size > 0) {
+    if (isScanning && currentScoped.length > 2000 && now - lastCalcTimeRef.current < 1500 && lastCountsRef.current.colors.size > 0) {
       return lastCountsRef.current.colors;
     }
     const counts = new Map<string, number>();
-    for (const img of scopedImages) {
+    for (const img of currentScoped) {
       if (img.culling.color) {
         counts.set(img.culling.color, (counts.get(img.culling.color) || 0) + 1);
       }
     }
     lastCountsRef.current.colors = counts;
     return counts;
-  }, [scopedImages, scanState]);
+  }, [cullingVersion, scanState, activeFolderPath, selectedFolderPaths, activeCollectionId, isViewingLastImport, rootPath]);
 
   const ratingCounts = React.useMemo(() => {
+    const currentScoped = scopedImagesRef.current;
     const isScanning = scanState === 'scanning';
     const now = Date.now();
-    if (isScanning && scopedImages.length > 2000 && now - lastCalcTimeRef.current < 1500 && lastCountsRef.current.ratings.some(r => r > 0)) {
+    if (isScanning && currentScoped.length > 2000 && now - lastCalcTimeRef.current < 1500 && lastCountsRef.current.ratings.some(r => r > 0)) {
       return lastCountsRef.current.ratings;
     }
     const counts = [0, 0, 0, 0, 0, 0];
-    for (const img of scopedImages) {
+    for (const img of currentScoped) {
       const r = img.culling.rating || 0;
       for (let s = 1; s <= 5; s++) {
         if (r >= s) counts[s]++;
@@ -647,7 +653,7 @@ export function LibraryCenter({
     }
     lastCountsRef.current.ratings = counts;
     return counts;
-  }, [scopedImages, scanState]);
+  }, [cullingVersion, scanState, activeFolderPath, selectedFolderPaths, activeCollectionId, isViewingLastImport, rootPath]);
 
   const safeActiveIndex = displayedImages.length === 0 ? 0 : Math.min(Math.max(activeImageIndex, 0), displayedImages.length - 1);
 

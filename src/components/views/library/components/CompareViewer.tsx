@@ -18,6 +18,8 @@ import { invoke } from '@tauri-apps/api/core';
 import { LibraryImage, useLibraryStore } from '../../../../stores/libraryStore';
 import { useLibraryUIStore } from '../../../../stores/libraryUIStore';
 import { useSettingsStore } from '../../../../stores/settingsStore';
+import { useDialogStore } from '../../../../stores/dialogStore';
+import { useCollectionsStore } from '../../../../stores/collectionsStore';
 import { ZoomableImage } from '../ZoomableImage';
 import { FilmstripBar } from './FilmstripBar';
 import {
@@ -518,6 +520,9 @@ export const CompareViewer = React.memo(function CompareViewer({
       ) {
         return;
       }
+      if (useDialogStore.getState().isOpen) return;
+      if (useCollectionsStore.getState().isExportModalOpen) return;
+      if (document.querySelector('.fixed.inset-0, [data-context-menu]')) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
       if (e.key === 'Tab') {

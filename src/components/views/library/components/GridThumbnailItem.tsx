@@ -245,4 +245,31 @@ export const GridThumbnailItem = React.memo(function GridThumbnailItem({
       {img.culling.flag === -1 && <div className="absolute inset-0 bg-danger/25 pointer-events-none z-[15]" />}
     </div>
   );
+}, function areGridThumbnailPropsEqual(prev, next) {
+  if (
+    prev.isActive !== next.isActive ||
+    prev.isSelected !== next.isSelected ||
+    prev.deferUncachedLoad !== next.deferUncachedLoad ||
+    prev.isDropTarget !== next.isDropTarget ||
+    prev.dropPosition !== next.dropPosition ||
+    prev.draggable !== next.draggable
+  ) {
+    return false;
+  }
+  const a = prev.img;
+  const b = next.img;
+  if (a === b) return true;
+  return (
+    a.path === b.path &&
+    a.name === b.name &&
+    a.is_raw === b.is_raw &&
+    a.is_video === b.is_video &&
+    a.culling.flag === b.culling.flag &&
+    a.culling.rating === b.culling.rating &&
+    a.culling.color === b.culling.color &&
+    a.culling.orientation === b.culling.orientation &&
+    a.culling.tags.length === b.culling.tags.length &&
+    (a.stackMembers?.length ?? 0) === (b.stackMembers?.length ?? 0) &&
+    (a.stackSubfolderLabels?.length ?? 0) === (b.stackSubfolderLabels?.length ?? 0)
+  );
 });

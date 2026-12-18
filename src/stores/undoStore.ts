@@ -71,7 +71,7 @@ async function applyStep(direction: 'undo' | 'redo') {
     const targetStack = isUndo ? [...currentState.future] : [...currentState.past];
 
     const libState = useLibraryStore.getState();
-    const existingPathSet = new Set<string>(libState.images.map((img) => img.path));
+    const existingPathSet = new Set<string>(libState.images.map((img) => normalizePath(img.path)));
 
     let activeStep: UndoStep | null = null;
     while (sourceStack.length > 0) {

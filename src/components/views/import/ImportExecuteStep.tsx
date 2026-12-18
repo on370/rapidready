@@ -89,15 +89,22 @@ export function ImportExecuteStep({ onReset }: ImportExecuteStepProps) {
         setLogs(prev => {
             const msg = `Copying ${event.payload.current_file}...`;
             const next = [...prev];
-            if (event.payload.backup_warning) {
-              next.push(`BACKUP WARNING: ${event.payload.backup_warning}`);
+            if (next.length > 0 && next[next.length - 1] === msg) {
+                if (event.payload.backup_warning) {
+                    next[next.length - 1] = next[next.length - 1] + " OK";
+                    next.push(`BACKUP WARNING: ${event.payload.backup_warning}`);
+                }
+                return next;
             }
-            if (next[next.length - 1] === msg) return next;
             if (next.length > 0 && next[next.length - 1].endsWith('...')) {
                 next[next.length - 1] = next[next.length - 1] + " OK";
-                return [...next, msg];
             }
-            return [...next, msg];
+            next.push(msg);
+            if (event.payload.backup_warning) {
+                next[next.length - 1] = next[next.length - 1] + " OK";
+                next.push(`BACKUP WARNING: ${event.payload.backup_warning}`);
+            }
+            return next;
         });
       });
 

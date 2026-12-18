@@ -266,29 +266,58 @@ export function matchesSearchQuery(
 ): boolean {
   if (parsed.isEmpty) return true;
 
-  // Camera filters
+  // Camera filters (check stackMembers fallback for RAW+JPEG stacks)
   for (let i = 0; i < parsed.cameras.length; i++) {
     const cam = parsed.cameras[i];
-    if (!img.camera || !img.camera.toLowerCase().includes(cam)) {
-      return false;
+    let matched = Boolean(img.camera && img.camera.toLowerCase().includes(cam));
+    if (!matched && img.stackMembers && img.stackMembers.length > 0) {
+      for (let j = 0; j < img.stackMembers.length; j++) {
+        const mCam = img.stackMembers[j].camera;
+        if (mCam && mCam.toLowerCase().includes(cam)) {
+          matched = true;
+          break;
+        }
+      }
     }
+    if (!matched) return false;
   }
 
-  // Lens filters
+  // Lens filters (check stackMembers fallback for RAW+JPEG stacks)
   for (let i = 0; i < parsed.lenses.length; i++) {
     const lens = parsed.lenses[i];
-    if (!img.lens || !img.lens.toLowerCase().includes(lens)) {
-      return false;
+    let matched = Boolean(img.lens && img.lens.toLowerCase().includes(lens));
+    if (!matched && img.stackMembers && img.stackMembers.length > 0) {
+      for (let j = 0; j < img.stackMembers.length; j++) {
+        const mLens = img.stackMembers[j].lens;
+        if (mLens && mLens.toLowerCase().includes(lens)) {
+          matched = true;
+          break;
+        }
+      }
     }
+    if (!matched) return false;
   }
 
-  // ISO filters
+  // ISO filters (check stackMembers fallback for RAW+JPEG stacks)
   if (parsed.isos.length > 0) {
-    const isoNum = parseIsoNumber(img.iso);
-    if (isoNum === null) return false;
-    for (let i = 0; i < parsed.isos.length; i++) {
-      if (!matchNumeric(isoNum, parsed.isos[i])) return false;
+    const matchesIsoOn = (target: LibraryImage): boolean => {
+      const isoNum = parseIsoNumber(target.iso);
+      if (isoNum === null) return false;
+      for (let i = 0; i < parsed.isos.length; i++) {
+        if (!matchNumeric(isoNum, parsed.isos[i])) return false;
+      }
+      return true;
+    };
+    let matched = matchesIsoOn(img);
+    if (!matched && img.stackMembers && img.stackMembers.length > 0) {
+      for (let j = 0; j < img.stackMembers.length; j++) {
+        if (matchesIsoOn(img.stackMembers[j])) {
+          matched = true;
+          break;
+        }
+      }
     }
+    if (!matched) return false;
   }
 
   // Tag filters
@@ -331,14 +360,27 @@ export function matchesSearchQuery(
     }
   }
 
-  // Date filters
+  // Date filters (check stackMembers fallback for RAW+JPEG stacks)
   if (parsed.dates.length > 0) {
-    const d1 = img.date ? img.date.toLowerCase() : '';
-    const d2 = img.date_modified ? img.date_modified.toLowerCase() : '';
-    for (let i = 0; i < parsed.dates.length; i++) {
-      const df = parsed.dates[i];
-      if (!d1.includes(df) && !d2.includes(df)) return false;
+    const matchesDatesOn = (target: LibraryImage): boolean => {
+      const d1 = target.date ? target.date.toLowerCase() : '';
+      const d2 = target.date_modified ? target.date_modified.toLowerCase() : '';
+      for (let i = 0; i < parsed.dates.length; i++) {
+        const df = parsed.dates[i];
+        if (!d1.includes(df) && !d2.includes(df)) return false;
+      }
+      return true;
+    };
+    let matched = matchesDatesOn(img);
+    if (!matched && img.stackMembers && img.stackMembers.length > 0) {
+      for (let j = 0; j < img.stackMembers.length; j++) {
+        if (matchesDatesOn(img.stackMembers[j])) {
+          matched = true;
+          break;
+        }
+      }
     }
+    if (!matched) return false;
   }
 
   // Free-text tokens (logical AND across tokens; OR across fields & stackMembers)

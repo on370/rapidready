@@ -167,29 +167,48 @@ pub fn build_menu(app: &AppHandle, lang: &str) -> tauri::Result<Menu<tauri::Wry>
         ],
     )?;
 
-    let edit_undo = MenuItem::with_id(
-        app,
-        "edit_undo",
-        if is_de { "Widerrufen" } else { "Undo" },
-        true,
-        Some("CmdOrCtrl+Z"),
-    )?;
+    #[cfg(target_os = "macos")]
+    let edit_menu = {
+        let edit_undo = MenuItem::with_id(
+            app,
+            "edit_undo",
+            if is_de { "Widerrufen" } else { "Undo" },
+            true,
+            Some("CmdOrCtrl+Z"),
+        )?;
 
-    let edit_redo = MenuItem::with_id(
-        app,
-        "edit_redo",
-        if is_de { "Wiederholen" } else { "Redo" },
-        true,
-        Some("CmdOrCtrl+Shift+Z"),
-    )?;
+        let edit_redo = MenuItem::with_id(
+            app,
+            "edit_redo",
+            if is_de { "Wiederholen" } else { "Redo" },
+            true,
+            Some("CmdOrCtrl+Shift+Z"),
+        )?;
 
+        Submenu::with_items(
+            app,
+            if is_de { "Bearbeiten" } else { "Edit" },
+            true,
+            &[
+                &edit_undo,
+                &edit_redo,
+                &PredefinedMenuItem::separator(app)?,
+                &PredefinedMenuItem::cut(app, if is_de { Some("Ausschneiden") } else { None })?,
+                &PredefinedMenuItem::copy(app, if is_de { Some("Kopieren") } else { None })?,
+                &PredefinedMenuItem::paste(app, if is_de { Some("Einsetzen") } else { None })?,
+                &PredefinedMenuItem::select_all(app, if is_de { Some("Alles auswählen") } else { None })?,
+            ],
+        )?
+    };
+
+    #[cfg(not(target_os = "macos"))]
     let edit_menu = Submenu::with_items(
         app,
         if is_de { "Bearbeiten" } else { "Edit" },
         true,
         &[
-            &edit_undo,
-            &edit_redo,
+            &PredefinedMenuItem::undo(app, if is_de { Some("Widerrufen") } else { None })?,
+            &PredefinedMenuItem::redo(app, if is_de { Some("Wiederholen") } else { None })?,
             &PredefinedMenuItem::separator(app)?,
             &PredefinedMenuItem::cut(app, if is_de { Some("Ausschneiden") } else { None })?,
             &PredefinedMenuItem::copy(app, if is_de { Some("Kopieren") } else { None })?,

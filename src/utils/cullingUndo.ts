@@ -113,13 +113,22 @@ export function buildCullingStep(
   return { type: 'culling', kind, changes };
 }
 
+function normalizeUndoPath(p: string): string {
+  return p.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+}
+
 export function restrictStep(step: UndoStep, existingPaths: Set<string>): UndoStep | null {
+  const normalizedExisting = new Set<string>();
+  for (const p of existingPaths) {
+    normalizedExisting.add(normalizeUndoPath(p));
+  }
+
   if (step.type === 'culling') {
-    const filtered = step.changes.filter((c) => existingPaths.has(c.path));
+    const filtered = step.changes.filter((c) => normalizedExisting.has(normalizeUndoPath(c.path)));
     if (filtered.length === 0) return null;
     return { ...step, changes: filtered };
   }
-  const filteredPaths = step.paths.filter((p) => existingPaths.has(p));
+  const filteredPaths = step.paths.filter((p) => normalizedExisting.has(normalizeUndoPath(p)));
   if (filteredPaths.length === 0) return null;
   return { ...step, paths: filteredPaths };
 }

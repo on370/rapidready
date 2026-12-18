@@ -238,6 +238,19 @@ where
             continue;
         }
 
+        // Skip video files cleanly so photo export never tries to read gigabytes into RAM
+        let src_ext_lower = src_path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.to_ascii_lowercase())
+            .unwrap_or_default();
+        if matches!(
+            src_ext_lower.as_str(),
+            "mp4" | "mov" | "m4v" | "avi" | "mkv" | "mts" | "m2ts" | "wmv" | "webm" | "flv"
+        ) {
+            continue;
+        }
+
         let stem = src_path
             .file_stem()
             .and_then(|s| s.to_str())
@@ -533,6 +546,52 @@ mod tests {
         assert_eq!(opts.destination_dir, "/tmp/out");
         assert_eq!(opts.resize_mode, ExportResizeMode::Original);
         assert!(!opts.is_sequential);
+    }
+
+    #[test]
+    fn test_export_skips_video_files() {
+        let temp_dir = std::env::temp_dir().join("rapidready_test_export_skip_video");
+        let _ = fs::remove_dir_all(&temp_dir);
+        let src_dir = temp_dir.join("src");
+        let out_dir = temp_dir.join("out");
+        fs::create_dir_all(&src_dir).unwrap();
+        fs::create_dir_all(&out_dir).unwrap();
+
+        let video_path = src_dir.join("CLIP0001.MP4");
+        fs::write(&video_path, b"not a jpeg video payload").unwrap();
+
+        let jpg_path = src_dir.join("PHOTO001.JPG");
+        let img = DynamicImage::new_rgb8(64, 48);
+        img.save(&jpg_path).unwrap();
+
+        let opts = CollectionExportOptions {
+            album_id: String::new(),
+            destination_dir: out_dir.to_string_lossy().into_owned(),
+            filename_prefix: String::new(),
+            digits: 3,
+            preserve_original_name: true,
+            resize_mode: ExportResizeMode::Original,
+            jpeg_quality: 90,
+            synthesize_exif_dates: false,
+            is_sequential: false,
+        };
+
+        let count = run_collection_export(
+            &[
+                video_path.to_string_lossy().into_owned(),
+                jpg_path.to_string_lossy().into_owned(),
+            ],
+            &opts,
+            Arc::new(AtomicBool::new(false)),
+            |_| {},
+        )
+        .unwrap();
+
+        assert_eq!(count, 1, "video must be skipped while JPEG is exported");
+        assert!(out_dir.join("PHOTO001.jpg").exists());
+        assert!(!out_dir.join("CLIP0001.jpg").exists());
+
+        let _ = fs::remove_dir_all(&temp_dir);
     }
 }
 

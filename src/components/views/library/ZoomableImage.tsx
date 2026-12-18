@@ -2,6 +2,8 @@ import { useState, useRef, useEffect, useCallback, MouseEvent as ReactMouseEvent
 import { useTranslation } from "react-i18next";
 import { Film } from "lucide-react";
 import { useLibraryUIStore } from "../../../stores/libraryUIStore";
+import { useDialogStore } from "../../../stores/dialogStore";
+import { useCollectionsStore } from "../../../stores/collectionsStore";
 import { isVideoFilename } from "../../../utils/image";
 import { FocusPeakingOverlay } from "./components/FocusPeakingOverlay";
 import { AfPointsOverlay } from "./components/AfPointsOverlay";
@@ -297,7 +299,12 @@ export function ZoomableImage({
       ) {
         return;
       }
-      if (!e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 'z' || e.key === 'Z')) {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (useDialogStore.getState().isOpen) return;
+      if (useCollectionsStore.getState().isExportModalOpen) return;
+      if (document.querySelector('.fixed.inset-0, [data-context-menu]')) return;
+
+      if (e.key === 'z' || e.key === 'Z') {
         e.preventDefault();
         toggleZoom();
       }

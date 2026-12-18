@@ -6,7 +6,7 @@ import { useImportStore, BackupStructureMode } from '../../../../stores/importSt
 import { useSettingsStore } from '../../../../stores/settingsStore';
 import { normalizePath } from '../../../../utils/image';
 
-const BACKUP_TOKENS = ['{year}', '{month}', '{day}', '{camera}'];
+const BACKUP_TOKENS = ['{year}', '{month}', '{day}', '{camera}', '{type}', '{ext}'];
 
 function formatTodayImportLabel(): string {
   const now = new Date();

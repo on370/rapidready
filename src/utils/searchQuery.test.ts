@@ -134,4 +134,29 @@ function makeImg(overrides: Partial<LibraryImage> = {}): LibraryImage {
   assertEqual(matchesSearchQuery(insideSubfolder, parsed, rootPrefix), true, 'match subfolder inside archive');
 }
 
+// 8. Stack-member fallback for camera:, lens:, iso:, and date:
+{
+  const rawOnly = makeImg({ camera: null, lens: null, iso: null, date: null, date_modified: null });
+  const companionJpg = makeImg({
+    name: 'DSC00001.JPG',
+    is_raw: false,
+    camera: 'Sony ILCE-6700',
+    lens: 'FE 24mm F1.4 GM',
+    iso: 'ISO 3200',
+    date: '2025-09-12T10:00:00',
+  });
+  const stacked = makeImg({
+    camera: null,
+    lens: null,
+    iso: null,
+    date: null,
+    date_modified: null,
+    stackMembers: [rawOnly, companionJpg],
+  });
+  assertEqual(matchesSearchQuery(stacked, parseSearchQuery('camera:sony')), true, 'stack fallback camera:');
+  assertEqual(matchesSearchQuery(stacked, parseSearchQuery('lens:24mm')), true, 'stack fallback lens:');
+  assertEqual(matchesSearchQuery(stacked, parseSearchQuery('iso:>=1600')), true, 'stack fallback iso:');
+  assertEqual(matchesSearchQuery(stacked, parseSearchQuery('date:2025-09')), true, 'stack fallback date:');
+}
+
 console.log('All searchQuery assertions passed.');

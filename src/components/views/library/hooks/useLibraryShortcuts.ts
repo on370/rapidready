@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { useLibraryStore, LibraryImage } from '../../../../stores/libraryStore';
 import { useCollectionsStore } from '../../../../stores/collectionsStore';
@@ -40,7 +40,19 @@ export function useLibraryShortcuts({
   handleRotate,
   onExportSelected,
 }: UseLibraryShortcutsProps) {
+  const lastUndoTriggerAtRef = useRef<number>(0);
+
   useEffect(() => {
+    const triggerUndoRedo = (isRedo: boolean) => {
+      const now = performance.now();
+      if (now - lastUndoTriggerAtRef.current < 80) return;
+      lastUndoTriggerAtRef.current = now;
+      if (isRedo) {
+        void useUndoStore.getState().redo();
+      } else {
+        void useUndoStore.getState().undo();
+      }
+    };
     // Moves the active photo; with Shift the selection becomes the range from the anchor to it.
     const moveTo = (index: number, extend: boolean) => {
       setActiveImageIndex(index);
@@ -76,11 +88,7 @@ export function useLibraryShortcuts({
         if (useNavigationStore.getState().activeView !== 'library') return;
         e.preventDefault();
         const isRedo = e.shiftKey || e.key === 'y' || e.key === 'Y';
-        if (isRedo) {
-          void useUndoStore.getState().redo();
-        } else {
-          void useUndoStore.getState().undo();
-        }
+        triggerUndoRedo(isRedo);
         return;
       }
 
@@ -404,12 +412,12 @@ export function useLibraryShortcuts({
 
     const handleMenuUndo = () => {
       if (!canRunLibraryUndo()) return;
-      void useUndoStore.getState().undo();
+      triggerUndoRedo(false);
     };
 
     const handleMenuRedo = () => {
       if (!canRunLibraryUndo()) return;
-      void useUndoStore.getState().redo();
+      triggerUndoRedo(true);
     };
 
     window.addEventListener('keydown', handleKeyDown);

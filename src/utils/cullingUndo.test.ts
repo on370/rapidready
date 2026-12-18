@@ -130,6 +130,19 @@ function assertEqual<T>(actual: T, expected: T, msg: string) {
     assertEqual(restricted.paths[0], '/a.arw', 'remaining path kept');
   }
   assertEqual(restrictStep(rotStep, new Set(['/other.arw'])), null, 'empty restricted step returns null');
+
+  // Windows backslash & case-insensitive path matching in restrictStep
+  const winStep: UndoStep = {
+    type: 'rotation',
+    kind: 'rotation',
+    paths: ['C:\\Photos\\2026\\IMG_001.ARW'],
+    direction: 'ccw',
+  };
+  const winRestricted = restrictStep(winStep, new Set(['c:/photos/2026/img_001.arw']));
+  assert(winRestricted !== null && winRestricted.type === 'rotation', 'windows path matches normalized existing set');
+  if (winRestricted && winRestricted.type === 'rotation') {
+    assertEqual(winRestricted.paths[0], 'C:\\Photos\\2026\\IMG_001.ARW', 'preserves original path');
+  }
 }
 
 // 7. inverseDirection

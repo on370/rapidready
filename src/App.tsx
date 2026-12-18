@@ -25,6 +25,7 @@ import { useNavigationStore } from "./stores/navigationStore";
 import { CullingState, useLibraryStore, ArchiveScanProgress, ArchiveChunkPayload, LibraryImage } from "./stores/libraryStore";
 import { useCollectionsStore } from "./stores/collectionsStore";
 import { applyTheme } from "./utils/theme";
+import { normalizePath } from "./utils/image";
 import "./App.css";
 
 // Apply the persisted theme before first render (window is shown only after mount)
@@ -201,11 +202,23 @@ function App() {
       }
     );
 
-    const unlistenExifProgressPromise = listen<{ done: number; total: number; is_complete: boolean }>(
+    const unlistenExifProgressPromise = listen<{
+      root_path?: string;
+      done: number;
+      total: number;
+      is_complete: boolean;
+    }>(
       "exif-index-progress",
       (event) => {
         if (event.payload) {
           const payload = event.payload;
+          const currentRoot = useLibraryStore.getState().rootPath;
+          if (
+            payload.root_path &&
+            (!currentRoot || normalizePath(payload.root_path) !== normalizePath(currentRoot))
+          ) {
+            return;
+          }
           startTransition(() => {
             useLibraryStore.getState().setExifIndexProgress(payload);
           });

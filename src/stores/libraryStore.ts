@@ -247,6 +247,7 @@ interface LibraryStore {
   
   updateCullingState: (index: number, partialState: Partial<CullingState>) => void;
   updateImageCullingByPath: (path: string, culling: CullingState) => void;
+  cullingVersion: number;
   invertScrollZoom: boolean;
   setInvertScrollZoom: (b: boolean) => void;
   
@@ -404,6 +405,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
   isLoading: false,
   setIsLoading: (loading) => set({ isLoading: loading }),
   activeScanId: null,
+  cullingVersion: 0,
   scanState: 'idle',
   scanProgress: null,
   exifIndexProgress: null,
@@ -527,6 +529,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
       imageIndexMap: nextMap,
       selectedPaths: nextSelected,
       activeImageIndex: nextActiveIndex,
+      cullingVersion: imagesRemoved ? state.cullingVersion + 1 : state.cullingVersion,
     };
   }),
   stagedDeleteFolderPaths: new Set<string>(),
@@ -596,6 +599,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
       images: nextImages,
       imageIndexMap: nextMap,
       discoveredFolders: nextFolders,
+      cullingVersion: state.cullingVersion + 1,
     };
   }),
   addImages: (newImages, newDirs = []) => set((state) => {
@@ -647,6 +651,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
       images: nextImages,
       imageIndexMap: nextMap,
       discoveredFolders: nextFolders,
+      cullingVersion: state.cullingVersion + 1,
     };
   }),
   removeImages: (paths) => set((state) => {
@@ -712,6 +717,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
         activeFolderPath: state.rootPath,
         selectedFolderPaths: state.rootPath ? new Set([normalizePath(state.rootPath)]) : new Set(),
         viewMode: 'grid',
+        cullingVersion: state.cullingVersion + 1,
       };
     }
 
@@ -730,6 +736,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
       selectedPaths: nextSelected,
       activeImageIndex: nextActiveIndex,
       lastImportPaths: nextLastImportPaths,
+      cullingVersion: state.cullingVersion + 1,
     };
   }),
   reconcileFolder: async (targetPath?: string) => {
@@ -984,6 +991,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
         isInitialScan: false,
         isFullyIndexed: false,
         isArchiveOffline: false,
+        cullingVersion: get().cullingVersion + 1,
       });
 
       if (fallbackPath) {
@@ -996,6 +1004,9 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
     const prevRoot = useLibraryStore.getState().rootPath;
     if (!preserveExisting && (!prevRoot || normalizePath(prevRoot) !== normalizePath(path))) {
       useUndoStore.getState().clear();
+      if (prevRoot) {
+        invoke('cancel_archive_scan').catch(() => {});
+      }
     }
     const currentImages = useLibraryStore.getState().images;
     const isContinuing = preserveExisting && currentImages.length > 0;
@@ -1048,6 +1059,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
             scanStartTime: isFullyIndexed ? null : Date.now(),
             exifIndexProgress: null,
             searchQuery: '',
+            cullingVersion: get().cullingVersion + 1,
             scanProgress: isFullyIndexed ? null : {
               scan_id: scanId,
               files_found: 0,
@@ -1103,6 +1115,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
       isLoading: true,
       isInitialScan: isInitial,
       searchQuery: isContinuing ? s.searchQuery : '',
+      exifIndexProgress: isContinuing ? s.exifIndexProgress : null,
       scanStartTime: isInitial ? Date.now() : null,
       scanState: isContinuing ? 'scanning' : 'connecting',
       scanProgress: isContinuing ? {
@@ -1116,6 +1129,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
       } : null,
       images: isContinuing ? s.images : [],
       imageIndexMap: isContinuing ? s.imageIndexMap : new Map<string, number>(),
+      cullingVersion: s.cullingVersion + 1,
     }));
     try {
       const scanResult = (await invoke('scan_archive_directory', {
@@ -1484,7 +1498,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
         changed = true;
       }
     }
-    return changed ? { images: newImages } : state;
+    return changed ? { images: newImages, cullingVersion: state.cullingVersion + 1 } : state;
   }),
   updateBatchGps: (paths, coords) => set((state) => {
     const newImages = [...state.images];
@@ -1540,7 +1554,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
         changed = true;
       }
     }
-    return changed ? { images: newImages } : state;
+    return changed ? { images: newImages, cullingVersion: state.cullingVersion + 1 } : state;
   }),
   
   viewMode: 'grid',
@@ -1595,7 +1609,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
         ...partialState
       }
     };
-    return { images: newImages };
+    return { images: newImages, cullingVersion: state.cullingVersion + 1 };
   }),
   updateImageCullingByPath: (path, culling) => set((state) => {
     const norm = normalizePath(path);
@@ -1620,7 +1634,7 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
         ...culling,
       },
     };
-    return { images: newImages };
+    return { images: newImages, cullingVersion: state.cullingVersion + 1 };
   }),
   invertScrollZoom: useLibraryUIStore.getState().invertScrollZoom,
   setInvertScrollZoom: (invertScrollZoom) => {

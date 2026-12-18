@@ -242,6 +242,7 @@ fn copy_single_read(
     } else {
         None
     };
+    let mut backup_created = backup_file.is_some();
 
     if primary_file.is_none() && backup_file.is_none() {
         return Ok(backup_err);
@@ -259,8 +260,10 @@ fn copy_single_read(
                 if let Some(p) = primary_dst {
                     let _ = std::fs::remove_file(p);
                 }
-                if let Some(b) = backup_dst {
-                    let _ = std::fs::remove_file(b);
+                if backup_created {
+                    if let Some(b) = backup_dst {
+                        let _ = std::fs::remove_file(b);
+                    }
                 }
                 return Err(e.into());
             }
@@ -273,8 +276,10 @@ fn copy_single_read(
                 if let Some(p) = primary_dst {
                     let _ = std::fs::remove_file(p);
                 }
-                if let Some(b) = backup_dst {
-                    let _ = std::fs::remove_file(b);
+                if backup_created {
+                    if let Some(b) = backup_dst {
+                        let _ = std::fs::remove_file(b);
+                    }
                 }
                 return Err(e.into());
             }
@@ -283,8 +288,11 @@ fn copy_single_read(
         if let Some(ref mut bf) = backup_file {
             if let Err(e) = bf.write_all(&buf[..n]) {
                 drop(backup_file.take());
-                if let Some(b) = backup_dst {
-                    let _ = std::fs::remove_file(b);
+                if backup_created {
+                    if let Some(b) = backup_dst {
+                        let _ = std::fs::remove_file(b);
+                    }
+                    backup_created = false;
                 }
                 backup_err = Some(e.to_string());
             }
@@ -304,8 +312,10 @@ fn copy_single_read(
     if let Some(ref mut bf) = backup_file {
         if let Err(e) = bf.flush() {
             drop(backup_file.take());
-            if let Some(b) = backup_dst {
-                let _ = std::fs::remove_file(b);
+            if backup_created {
+                if let Some(b) = backup_dst {
+                    let _ = std::fs::remove_file(b);
+                }
             }
             backup_err = Some(e.to_string());
         }
@@ -466,6 +476,10 @@ where
         let need_backup_copy = backup_target
             .as_ref()
             .is_some_and(|bt| bt.action == TargetAction::Copy);
+        let backup_overlaps_primary = need_backup_copy
+            && backup_target
+                .as_ref()
+                .is_some_and(|bt| claim_key(&bt.path) == claim_key(&target_path));
 
         let mut step_backup_warning: Option<String> = None;
 
@@ -476,29 +490,36 @@ where
             } else {
                 None
             };
-            let backup_for_copy = if need_backup_copy {
+            let backup_for_copy = if need_backup_copy && !backup_overlaps_primary {
                 backup_target.as_ref().map(|bt| bt.path.clone())
             } else {
                 None
             };
 
-            let backup_err = tokio::task::spawn_blocking(move || {
-                copy_single_read(
-                    &src_for_copy,
-                    primary_for_copy.as_deref(),
-                    backup_for_copy.as_deref(),
-                )
-            })
-            .await??;
+            let backup_err = if primary_for_copy.is_some() || backup_for_copy.is_some() {
+                tokio::task::spawn_blocking(move || {
+                    copy_single_read(
+                        &src_for_copy,
+                        primary_for_copy.as_deref(),
+                        backup_for_copy.as_deref(),
+                    )
+                })
+                .await??
+            } else {
+                None
+            };
 
             let effective_dt = override_dt.or(file.date);
+            let expected_source_len = fs::metadata(&file.path)
+                .await
+                .map(|m| m.len())
+                .unwrap_or(file.size);
 
             if need_primary_copy {
                 // VERIFY: size of the copy and hash of its head must match the original
-                let source_len = fs::metadata(&file.path).await?.len();
                 let target_len = fs::metadata(&target_path).await?.len();
                 let target_hash = crate::hasher::hash_file_head(&target_path)?;
-                if target_len != source_len || target_hash != source_hash {
+                if target_len != expected_source_len || target_hash != source_hash {
                     fs::remove_file(&target_path).await?;
                     return Err(anyhow::anyhow!("Verification failed after copy: {}", file.name));
                 }
@@ -508,7 +529,17 @@ where
             }
 
             if need_backup_copy {
-                if let Some(err) = backup_err {
+                if backup_overlaps_primary {
+                    result.backup_failed += 1;
+                    let formatted = format!(
+                        "{}: Backup path resolves to the same file as primary destination",
+                        file.name
+                    );
+                    if result.backup_errors.len() < MAX_BACKUP_ERRORS {
+                        result.backup_errors.push(formatted.clone());
+                    }
+                    step_backup_warning = Some(formatted);
+                } else if let Some(err) = backup_err {
                     result.backup_failed += 1;
                     let formatted = format!("{}: {}", file.name, err);
                     if result.backup_errors.len() < MAX_BACKUP_ERRORS {
@@ -516,8 +547,22 @@ where
                     }
                     step_backup_warning = Some(formatted);
                 } else if let Some(ref bt) = backup_target {
-                    apply_capture_mtime(&bt.path, effective_dt);
-                    result.backup_copied += 1;
+                    let backup_len = fs::metadata(&bt.path).await.map(|m| m.len()).ok();
+                    if backup_len != Some(expected_source_len) {
+                        let _ = fs::remove_file(&bt.path).await;
+                        result.backup_failed += 1;
+                        let formatted = format!(
+                            "{}: Backup verification failed after copy (size mismatch)",
+                            file.name
+                        );
+                        if result.backup_errors.len() < MAX_BACKUP_ERRORS {
+                            result.backup_errors.push(formatted.clone());
+                        }
+                        step_backup_warning = Some(formatted);
+                    } else {
+                        apply_capture_mtime(&bt.path, effective_dt);
+                        result.backup_copied += 1;
+                    }
                 }
             }
         }
@@ -844,5 +889,49 @@ mod tests {
         assert_eq!(second.backup_copied, 0);
         assert_eq!(second.backup_skipped_existing, 1);
         assert_eq!(second.backup_failed, 0);
+    }
+
+    #[test]
+    fn copy_single_read_preserves_preexisting_backup_file_and_blocks_overlap() {
+        let fx = fixture("backup_preserve_preexisting");
+        let src = fx.root.join("src_single/DSC00099.ARW");
+        std::fs::create_dir_all(src.parent().unwrap()).unwrap();
+        std::fs::write(&src, &[b'Z'; 4096]).unwrap();
+
+        let primary_dst = fx.dest.join("DSC00099.ARW");
+        let backup_dst = fx.root.join("backup/DSC00099.ARW");
+        std::fs::create_dir_all(backup_dst.parent().unwrap()).unwrap();
+        let sentinel = b"PREEXISTING_BACKUP_DO_NOT_DELETE";
+        std::fs::write(&backup_dst, sentinel).unwrap();
+
+        // Preexisting backup file must not be overwritten or deleted when open_backup rejects it
+        let backup_err = copy_single_read(&src, Some(&primary_dst), Some(&backup_dst)).unwrap();
+        assert!(backup_err.is_some(), "expected error for preexisting backup target");
+        assert_eq!(std::fs::read(&backup_dst).unwrap(), sentinel);
+        assert_eq!(std::fs::read(&primary_dst).unwrap(), vec![b'Z'; 4096]);
+
+        // Overlapping primary & backup destinations must be rejected cleanly without corrupting primary
+        let a = source_file(&fx, "100MSDCF/DSC00100.ARW", &[b'M'; 2048], "2026-06-01 12:00:00");
+        let overlap_cfg = BackupDestination {
+            base_dir: fx.dest.to_string_lossy().into_owned(),
+            template: "{year}/{month}-{day}".to_string(),
+        };
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        let res = rt
+            .block_on(execute_import_with_backup(
+                vec![a],
+                &fx.dest.to_string_lossy(),
+                "{year}/{month}-{day}",
+                &fx.index,
+                None,
+                Some(overlap_cfg),
+                |_| {},
+            ))
+            .unwrap();
+        assert_eq!(res.imported_paths.len(), 1);
+        assert_eq!(res.backup_copied, 0);
+        assert_eq!(res.backup_failed, 1);
+        assert!(res.backup_errors.iter().any(|e| e.contains("same file as primary")));
+        assert_eq!(std::fs::read(&res.imported_paths[0]).unwrap(), vec![b'M'; 2048]);
     }
 }
