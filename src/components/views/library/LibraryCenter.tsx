@@ -9,6 +9,7 @@ import { normalizePath, getPreferredStackVariantIndex, isRawFilename, isVideoFil
 import { getTopLevelSelectedPaths } from "./LibraryLeftSidebar";
 import { resolveAnchorIndex, computeRangeSelection } from "../../../utils/selection";
 import { collectSelectionForExport } from "../../../utils/exportSelection";
+import { setActiveStackMembersMap } from "../../../utils/stackRegistry";
 import { parseSearchQuery, matchesSearchQuery } from "../../../utils/searchQuery";
 
 import { CullingToolbar } from "./components/CullingToolbar";
@@ -553,6 +554,20 @@ export function LibraryCenter({
 
     return result;
   }, [scopedImages, stackRawJpeg, activeCollectionId]);
+
+  useEffect(() => {
+    if (!stackRawJpeg) {
+      setActiveStackMembersMap(new Map());
+      return;
+    }
+    const map = new Map<string, string[]>();
+    for (const img of stackedScopedImages) {
+      if (img.stackMembers && img.stackMembers.length > 1) {
+        map.set(normalizePath(img.path), img.stackMembers.map((m) => m.path));
+      }
+    }
+    setActiveStackMembersMap(map);
+  }, [stackedScopedImages, stackRawJpeg]);
 
   const parsedSearchQuery = React.useMemo(
     () => parseSearchQuery(searchQuery),

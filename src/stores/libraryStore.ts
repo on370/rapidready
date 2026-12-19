@@ -274,6 +274,8 @@ interface LibraryStore {
   setScanProgress: (progress: ArchiveScanProgress | null) => void;
   exifIndexProgress: { done: number; total: number; is_complete: boolean } | null;
   setExifIndexProgress: (progress: { done: number; total: number; is_complete: boolean } | null) => void;
+  batchSaveProgress: { done: number; total: number } | null;
+  setBatchSaveProgress: (progress: { done: number; total: number } | null) => void;
   pauseScan: () => void;
   resumeScan: () => void;
   cancelScan: () => void;
@@ -410,6 +412,8 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
   scanProgress: null,
   exifIndexProgress: null,
   setExifIndexProgress: (progress) => set({ exifIndexProgress: progress && progress.is_complete ? null : progress }),
+  batchSaveProgress: null,
+  setBatchSaveProgress: (progress) => set({ batchSaveProgress: progress }),
   isInitialScan: false,
   isFullyIndexed: false,
   setIsFullyIndexed: (val) => set({ isFullyIndexed: val }),

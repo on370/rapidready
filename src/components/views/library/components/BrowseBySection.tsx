@@ -21,13 +21,45 @@ import {
 import { modSymbol } from '../../../../utils/platform';
 
 const STORAGE_KEY = 'rapidready_browse_by_open';
+const GROUPS_STORAGE_KEY = 'rapidready_browse_by_groups';
 const EMPTY_IMAGES: LibraryImage[] = [];
+
+type OpenGroupsState = {
+  cameras: boolean;
+  lenses: boolean;
+  types: boolean;
+  tags: boolean;
+};
+
+const DEFAULT_OPEN_GROUPS: OpenGroupsState = {
+  cameras: false,
+  lenses: false,
+  types: false,
+  tags: false,
+};
 
 function getInitialOpen(): boolean {
   try {
     return localStorage.getItem(STORAGE_KEY) === 'true';
   } catch {
     return false;
+  }
+}
+
+function getInitialOpenGroups(): OpenGroupsState {
+  try {
+    const raw = localStorage.getItem(GROUPS_STORAGE_KEY);
+    if (!raw) return DEFAULT_OPEN_GROUPS;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return DEFAULT_OPEN_GROUPS;
+    return {
+      cameras: parsed.cameras === true,
+      lenses: parsed.lenses === true,
+      types: parsed.types === true,
+      tags: parsed.tags === true,
+    };
+  } catch {
+    return DEFAULT_OPEN_GROUPS;
   }
 }
 
@@ -40,17 +72,7 @@ interface FacetItem {
 export function BrowseBySection() {
   const { t } = useTranslation('library');
   const [browseByOpen, setBrowseByOpen] = useState<boolean>(getInitialOpen);
-  const [openGroups, setOpenGroups] = useState<{
-    cameras: boolean;
-    lenses: boolean;
-    types: boolean;
-    tags: boolean;
-  }>({
-    cameras: true,
-    lenses: false,
-    types: true,
-    tags: false,
-  });
+  const [openGroups, setOpenGroups] = useState<OpenGroupsState>(getInitialOpenGroups);
 
   // 0 ms overhead while collapsed: only subscribe to images when expanded
   const images = useLibraryStore((s) => (browseByOpen ? s.images : EMPTY_IMAGES));
@@ -58,6 +80,7 @@ export function BrowseBySection() {
   const searchQuery = useLibraryStore((s) => s.searchQuery);
   const setSearchQuery = useLibraryStore((s) => s.setSearchQuery);
   const exifIndexProgress = useLibraryStore((s) => s.exifIndexProgress);
+  const batchSaveProgress = useLibraryStore((s) => s.batchSaveProgress);
   const isViewingLastImport = useLibraryStore((s) => s.isViewingLastImport);
   const setIsViewingLastImport = useLibraryStore((s) => s.setIsViewingLastImport);
 
@@ -76,8 +99,16 @@ export function BrowseBySection() {
     });
   };
 
-  const toggleGroup = (key: keyof typeof openGroups) => {
-    setOpenGroups((prev) => ({ ...prev, [key]: !prev[key] }));
+  const toggleGroup = (key: keyof OpenGroupsState) => {
+    setOpenGroups((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      try {
+        localStorage.setItem(GROUPS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
   };
 
   const facets = useMemo(() => {
@@ -191,6 +222,19 @@ export function BrowseBySection() {
     : 0;
   const indexingTooltip = isIndexing ? `${indexingLabel} (${indexingPercent}%)` : undefined;
 
+  const isBatchSaving = batchSaveProgress !== null && batchSaveProgress.total > 0;
+  const batchSavingLabel = isBatchSaving
+    ? t('browseBy.savingBatch', {
+        done: batchSaveProgress.done.toLocaleString(),
+        total: batchSaveProgress.total.toLocaleString(),
+      })
+    : '';
+  const batchSavingPercent = isBatchSaving
+    ? Math.min(100, Math.round((batchSaveProgress.done / batchSaveProgress.total) * 100))
+    : 0;
+  const batchSavingTooltip = isBatchSaving ? `${batchSavingLabel} (${batchSavingPercent}%)` : undefined;
+  const headerSpinnerTooltip = batchSavingTooltip || indexingTooltip;
+
   return (
     <div
       className={`border-t border-app-border flex flex-col flex-shrink-0 ${
@@ -214,8 +258,8 @@ export function BrowseBySection() {
             <span className="truncate">{t('browseBy.title')}</span>
           </h2>
         </div>
-        {isIndexing && !browseByOpen && (
-          <span className="flex items-center flex-shrink-0" title={indexingTooltip}>
+        {(isBatchSaving || isIndexing) && !browseByOpen && (
+          <span className="flex items-center flex-shrink-0" title={headerSpinnerTooltip}>
             <Loader2 className="w-3 h-3 text-accent animate-spin flex-shrink-0" />
           </span>
         )}
@@ -224,6 +268,17 @@ export function BrowseBySection() {
       {/* Expandable Facet Tree */}
       {browseByOpen && (
         <div className="overflow-y-auto px-2 pb-2 space-y-1 border-t border-app-border/50 pt-1.5">
+          {/* Subtle Background Sidecar Batch Save Progress */}
+          {isBatchSaving && (
+            <div
+              className="flex items-center gap-1.5 px-2 py-1 mb-1 rounded-md bg-accent/10 text-[11px] text-accent"
+              title={batchSavingTooltip}
+            >
+              <Loader2 className="w-3 h-3 animate-spin flex-shrink-0" />
+              <span className="truncate tabular-nums">{batchSavingLabel}</span>
+            </div>
+          )}
+
           {/* Subtle Background EXIF Indexing Progress */}
           {isIndexing && (
             <div

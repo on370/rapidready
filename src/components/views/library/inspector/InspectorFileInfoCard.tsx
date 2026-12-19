@@ -6,8 +6,10 @@ import {
 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { LibraryImage, useLibraryStore } from "../../../../stores/libraryStore";
+import { useLibraryUIStore } from "../../../../stores/libraryUIStore";
 import { useCollectionsStore } from "../../../../stores/collectionsStore";
 import { useToastStore } from "../../../../stores/toastStore";
+import { expandPathsWithActiveStacks } from "../../../../utils/stackRegistry";
 import { formatDimensions, formatDisplayDate, areDatesDifferent } from "../../../../utils/formatMetadata";
 
 interface InspectorFileInfoCardProps {
@@ -27,7 +29,7 @@ export function InspectorFileInfoCard({
 }: InspectorFileInfoCardProps) {
   const { t } = useTranslation('library');
   const { 
-    images, selectedPaths, rootPath, 
+    selectedPaths, rootPath, 
     updateImageMetadata, removeImages, addDiscoveredFolders, reconcileArchiveDelta 
   } = useLibraryStore();
 
@@ -49,24 +51,18 @@ export function InspectorFileInfoCard({
     setIsEditingDate(false);
   }, [activeImage.path]);
 
-  // Compute all target paths (including selection & stack members)
+  // Compute all target paths (including selection & stack members) in O(K) via shared stackRegistry
   const allTargetPaths = useMemo(() => {
     const basePaths = selectedPaths.has(activeImage.path) && selectedPaths.size > 1
       ? Array.from(selectedPaths)
       : [activeImage.path];
 
-    const result = new Set<string>();
-    for (const p of basePaths) {
-      result.add(p);
-      const img = images.find(i => i.path === p);
-      if (img?.stackMembers) {
-        for (const m of img.stackMembers) {
-          result.add(m.path);
-        }
-      }
-    }
-    return Array.from(result);
-  }, [selectedPaths, activeImage, images]);
+    return expandPathsWithActiveStacks(
+      basePaths,
+      useLibraryUIStore.getState().stackRawJpeg,
+      activeImage.stackMembers
+    );
+  }, [selectedPaths, activeImage]);
 
   const isManualDate = Boolean(activeImage.date_override || (activeImage.time_shift_seconds != null && activeImage.time_shift_seconds !== 0));
 

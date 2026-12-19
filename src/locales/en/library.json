@@ -434,7 +434,15 @@
     "histogramTooltip": "Toggle histogram: Off / Overlay / Full (H)",
     "videoMediaDesc": "Native preview keyframe",
     "copyrightYearMacroTooltip": "Inserts © {year} (replaced per image with its capture year)",
-    "copyrightPlaceholder": "e.g. © {year} Jane Doe"
+    "copyrightPlaceholder": "e.g. © {year} Jane Doe",
+    "batchSavingToast": "Saving changes for {{count}} files in the background…",
+    "batchSavedToast": "Saved {{count}} files",
+    "bulkTagAddTitle": "Add tags?",
+    "bulkTagAddMessage": "Add tag \"{{tags}}\" to {{count}} files?",
+    "bulkTagAddConfirm": "Add",
+    "bulkTagRemoveTitle": "Remove tag?",
+    "bulkTagRemoveMessage": "Remove tag \"{{tag}}\" from {{count}} files?",
+    "bulkTagRemoveConfirm": "Remove"
   },
   "colors": {
     "none": "No Color",
@@ -719,6 +727,7 @@
     "typeVideo": "Video",
     "emptyGroup": "No data yet",
     "indexingExif": "Building EXIF index: {{done}} / {{total}}…",
+    "savingBatch": "Saving sidecars: {{done}} / {{total}}…",
     "clickHint": "Click: filter · {{mod}}+Click: combine"
   },
   "undo": {

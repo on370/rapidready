@@ -434,7 +434,15 @@
     "histogramTooltip": "Histogramm umschalten: Aus / Overlay / Vollbild (H)",
     "videoMediaDesc": "Native Vorschau-Keyframe",
     "copyrightYearMacroTooltip": "Fügt © {year} ein (wird pro Bild mit dem jeweiligen Aufnahmejahr ersetzt)",
-    "copyrightPlaceholder": "z. B. © {year} Max Mustermann"
+    "copyrightPlaceholder": "z. B. © {year} Max Mustermann",
+    "batchSavingToast": "Speichere Änderungen für {{count}} Dateien im Hintergrund…",
+    "batchSavedToast": "{{count}} Dateien gespeichert",
+    "bulkTagAddTitle": "Schlagwörter hinzufügen?",
+    "bulkTagAddMessage": "Schlagwort „{{tags}}“ wirklich zu {{count}} Dateien hinzufügen?",
+    "bulkTagAddConfirm": "Hinzufügen",
+    "bulkTagRemoveTitle": "Schlagwort entfernen?",
+    "bulkTagRemoveMessage": "Schlagwort „{{tag}}“ wirklich von {{count}} Dateien entfernen?",
+    "bulkTagRemoveConfirm": "Entfernen"
   },
   "colors": {
     "none": "Keine Farbe",
@@ -719,6 +727,7 @@
     "typeVideo": "Video",
     "emptyGroup": "Noch keine Daten",
     "indexingExif": "EXIF-Index wird aufgebaut: {{done}} / {{total}}…",
+    "savingBatch": "Speichere Sidecars: {{done}} / {{total}}…",
     "clickHint": "Klick: filtern · {{mod}}+Klick: kombinieren"
   },
   "undo": {

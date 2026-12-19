@@ -178,7 +178,10 @@ function App() {
       "sidecar-batch-updated",
       (event) => {
         if (event.payload && event.payload.length > 0) {
-          useLibraryStore.getState().updateImageCullings(event.payload);
+          const payload = event.payload;
+          startTransition(() => {
+            useLibraryStore.getState().updateImageCullings(payload);
+          });
         }
       }
     );
@@ -225,6 +228,19 @@ function App() {
         }
       }
     );
+
+    const unlistenBatchProgressPromise = listen<{
+      done: number;
+      total: number;
+      is_complete: boolean;
+    }>("batch-culling-progress", (event) => {
+      if (event.payload) {
+        const p = event.payload;
+        useLibraryStore
+          .getState()
+          .setBatchSaveProgress(p.is_complete ? null : { done: p.done, total: p.total });
+      }
+    });
 
     const unlistenFilesChanged = listen<{
       added: LibraryImage[];
@@ -277,6 +293,7 @@ function App() {
       unlistenBatchPromise.then((unlisten) => unlisten());
       unlistenExifBatchPromise.then((unlisten) => unlisten());
       unlistenExifProgressPromise.then((unlisten) => unlisten());
+      unlistenBatchProgressPromise.then((unlisten) => unlisten());
       unlistenFilesChanged.then((unlisten) => unlisten());
       unlistenWatcherError.then((unlisten) => unlisten());
       window.removeEventListener("focus", handleWindowFocus);

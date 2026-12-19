@@ -5,7 +5,7 @@ import { LibraryImage, useLibraryStore } from "../../../../stores/libraryStore";
 import { useLibraryUIStore } from "../../../../stores/libraryUIStore";
 import { COLOR_PALETTE } from "../../../../constants/culling";
 import { useToastStore } from "../../../../stores/toastStore";
-import { normalizePath } from "../../../../utils/image";
+import { expandPathsWithActiveStacks } from "../../../../utils/stackRegistry";
 import {
   captureCullingSnapshots,
   recordCullingUndo,
@@ -15,14 +15,12 @@ import {
 
 interface InspectorCullingCardProps {
   activeImage: LibraryImage;
-  scopedImages: LibraryImage[];
   isCollapsed: boolean;
   onToggle: () => void;
 }
 
 export function InspectorCullingCard({
   activeImage,
-  scopedImages,
   isCollapsed,
   onToggle,
 }: InspectorCullingCardProps) {
@@ -33,26 +31,11 @@ export function InspectorCullingCard({
   } = useLibraryStore();
 
   const expandWithStackMembers = (paths: string[]): string[] => {
-    if (!useLibraryUIStore.getState().stackRawJpeg) return paths;
-    const set = new Set(paths);
-    const normActive = normalizePath(activeImage.path);
-    const normPathSet = new Set(paths.map((p) => normalizePath(p)));
-    if (normPathSet.has(normActive) && activeImage.stackMembers) {
-      for (const m of activeImage.stackMembers) set.add(m.path);
-    }
-    const scopedByNorm = new Map<string, LibraryImage>();
-    for (const img of scopedImages) {
-      if (img.stackMembers && img.stackMembers.length > 0) {
-        scopedByNorm.set(normalizePath(img.path), img);
-      }
-    }
-    for (const norm of normPathSet) {
-      const found = scopedByNorm.get(norm);
-      if (found?.stackMembers) {
-        for (const m of found.stackMembers) set.add(m.path);
-      }
-    }
-    return Array.from(set);
+    return expandPathsWithActiveStacks(
+      paths,
+      useLibraryUIStore.getState().stackRawJpeg,
+      activeImage.stackMembers
+    );
   };
 
   const handleCulling = (flag: number | null, rating: number) => {

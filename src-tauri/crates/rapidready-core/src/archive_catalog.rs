@@ -647,6 +647,29 @@ impl ArchiveCatalog {
         Ok(())
     }
 
+    /// Batched sidecar culling update in a single SQLite transaction.
+    pub fn update_culling_batch(&self, items: &[(String, CullingState)]) -> Result<()> {
+        if items.is_empty() {
+            return Ok(());
+        }
+        let mut conn = self.conn.lock().unwrap();
+        let tx = conn.transaction()?;
+        {
+            let mut stmt = tx.prepare(
+                "UPDATE archive_files
+                 SET sidecar_culling_json = ?1, sidecar_mtime = NULL
+                 WHERE canonical_path = ?2",
+            )?;
+            for (path, culling) in items {
+                let norm_path = normalize_canonical_path(path);
+                let sidecar_json = serde_json::to_string(culling)?;
+                stmt.execute((&sidecar_json, &norm_path))?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
     /// Returns canonical paths in `root` that have not yet been checked for embedded XMP
     /// and do not have an external sidecar (`sidecar_mtime IS NULL`).
     pub fn get_unchecked_embedded_xmp_paths(&self, root: &str) -> Result<Vec<String>> {

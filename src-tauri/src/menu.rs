@@ -144,11 +144,11 @@ pub fn build_menu(app: &AppHandle, lang: &str) -> tauri::Result<Menu<tauri::Wry>
             &PredefinedMenuItem::separator(app)?,
             &PredefinedMenuItem::services(app, if is_de { Some("Dienste") } else { None })?,
             &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::hide(app, if is_de { Some("RapidReady ausblenden") } else { None })?,
+            &PredefinedMenuItem::hide(app, Some(if is_de { "RapidReady ausblenden" } else { "Hide RapidReady" }))?,
             &PredefinedMenuItem::hide_others(app, if is_de { Some("Andere ausblenden") } else { None })?,
             &PredefinedMenuItem::show_all(app, if is_de { Some("Alle einblenden") } else { None })?,
             &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::quit(app, if is_de { Some("RapidReady beenden") } else { None })?,
+            &PredefinedMenuItem::quit(app, Some(if is_de { "RapidReady beenden" } else { "Quit RapidReady" }))?,
         ],
     )?;
 

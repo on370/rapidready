@@ -2,9 +2,12 @@ import { useState, useRef, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronDown, ChevronRight, Tag, X } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
-import { LibraryImage, useLibraryStore } from "../../../../stores/libraryStore";
+import { ask } from "@tauri-apps/plugin-dialog";
+import { LibraryImage, CullingState, useLibraryStore } from "../../../../stores/libraryStore";
 import { useLibraryUIStore } from "../../../../stores/libraryUIStore";
 import { useToastStore } from "../../../../stores/toastStore";
+import { normalizePath } from "../../../../utils/image";
+import { expandPathsWithActiveStacks } from "../../../../utils/stackRegistry";
 import {
   captureCullingSnapshots,
   recordCullingUndo,
@@ -82,23 +85,14 @@ export function InspectorTagsCard({
   }, [allFolderTags, activeImage.culling.tags, tagInput]);
 
   const expandWithStackMembers = (paths: string[]): string[] => {
-    const stackRawJpeg = useLibraryUIStore.getState().stackRawJpeg;
-    if (!stackRawJpeg) return paths;
-
-    const set = new Set(paths);
-    if (activeImage.stackMembers) {
-      for (const m of activeImage.stackMembers) set.add(m.path);
-    }
-    for (const p of paths) {
-      const found = scopedImages.find(i => i.path === p);
-      if (found?.stackMembers) {
-        for (const m of found.stackMembers) set.add(m.path);
-      }
-    }
-    return Array.from(set);
+    return expandPathsWithActiveStacks(
+      paths,
+      useLibraryUIStore.getState().stackRawJpeg,
+      activeImage.stackMembers
+    );
   };
 
-  const handleAddTags = (tagsToAdd: string[]) => {
+  const handleAddTags = async (tagsToAdd: string[]) => {
     const parsedTags = parseCommaTags(tagsToAdd.join(','));
     if (parsedTags.length === 0) return;
 
@@ -107,6 +101,23 @@ export function InspectorTagsCard({
       : [activeImage.path];
 
     const pathsToUpdate = expandWithStackMembers(initialPaths);
+
+    if (pathsToUpdate.length >= 50) {
+      const confirmed = await ask(
+        t('inspector.bulkTagAddMessage', {
+          tags: parsedTags.join(', '),
+          count: pathsToUpdate.length,
+        }),
+        {
+          title: t('inspector.bulkTagAddTitle'),
+          kind: 'warning',
+          okLabel: t('inspector.bulkTagAddConfirm'),
+          cancelLabel: t('common.cancel'),
+        }
+      );
+      if (!confirmed) return;
+    }
+
     const beforeMap = captureCullingSnapshots(pathsToUpdate);
 
     if (pathsToUpdate.length > 1) {
@@ -117,21 +128,40 @@ export function InspectorTagsCard({
         activeImage.culling.tags = [...activeImage.culling.tags, ...missingForActive];
       }
 
+      const { images: storeImages, imageIndexMap, updateImageCullings } = useLibraryStore.getState();
+      const updates: Array<{ path: string; culling: CullingState }> = [];
       for (const p of pathsToUpdate) {
-        const img = images.find(i => i.path === p);
+        const idx = imageIndexMap.get(normalizePath(p));
+        const img = idx !== undefined ? storeImages[idx] : undefined;
         if (img) {
           const missing = parsedTags.filter(
             (tag) => !img.culling.tags.some((t) => t.toLowerCase() === tag.toLowerCase())
           );
           if (missing.length > 0) {
-            const updated = [...img.culling.tags, ...missing];
-            const idx = images.findIndex(i => i.path === p);
-            if (idx !== -1) updateCullingState(idx, { tags: updated });
+            updates.push({
+              path: img.path,
+              culling: {
+                ...img.culling,
+                tags: [...img.culling.tags, ...missing],
+              },
+            });
           }
         }
       }
+      if (updates.length > 0) {
+        updateImageCullings(updates);
+      }
       const afterMap = captureCullingSnapshots(pathsToUpdate);
       recordCullingUndo(pathsToUpdate, (p) => beforeMap.get(p), (p) => afterMap.get(p));
+
+      const isLargeBatch = pathsToUpdate.length >= 100;
+      if (isLargeBatch) {
+        useToastStore.getState().showInfo(
+          t('inspector.batchSavingToast', { count: pathsToUpdate.length }),
+          undefined,
+          3000
+        );
+      }
 
       trackCullingWrite(
         invoke<{ total: number; succeeded: number; failed: number }>('set_culling_state_batch', {
@@ -143,6 +173,12 @@ export function InspectorTagsCard({
           useToastStore.getState().showWarning(
             t('errors.batchSaveFailed', { failed: res.failed, total: res.total, defaultValue: `Fehler beim Speichern von ${res.failed} von ${res.total} Dateien.` }),
             t('errors.cullingSaveFailed', { defaultValue: 'Fehler beim Speichern' })
+          );
+        } else if (isLargeBatch && res) {
+          useToastStore.getState().showSuccess(
+            t('inspector.batchSavedToast', { count: res.succeeded }),
+            undefined,
+            2500
           );
         }
       }).catch((err) => {
@@ -227,28 +263,65 @@ export function InspectorTagsCard({
     }
   };
 
-  const handleRemoveTag = (tagToRemove: string) => {
+  const handleRemoveTag = async (tagToRemove: string) => {
     const initialPaths = selectedPaths.has(activeImage.path) && selectedPaths.size > 1
       ? Array.from(selectedPaths)
       : [activeImage.path];
 
     const pathsToUpdate = expandWithStackMembers(initialPaths);
+
+    if (pathsToUpdate.length >= 50) {
+      const confirmed = await ask(
+        t('inspector.bulkTagRemoveMessage', {
+          tag: tagToRemove,
+          count: pathsToUpdate.length,
+        }),
+        {
+          title: t('inspector.bulkTagRemoveTitle'),
+          kind: 'warning',
+          okLabel: t('inspector.bulkTagRemoveConfirm'),
+          cancelLabel: t('common.cancel'),
+        }
+      );
+      if (!confirmed) return;
+    }
+
     const beforeMap = captureCullingSnapshots(pathsToUpdate);
 
     const newTags = activeImage.culling.tags.filter(t => t !== tagToRemove);
     activeImage.culling.tags = newTags;
 
     if (pathsToUpdate.length > 1) {
+      const { images: storeImages, imageIndexMap, updateImageCullings } = useLibraryStore.getState();
+      const lowerToRemove = tagToRemove.toLowerCase();
+      const updates: Array<{ path: string; culling: CullingState }> = [];
       for (const p of pathsToUpdate) {
-        const img = images.find(i => i.path === p);
-        if (img && img.culling.tags.includes(tagToRemove)) {
-          const updated = img.culling.tags.filter(t => t !== tagToRemove);
-          const idx = images.findIndex(i => i.path === p);
-          if (idx !== -1) updateCullingState(idx, { tags: updated });
+        const idx = imageIndexMap.get(normalizePath(p));
+        const img = idx !== undefined ? storeImages[idx] : undefined;
+        if (img && img.culling.tags.some((t) => t.toLowerCase() === lowerToRemove)) {
+          updates.push({
+            path: img.path,
+            culling: {
+              ...img.culling,
+              tags: img.culling.tags.filter((t) => t.toLowerCase() !== lowerToRemove),
+            },
+          });
         }
+      }
+      if (updates.length > 0) {
+        updateImageCullings(updates);
       }
       const afterMap = captureCullingSnapshots(pathsToUpdate);
       recordCullingUndo(pathsToUpdate, (p) => beforeMap.get(p), (p) => afterMap.get(p));
+
+      const isLargeBatch = pathsToUpdate.length >= 100;
+      if (isLargeBatch) {
+        useToastStore.getState().showInfo(
+          t('inspector.batchSavingToast', { count: pathsToUpdate.length }),
+          undefined,
+          3000
+        );
+      }
 
       trackCullingWrite(
         invoke<{ total: number; succeeded: number; failed: number }>('set_culling_state_batch', {
@@ -260,6 +333,12 @@ export function InspectorTagsCard({
           useToastStore.getState().showWarning(
             t('errors.batchSaveFailed', { failed: res.failed, total: res.total, defaultValue: `Fehler beim Speichern von ${res.failed} von ${res.total} Dateien.` }),
             t('errors.cullingSaveFailed', { defaultValue: 'Fehler beim Speichern' })
+          );
+        } else if (isLargeBatch && res) {
+          useToastStore.getState().showSuccess(
+            t('inspector.batchSavedToast', { count: res.succeeded }),
+            undefined,
+            2500
           );
         }
       }).catch((err) => {

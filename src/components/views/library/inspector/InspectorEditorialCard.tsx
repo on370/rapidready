@@ -6,7 +6,10 @@ import {
 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { LibraryImage, useLibraryStore } from "../../../../stores/libraryStore";
+import { useLibraryUIStore } from "../../../../stores/libraryUIStore";
 import { useToastStore } from "../../../../stores/toastStore";
+import { normalizePath } from "../../../../utils/image";
+import { expandPathsWithActiveStacks } from "../../../../utils/stackRegistry";
 
 interface InspectorEditorialCardProps {
   activeImage: LibraryImage;
@@ -20,7 +23,7 @@ export function InspectorEditorialCard({
   onToggle,
 }: InspectorEditorialCardProps) {
   const { t } = useTranslation('library');
-  const { images, selectedPaths, updateImageMetadata } = useLibraryStore();
+  const { images, imageIndexMap, selectedPaths, updateImageMetadata } = useLibraryStore();
 
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -43,32 +46,33 @@ export function InspectorEditorialCard({
     setDirtyFields(new Set());
   }, [activeImage.path]);
 
-  // Determine all target images (selection + stack members)
+  // Determine all target images (selection + stack members) in O(K) via imageIndexMap
   const targetImages = useMemo(() => {
     const basePaths = selectedPaths.has(activeImage.path) && selectedPaths.size > 1
       ? Array.from(selectedPaths)
       : [activeImage.path];
 
+    const expandedPaths = expandPathsWithActiveStacks(
+      basePaths,
+      useLibraryUIStore.getState().stackRawJpeg,
+      activeImage.stackMembers
+    );
+
     const result: LibraryImage[] = [];
     const seen = new Set<string>();
 
-    for (const p of basePaths) {
-      const img = images.find(i => i.path === p);
-      if (img && !seen.has(img.path)) {
-        seen.add(img.path);
+    for (const p of expandedPaths) {
+      const norm = normalizePath(p);
+      if (seen.has(norm)) continue;
+      seen.add(norm);
+      const idx = imageIndexMap.get(norm);
+      const img = idx !== undefined ? images[idx] : undefined;
+      if (img) {
         result.push(img);
-        if (img.stackMembers) {
-          for (const m of img.stackMembers) {
-            if (!seen.has(m.path)) {
-              seen.add(m.path);
-              result.push(m);
-            }
-          }
-        }
       }
     }
     return result.length > 0 ? result : [activeImage];
-  }, [selectedPaths, activeImage, images]);
+  }, [selectedPaths, activeImage, images, imageIndexMap]);
 
   const startEditing = () => {
     const newConflicts: { [k: string]: boolean } = {};
@@ -163,7 +167,8 @@ export function InspectorEditorialCard({
             updates.copyright = resolvedCopyright || null;
             if (dirtyFields.has('usage_terms')) updates.usage_terms = usageVal || null;
 
-            const existingImg = images.find(i => i.path === p);
+            const existingIdx = imageIndexMap.get(normalizePath(p));
+            const existingImg = existingIdx !== undefined ? images[existingIdx] : undefined;
             const updatedCulling = existingImg?.culling ? { ...existingImg.culling, ...updates } : undefined;
             updateImageMetadata(p, { ...updates, ...(updatedCulling ? { culling: updatedCulling } : {}) });
           }
@@ -187,7 +192,8 @@ export function InspectorEditorialCard({
           if (dirtyFields.has('copyright')) updates.copyright = copyrightVal || null;
           if (dirtyFields.has('usage_terms')) updates.usage_terms = usageVal || null;
 
-          const existingImg = images.find(i => i.path === p);
+          const existingIdx = imageIndexMap.get(normalizePath(p));
+          const existingImg = existingIdx !== undefined ? images[existingIdx] : undefined;
           const updatedCulling = existingImg?.culling ? { ...existingImg.culling, ...updates } : undefined;
           updateImageMetadata(p, { ...updates, ...(updatedCulling ? { culling: updatedCulling } : {}) });
         }
@@ -231,7 +237,8 @@ export function InspectorEditorialCard({
           copyright: null,
           usage_terms: null,
         };
-        const existingImg = images.find(i => i.path === p);
+        const existingIdx = imageIndexMap.get(normalizePath(p));
+        const existingImg = existingIdx !== undefined ? images[existingIdx] : undefined;
         const updatedCulling = existingImg?.culling ? {
           ...existingImg.culling,
           title: undefined,

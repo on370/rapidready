@@ -104,6 +104,8 @@ pub async fn set_culling_state(
     Ok(updated_state)
 }
 
+static BATCH_WRITE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[tauri::command]
 pub async fn set_culling_state_batch(
     app: AppHandle,
@@ -118,14 +120,25 @@ pub async fn set_culling_state_batch(
 ) -> Result<BatchCullingResult, String> {
     let catalog = catalog_state.catalog.clone();
     tauri::async_runtime::spawn_blocking(move || {
+        let _serial_guard = BATCH_WRITE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+
         let total = paths.len();
         let mut succeeded = 0;
         let mut failed = 0;
         let mut first_error = None;
 
+        let mut pending_db: Vec<(String, rapidready_core::culling::CullingState)> =
+            Vec::with_capacity(total.min(256));
+        let mut pending_emit: Vec<serde_json::Value> = Vec::with_capacity(total.min(256));
+        let mut last_db_flush = std::time::Instant::now();
+        let mut last_emit = std::time::Instant::now();
+        let mut last_progress = std::time::Instant::now();
+        let mut emitted_progress = false;
+
         for path_str in paths {
             let p = PathBuf::from(&path_str);
             let mut state = rapidready_core::culling::read_sidecar(&p);
+            let before = state.clone();
             if let Some(f) = flag {
                 state.flag = if f == 0 { None } else { Some(f) };
             }
@@ -157,15 +170,52 @@ pub async fn set_culling_state_batch(
             if let Some(ref tag_to_remove) = remove_tag {
                 state.tags.retain(|t| !t.eq_ignore_ascii_case(tag_to_remove));
             }
+
+            let changed = state.flag != before.flag
+                || state.rating != before.rating
+                || state.rating_set_by_user != before.rating_set_by_user
+                || state.color != before.color
+                || state.tags != before.tags;
+            if !changed {
+                succeeded += 1;
+                if total > 1 && last_progress.elapsed() >= std::time::Duration::from_millis(400) {
+                    emitted_progress = true;
+                    let _ = app.emit("batch-culling-progress", serde_json::json!({
+                        "done": succeeded + failed,
+                        "total": total,
+                        "is_complete": false,
+                    }));
+                    last_progress = std::time::Instant::now();
+                }
+                continue;
+            }
+
             match rapidready_core::culling::write_sidecar(&p, &state) {
                 Ok(_) => {
                     succeeded += 1;
                     let updated = rapidready_core::culling::read_sidecar(&p);
-                    let _ = catalog.update_culling(&path_str, &updated, None);
-                    let _ = app.emit("sidecar-updated", serde_json::json!({
+                    pending_emit.push(serde_json::json!({
                         "path": path_str,
-                        "culling": updated
+                        "culling": &updated
                     }));
+                    pending_db.push((path_str, updated));
+
+                    if pending_db.len() >= 256
+                        || last_db_flush.elapsed() >= std::time::Duration::from_millis(1000)
+                    {
+                        let _ = catalog.update_culling_batch(&pending_db);
+                        pending_db.clear();
+                        last_db_flush = std::time::Instant::now();
+                    }
+
+                    if total > 16
+                        && (pending_emit.len() >= 256
+                            || last_emit.elapsed() >= std::time::Duration::from_millis(500))
+                    {
+                        let batch = std::mem::take(&mut pending_emit);
+                        let _ = app.emit("sidecar-batch-updated", batch);
+                        last_emit = std::time::Instant::now();
+                    }
                 }
                 Err(e) => {
                     failed += 1;
@@ -174,6 +224,30 @@ pub async fn set_culling_state_batch(
                     }
                 }
             }
+
+            if total > 1 && last_progress.elapsed() >= std::time::Duration::from_millis(400) {
+                emitted_progress = true;
+                let _ = app.emit("batch-culling-progress", serde_json::json!({
+                    "done": succeeded + failed,
+                    "total": total,
+                    "is_complete": false,
+                }));
+                last_progress = std::time::Instant::now();
+            }
+        }
+
+        if !pending_db.is_empty() {
+            let _ = catalog.update_culling_batch(&pending_db);
+        }
+        if !pending_emit.is_empty() {
+            let _ = app.emit("sidecar-batch-updated", pending_emit);
+        }
+        if emitted_progress {
+            let _ = app.emit("batch-culling-progress", serde_json::json!({
+                "done": total,
+                "total": total,
+                "is_complete": true,
+            }));
         }
 
         if failed > 0 && succeeded == 0 {

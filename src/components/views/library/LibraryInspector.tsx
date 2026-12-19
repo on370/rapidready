@@ -286,7 +286,6 @@ export function LibraryInspector({ close }: LibraryInspectorProps) {
 
             <InspectorCullingCard
               activeImage={activeImage}
-              scopedImages={scopedImages}
               isCollapsed={isCollapsed('culling')}
               onToggle={() => toggleSection('culling')}
             />

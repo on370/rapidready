@@ -233,6 +233,7 @@ pub fn start_watching_dir_internal(
                 let mut removed_files = Vec::new();
                 let mut new_dirs = Vec::new();
                 let mut removed_dirs = Vec::new();
+                let mut sidecar_updates: Vec<serde_json::Value> = Vec::new();
 
                 for p in paths {
                     let file_name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
@@ -259,7 +260,7 @@ pub fn start_watching_dir_internal(
                             continue;
                         }
                         let culling = rapidready_core::culling::read_sidecar(&img_path);
-                        let _ = app_handle.emit("sidecar-updated", serde_json::json!({
+                        sidecar_updates.push(serde_json::json!({
                             "path": img_path_str,
                             "culling": culling
                         }));
@@ -290,7 +291,7 @@ pub fn start_watching_dir_internal(
                                 continue;
                             }
                             let culling = rapidready_core::culling::read_sidecar(&img_path);
-                            let _ = app_handle.emit("sidecar-updated", serde_json::json!({
+                            sidecar_updates.push(serde_json::json!({
                                 "path": img_path.to_string_lossy(),
                                 "culling": culling
                             }));
@@ -325,6 +326,10 @@ pub fn start_watching_dir_internal(
                     if !removed_dirs.is_empty() {
                         let _ = catalog.delete_folders(&removed_dirs);
                     }
+                }
+
+                if !sidecar_updates.is_empty() {
+                    let _ = app_handle.emit("sidecar-batch-updated", sidecar_updates);
                 }
 
                 if !added_files.is_empty() || !removed_files.is_empty() || !new_dirs.is_empty() || !removed_dirs.is_empty() {
