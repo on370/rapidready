@@ -661,7 +661,7 @@ fn parse_tiff_header_meta(buf: &[u8]) -> TiffHeaderMeta {
                         meta.make = s;
                     }
                 }
-                0x0112 if !is_exif && meta.orientation == 1 => {
+                0x0112 if off == ifd0_off && meta.orientation == 1 => {
                     if let Some(o) = e.scalar_u32(le) {
                         if (1..=8).contains(&o) {
                             meta.orientation = o;

@@ -7,6 +7,7 @@ pub struct HeaderTiffInfo {
     pub thumb_offset: Option<u32>,
     pub thumb_length: Option<u32>,
     pub orientation: Option<u32>,
+    pub has_secondary_orientation: bool,
 }
 
 fn read_tiff_u16(buf: &[u8], offset: usize, is_le: bool) -> Option<u16> {
@@ -99,8 +100,12 @@ pub fn parse_tiff_header_slice(buf: &[u8], base_offset: u32) -> HeaderTiffInfo {
                 }
                 0x0112 => {
                     let orient = read_tiff_u16(buf, entry + 8, is_le).unwrap_or(1) as u32;
-                    if (1..=8).contains(&orient) && info.orientation.is_none() {
-                        info.orientation = Some(orient);
+                    if ifd_off == ifd0 {
+                        if (1..=8).contains(&orient) && info.orientation.is_none() {
+                            info.orientation = Some(orient);
+                        }
+                    } else if (2..=8).contains(&orient) {
+                        info.has_secondary_orientation = true;
                     }
                 }
                 0x0201 => {
@@ -407,6 +412,34 @@ fn find_cr3_box_jpeg<'a>(buf: &'a [u8], pattern: &[u8; 4]) -> Option<&'a [u8]> {
         }
     }
     None
+}
+
+pub fn jpeg_needs_orientation_sanitization(buf: &[u8]) -> bool {
+    if buf.len() < 4 || buf[0] != 0xFF || buf[1] != 0xD8 {
+        return false;
+    }
+    let mut pos = 2;
+    while pos + 4 < buf.len() {
+        if buf[pos] != 0xFF {
+            break;
+        }
+        let marker = buf[pos + 1];
+        if marker == 0xDA || marker == 0xD9 {
+            break;
+        }
+        let seg_len = ((buf[pos + 2] as usize) << 8) | (buf[pos + 3] as usize);
+        if pos + 2 + seg_len > buf.len() {
+            break;
+        }
+        if marker == 0xE1 && seg_len >= 14 && &buf[pos + 4..pos + 10] == b"Exif\0\0" {
+            let tiff_start = pos + 10;
+            let tiff_buf = &buf[tiff_start..pos + 2 + seg_len];
+            let info = parse_tiff_header_slice(tiff_buf, 0);
+            return info.orientation.is_none() && info.has_secondary_orientation;
+        }
+        pos += 2 + seg_len;
+    }
+    false
 }
 
 pub fn parse_header_orientation(buf: &[u8]) -> Option<u32> {

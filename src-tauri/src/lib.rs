@@ -443,12 +443,15 @@ pub fn run() {
                             if let Ok(bytes) = std::fs::read(path) {
                                 let content_type = if ext == "png" { "image/png" } else { "image/jpeg" };
                                 let final_bytes = if ext == "jpg" || ext == "jpeg" {
+                                    let needs_sanitize = rapidready_core::thumbnail::jpeg_needs_orientation_sanitization(&bytes);
                                     if let Some(o) = eff_orient {
-                                        if o != 1 || rapidready_core::thumbnail::parse_header_orientation(&bytes).unwrap_or(1) != 1 {
+                                        if o != 1 || rapidready_core::thumbnail::parse_header_orientation(&bytes).unwrap_or(1) != 1 || needs_sanitize {
                                             rapidready_core::thumbnail::inject_orientation_into_jpeg(&bytes, o as u16)
                                         } else {
                                             bytes
                                         }
+                                    } else if needs_sanitize {
+                                        rapidready_core::thumbnail::inject_orientation_into_jpeg(&bytes, 1)
                                     } else {
                                         bytes
                                     }

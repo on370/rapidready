@@ -1329,3 +1329,85 @@ fn leica_m240_dngs_render_sharply_in_grid_and_loupe() {
         );
     }
 }
+
+#[test]
+fn test_header_orientation_ignores_ifd1_and_reads_ifd0() {
+    fn build_jpeg_with_app1_tiff(ifd0_orient: Option<u16>, ifd1_orient: Option<u16>) -> Vec<u8> {
+        let mut tiff = Vec::new();
+        // Little-endian TIFF header
+        tiff.extend_from_slice(b"II");
+        tiff.extend_from_slice(&42u16.to_le_bytes());
+        tiff.extend_from_slice(&8u32.to_le_bytes()); // IFD0 offset = 8
+
+        let push_short_entry = |buf: &mut Vec<u8>, tag: u16, val: u16| {
+            buf.extend_from_slice(&tag.to_le_bytes());
+            buf.extend_from_slice(&3u16.to_le_bytes()); // SHORT
+            buf.extend_from_slice(&1u32.to_le_bytes()); // count = 1
+            buf.extend_from_slice(&val.to_le_bytes());
+            buf.extend_from_slice(&0u16.to_le_bytes()); // padding
+        };
+
+        // IFD0: always include a benign tag (0x0100 ImageWidth) plus optional Orientation (0x0112)
+        let ifd0_count: u16 = if ifd0_orient.is_some() { 2 } else { 1 };
+        let ifd1_offset: u32 = 8 + 2 + (ifd0_count as u32) * 12 + 4;
+        tiff.extend_from_slice(&ifd0_count.to_le_bytes());
+        push_short_entry(&mut tiff, 0x0100, 640);
+        if let Some(o) = ifd0_orient {
+            push_short_entry(&mut tiff, 0x0112, o);
+        }
+        tiff.extend_from_slice(&(if ifd1_orient.is_some() { ifd1_offset } else { 0u32 }).to_le_bytes());
+
+        // IFD1 (thumbnail IFD) with Orientation
+        if let Some(o) = ifd1_orient {
+            assert_eq!(tiff.len() as u32, ifd1_offset);
+            tiff.extend_from_slice(&1u16.to_le_bytes());
+            push_short_entry(&mut tiff, 0x0112, o);
+            tiff.extend_from_slice(&0u32.to_le_bytes()); // next_ifd = 0
+        }
+
+        let mut jpeg = Vec::new();
+        jpeg.extend_from_slice(&[0xFF, 0xD8]); // SOI
+        let seg_len = (2 + 6 + tiff.len()) as u16;
+        jpeg.extend_from_slice(&[0xFF, 0xE1]); // APP1
+        jpeg.extend_from_slice(&seg_len.to_be_bytes());
+        jpeg.extend_from_slice(b"Exif\0\0");
+        jpeg.extend_from_slice(&tiff);
+        jpeg.extend_from_slice(&[0xFF, 0xDA, 0x00, 0x02]); // SOS marker to stop scanner
+        jpeg
+    }
+
+    // IFD0 has no Orientation, IFD1 has Orientation = 6 -> must return None
+    let only_ifd1 = build_jpeg_with_app1_tiff(None, Some(6));
+    assert_eq!(
+        parse_header_orientation(&only_ifd1),
+        None,
+        "IFD1 thumbnail Orientation must NOT be used when IFD0 has no Orientation tag"
+    );
+    assert!(
+        jpeg_needs_orientation_sanitization(&only_ifd1),
+        "JPEG with orphaned non-neutral IFD1 Orientation must be flagged for sanitization"
+    );
+
+    let sanitized = inject_orientation_into_jpeg(&only_ifd1, 1);
+    assert_eq!(
+        parse_header_orientation(&sanitized),
+        Some(1),
+        "Sanitized JPEG must declare explicit IFD0 Orientation = 1"
+    );
+    assert!(
+        !jpeg_needs_orientation_sanitization(&sanitized),
+        "Sanitized JPEG must no longer require sanitization"
+    );
+
+    // IFD0 has Orientation = 6 -> must return Some(6) and NOT need sanitization
+    let with_ifd0 = build_jpeg_with_app1_tiff(Some(6), Some(3));
+    assert_eq!(
+        parse_header_orientation(&with_ifd0),
+        Some(6),
+        "IFD0 Orientation tag must still be read accurately"
+    );
+    assert!(
+        !jpeg_needs_orientation_sanitization(&with_ifd0),
+        "Normal JPEG with explicit IFD0 Orientation must NOT require sanitization"
+    );
+}

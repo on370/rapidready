@@ -595,6 +595,8 @@ pub fn get_preview_jpeg_with_orient_and_hints(
                         let explicit_o = target_orient.or_else(|| crate::culling::read_sidecar(path).orientation);
                         let final_bytes = if let Some(o) = explicit_o {
                             inject_orientation_into_jpeg(&data, o as u16)
+                        } else if jpeg_needs_orientation_sanitization(&data) {
+                            inject_orientation_into_jpeg(&data, 1)
                         } else {
                             data
                         };
@@ -682,6 +684,8 @@ pub fn get_preview_jpeg_with_orient_and_hints(
                     let explicit_o = target_orient.or_else(|| crate::culling::read_sidecar(path).orientation);
                     let final_bytes = if let Some(o) = explicit_o {
                         inject_orientation_into_jpeg(&data, o as u16)
+                    } else if jpeg_needs_orientation_sanitization(&data) {
+                        inject_orientation_into_jpeg(&data, 1)
                     } else {
                         data
                     };
@@ -879,6 +883,8 @@ pub fn get_max_preview_jpeg_with_orient_and_hints(
         let explicit_o = explicit_orient.or_else(|| crate::culling::read_sidecar(path).orientation);
         let out_bytes = if let Some(o) = explicit_o {
             inject_orientation_into_jpeg(&bytes, o as u16)
+        } else if jpeg_needs_orientation_sanitization(&bytes) {
+            inject_orientation_into_jpeg(&bytes, 1)
         } else {
             bytes
         };
