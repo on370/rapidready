@@ -28,8 +28,10 @@
 
 ### 📥 Installation
 
-#### macOS (Apple Silicon / Universal)
-1. Download the `.dmg` installer (`RapidReady_{{VERSION}}_aarch64.dmg` or `RapidReady_{{VERSION}}_universal.dmg`).
+#### macOS (Apple Silicon / Intel)
+1. Download the `.dmg` installer:
+   - **Apple Silicon:** `RapidReady_{{VERSION}}_aarch64.dmg`
+   - **Intel Mac *(Community-tested)*:** `RapidReady_{{VERSION}}_x64.dmg`
 2. Open the `.dmg` and drag **RapidReady** into your **Applications** folder.
 3. **Gatekeeper Note (First Launch):** Since RapidReady is an open-source project without a paid Apple Developer certificate, macOS may show an *"unidentified developer"* warning. Run once in Terminal:
    ```bash

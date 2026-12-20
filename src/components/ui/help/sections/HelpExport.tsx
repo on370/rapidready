@@ -1,145 +1,167 @@
 import { useTranslation } from 'react-i18next';
-import { SectionHeading, TipBox, FeatureCard } from '../HelpShared';
-import { Hash, Clock, Image as ImageIcon, Sliders } from 'lucide-react';
+import {
+  SectionHeading,
+  SubHeading,
+  DocParagraph,
+  DocList,
+  DocListItem,
+  DocTable,
+  Kbd,
+  TipBox,
+} from '../HelpShared';
 
 export function HelpExport() {
   const { i18n } = useTranslation();
   const isEn = i18n.language?.startsWith('en');
 
   return (
-    <div className="flex flex-col gap-5">
+    <div>
       <SectionHeading
         title={
           isEn
-            ? 'Export Engine (Photo Book & Web Galleries)'
-            : 'Export-Engine (Fotobuch & Web-Galerien)'
+            ? 'Export Engine (Photo Book, Web & Selection)'
+            : 'Export-Engine (Fotobuch, Web & Auswahl)'
         }
         subtitle={
           isEn
-            ? 'Export collections as real files, sequentially numbered, and enforce exact order in photo book software and cloud services using synthetic linear EXIF timestamps.'
-            : 'Sammlungen als echte Dateien exportieren, fortlaufend nummerieren und dank EXIF-Zeitsynthese die exakte Reihenfolge in Fotobuch-Software und Cloud-Diensten erzwingen.'
+            ? 'Export collections or any direct selection as real files, sequentially numbered, and enforce exact order using synthetic linear EXIF timestamps.'
+            : 'Sammlungen oder beliebige Auswahl direkt als echte Dateien exportieren, fortlaufend nummerieren und per EXIF-Zeitsynthese die exakte Reihenfolge erzwingen.'
         }
       />
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-        <FeatureCard
-          icon={<Hash className="w-4 h-4" />}
-          title={isEn ? 'Custom Order as File Sequence' : 'Manuelle Reihenfolge als Sequenz'}
-        >
-          {isEn ? (
-            <>
-              Curated albums can be exported with sequential numbering (e.g.{' '}
-              <code>001_Vacation.jpg</code> or <code>0001_IMG_4821.jpg</code>). RapidReady
-              automatically calculates the required padding (<code>001–999</code> or{' '}
-              <code>0001–9999</code>) based on the photo count.
-            </>
-          ) : (
-            <>
-              Kuratierte Alben können mit fortlaufender Nummerierung exportiert werden (z. B.{' '}
-              <code>001_Urlaub.jpg</code> oder <code>0001_IMG_4821.jpg</code>). RapidReady ermittelt die
-              benötigten Stellen (<code>001–999</code> bzw. <code>0001–9999</code>) vollautomatisch passend zur Fotoanzahl.
-            </>
-          )}
-        </FeatureCard>
-
-        <FeatureCard
-          icon={<Clock className="w-4 h-4" />}
-          title={isEn ? 'Linear EXIF Capture Times (+10s)' : 'Lineare EXIF-Aufnahmedaten (+10s)'}
-        >
+      <SubHeading
+        title={isEn ? 'Export Selection Directly' : 'Auswahl direkt exportieren'}
+        badge="v0.9"
+      />
+      <DocParagraph>
+        {isEn ? (
+          <>
+            You no longer need to create a collection first to export photos. Select one or more
+            images and open the export dialog via the right-click context menu, the toolbar{' '}
+            <strong>Share</strong> menu, or <Kbd keys={['Cmd', 'Shift', 'E']} />.
+          </>
+        ) : (
+          <>
+            Für einen schnellen Export musst Du keine Sammlung mehr anlegen. Markiere ein oder
+            mehrere Fotos und öffne den Export-Dialog über das Rechtsklick-Kontextmenü, das{' '}
+            <strong>Teilen</strong>-Menü in der Toolbar oder per <Kbd keys={['Cmd', 'Shift', 'E']} />.
+          </>
+        )}
+      </DocParagraph>
+      <DocList>
+        <DocListItem label={isEn ? 'Same Export Dialog:' : 'Identischer Export-Dialog:'}>
           {isEn
-            ? 'The clever trick for flawless photo books: writes strictly ascending capture timestamps in 10-second intervals into exported image files.'
-            : 'Das Geheimnis für perfekte Fotobücher: Schreibt in 10-Sekunden-Schritten aufsteigende Aufnahmezeiten in die exportierten Bilddateien.'}
-        </FeatureCard>
-
-        <FeatureCard
-          icon={<ImageIcon className="w-4 h-4" />}
-          title={isEn ? 'Resolution Presets (Picasa Workflow)' : 'Bildgrößen-Presets (Picasa-Workflow)'}
-        >
-          {isEn ? (
-            <>
-              Choose from practical resolution tiers: <strong>Full Resolution</strong> (lossless copy for
-              print), <strong>4K Ultra HD</strong> (3840px for TV & displays), <strong>Web Standard</strong>{' '}
-              (2048px for cloud & WordPress), or <strong>Compact</strong> (1024px for email & chat).
-            </>
-          ) : (
-            <>
-              Wähle aus praxisnahen Auflösungsstufen: <strong>Volle Auflösung</strong> (verlustfreie Kopie für
-              Druck), <strong>4K Ultra HD</strong> (3840px für TV & Displays), <strong>Web Standard</strong>{' '}
-              (2048px für Cloud & WordPress) oder <strong>Kompakt</strong> (1024px für E-Mail & Chat).
-            </>
-          )}
-        </FeatureCard>
-
-        <FeatureCard
-          icon={<Sliders className="w-4 h-4" />}
-          title={isEn ? 'JPEG Quality Control' : 'JPEG-Qualitätskontrolle'}
-        >
+            ? 'All format, resolution, JPEG quality, metadata, and sequential naming options work identically to collection exports.'
+            : 'Alle Optionen für Größe, JPEG-Qualität, Metadaten und Sequenz-Benennung funktionieren exakt wie beim Sammlungs-Export.'}
+        </DocListItem>
+        <DocListItem label={isEn ? 'Smart RAW+JPEG Stacks & Videos:' : 'Smarte RAW+JPEG-Stapel & Videos:'}>
           {isEn
-            ? 'When resizing, use the slider to finely tune JPEG compression quality (default: 90%) to achieve the optimal balance between file size and sharpness.'
-            : 'Bei der Verkleinerung bestimmst Du per Schieberegler stufenlos die gewünschte JPEG-Qualität (Standard: 90%), um die optimale Balance zwischen Dateigröße und Bildschärfe zu erzielen.'}
-        </FeatureCard>
-      </div>
+            ? 'For RAW+JPEG stacks, RapidReady automatically exports exactly one optimal JPEG/derivative per stack (never duplicates). Video files in the selection are skipped cleanly.'
+            : 'Bei RAW+JPEG-Stapeln exportiert RapidReady automatisch genau ein optimales JPEG bzw. Derivat pro Stapel (keine Duplikate). Videos in der Auswahl werden sauber übersprungen.'}
+        </DocListItem>
+      </DocList>
 
-      {/* Deep-Dive into EXIF Synthesis */}
-      <div className="p-4 bg-accent/10 border border-accent/30 rounded-xl flex flex-col gap-2.5">
-        <div className="flex items-center gap-2">
-          <Clock className="w-4 h-4 text-accent" />
-          <h3 className="text-xs font-bold text-txt-primary uppercase tracking-wider">
-            {isEn
-              ? 'Why Linear EXIF Time Synthesis Is Essential'
-              : 'Warum lineare EXIF-Zeitsynthese so entscheidend ist'}
-          </h3>
-        </div>
-        <p className="text-xs text-txt-secondary leading-relaxed">
+      <SubHeading title={isEn ? 'Naming, Presets & Quality' : 'Benennung, Größen & Qualität'} />
+      <DocList>
+        <DocListItem label={isEn ? 'Custom Order as File Sequence:' : 'Manuelle Reihenfolge als Sequenz:'}>
           {isEn ? (
             <>
-              Many popular photo book layout tools (e.g. CEWE, Pixum, Saal Digital) as well as cloud photo
-              services (Apple Photos, Google Photos, web galleries) <strong>ignore file names</strong> and
-              strictly sort photos by internal EXIF capture timestamps.
+              Export with sequential numbering (e.g. <code>001_Vacation.jpg</code> or{' '}
+              <code>0001_IMG_4821.jpg</code>). RapidReady automatically calculates the required
+              padding (<code>001–999</code> or <code>0001–9999</code>) based on the photo count.
             </>
           ) : (
             <>
-              Viele gängige Fotobuch-Assistenten (z. B. CEWE, Pixum, Saal Digital) sowie Cloud-Dienste (Apple
-              Fotos, Google Fotos, Web-Galerien) <strong>ignorieren Dateinamen</strong> und sortieren Fotos
-              grundsätzlich nach dem internen EXIF-Aufnahmedatum.
+              Exportiere mit fortlaufender Nummerierung (z. B. <code>001_Urlaub.jpg</code> oder{' '}
+              <code>0001_IMG_4821.jpg</code>). RapidReady ermittelt die benötigten Stellen (
+              <code>001–999</code> bzw. <code>0001–9999</code>) vollautomatisch passend zur
+              Fotoanzahl.
             </>
           )}
-        </p>
-        <p className="text-xs text-txt-secondary leading-relaxed">
-          {isEn ? (
-            <>
-              If you rearranged photos in your album manually (e.g. inserting detail shots between portraits),
-              photo book software would destroy your curation. With <strong>&quot;Generate Linear EXIF Timestamps&quot;</strong>{' '}
-              enabled, RapidReady assigns ascending timestamps to each photo.
-            </>
-          ) : (
-            <>
-              Wenn Du Fotos im Album manuell umsortiert hast (z. B. Detailaufnahmen zwischen Porträts platziert),
-              würde die Fotobuch-Software diese mühsame Kuration wieder zerstören. Mit der aktivierten Option{' '}
-              <strong>„Lineare EXIF-Aufnahmedaten erzeugen“</strong> versieht RapidReady jedes Foto mit einem
-              streng aufsteigenden Aufnahmezeitpunkt.
-            </>
-          )}
-        </p>
-        <div className="p-2.5 bg-app-deepest/60 border border-accent/20 rounded-lg text-xs font-mono text-accent">
+        </DocListItem>
+        <DocListItem label={isEn ? 'JPEG Quality Control:' : 'JPEG-Qualitätskontrolle:'}>
           {isEn
-            ? 'Result: Your curated order is 100% preserved in all programs and cloud albums!'
-            : 'Ergebnis: Deine kuratierte Reihenfolge bleibt in 100% aller Programme und Cloud-Alben exakt erhalten!'}
-        </div>
-      </div>
+            ? 'When resizing, use the slider to finely tune JPEG compression quality (default: 90%) to balance file size and sharpness.'
+            : 'Bei der Verkleinerung bestimmst Du per Schieberegler stufenlos die gewünschte JPEG-Qualität (Standard: 90%) für die optimale Balance aus Dateigröße und Schärfe.'}
+        </DocListItem>
+      </DocList>
+
+      <DocTable
+        headers={[isEn ? 'Preset' : 'Vorgabe', isEn ? 'Size & Use Case' : 'Größe & Zweck']}
+        rows={[
+          {
+            cells: [
+              <strong key="p" className="text-txt-primary">{isEn ? 'Full Resolution' : 'Volle Auflösung'}</strong>,
+              isEn ? 'Lossless copy for print & archiving' : 'Verlustfreie Kopie für Druck & Archiv',
+            ],
+          },
+          {
+            cells: [
+              <strong key="p" className="text-txt-primary">4K Ultra HD</strong>,
+              isEn ? '3840 px long edge for TV & large displays' : '3840 px lange Kante für TV & Displays',
+            ],
+          },
+          {
+            cells: [
+              <strong key="p" className="text-txt-primary">Web Standard</strong>,
+              isEn ? '2048 px long edge for cloud & WordPress' : '2048 px lange Kante für Cloud & WordPress',
+            ],
+          },
+          {
+            cells: [
+              <strong key="p" className="text-txt-primary">{isEn ? 'Compact' : 'Kompakt'}</strong>,
+              isEn ? '1024 px long edge for email & chat' : '1024 px lange Kante für E-Mail & Chat',
+            ],
+          },
+        ]}
+      />
+
+      <SubHeading title={isEn ? 'Why Linear EXIF Time Synthesis (+10s) Matters' : 'Warum lineare EXIF-Zeitsynthese (+10s) entscheidend ist'} />
+      <DocParagraph>
+        {isEn ? (
+          <>
+            Many photo book layout tools (e.g. CEWE, Pixum, Saal Digital) and cloud photo services
+            (Apple Photos, Google Photos, web galleries) <strong>ignore file names</strong> and
+            strictly sort photos by internal EXIF capture timestamps. If you manually rearranged
+            photos, those tools would otherwise destroy your curation.
+          </>
+        ) : (
+          <>
+            Viele Fotobuch-Assistenten (z. B. CEWE, Pixum, Saal Digital) und Cloud-Dienste (Apple
+            Fotos, Google Fotos, Web-Galerien) <strong>ignorieren Dateinamen</strong> und sortieren
+            Fotos grundsätzlich nach dem internen EXIF-Aufnahmedatum. Eine manuelle Reihenfolge
+            würde dort sonst verloren gehen.
+          </>
+        )}
+      </DocParagraph>
+      <DocParagraph className="mt-2">
+        {isEn ? (
+          <>
+            With <strong>&quot;Generate Linear EXIF Timestamps&quot;</strong> enabled, RapidReady
+            writes strictly ascending capture timestamps in 10-second intervals into every exported
+            file — keeping your exact curated order intact across every program and cloud album.
+          </>
+        ) : (
+          <>
+            Mit aktivierter Option <strong>„Lineare EXIF-Aufnahmedaten erzeugen“</strong> schreibt
+            RapidReady in 10-Sekunden-Schritten streng aufsteigende Aufnahmezeiten in jede
+            exportierte Datei — so bleibt Deine kuratierte Reihenfolge in allen Programmen und
+            Cloud-Alben exakt erhalten.
+          </>
+        )}
+      </DocParagraph>
 
       <TipBox title={isEn ? 'Live Filename Preview' : 'Live-Dateinamen-Vorschau'}>
         {isEn ? (
           <>
-            Directly in the export dialog, you see a live preview of the first two generated filenames (e.g.{' '}
-            <code>1. Photobook_001.jpg • 2. Photobook_002.jpg</code>). You know exactly how files will look
-            before clicking Start.
+            Directly in the export dialog, you see a live preview of the first two generated
+            filenames (e.g. <code>1. Photobook_001.jpg • 2. Photobook_002.jpg</code>) before
+            clicking Start.
           </>
         ) : (
           <>
             Direkt im Export-Dialog siehst Du eine Live-Vorschau der ersten beiden Dateinamen (z. B.{' '}
-            <code>1. Fotobuch_001.jpg • 2. Fotobuch_002.jpg</code>). So weißt Du vor dem Klick auf Start
-            genau, wie das Ergebnis auf Deiner Festplatte heißen wird.
+            <code>1. Fotobuch_001.jpg • 2. Fotobuch_002.jpg</code>), bevor Du den Export startest.
           </>
         )}
       </TipBox>

@@ -43,15 +43,62 @@ export function HelpPopover({ viewMode }: HelpPopoverProps) {
         <div className="absolute top-full right-0 mt-2 w-72 bg-app-card border border-app-border rounded-xl shadow-2xl z-50 overflow-hidden text-left">
           <div className="px-4 py-3 border-b border-app-border bg-app-panel/50">
             <h4 className="text-sm font-semibold text-txt-primary">
-              {viewMode === 'loupe' ? t('tooltip.loupe') : t('tooltip.grid')}
+              {viewMode === 'loupe'
+                ? t('tooltip.loupe')
+                : viewMode === 'compare'
+                ? t('tooltip.compare')
+                : t('tooltip.grid')}
             </h4>
           </div>
           <div className="p-4 space-y-2.5">
-            {viewMode === 'loupe' ? (
+            {viewMode === 'compare' ? (
+              <>
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-txt-secondary">{t('shortcuts.actions.switchSlot')}</span>
+                  <span className="font-mono bg-app-deepest border border-app-border px-1.5 py-0.5 rounded text-txt-primary">Tab</span>
+                </div>
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-txt-secondary">{t('tooltip.zoomInOut')}</span>
+                  <span className="font-mono bg-app-deepest border border-app-border px-1.5 py-0.5 rounded text-txt-primary">Scroll / Z</span>
+                </div>
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-txt-secondary">{t('tooltip.resetZoom')}</span>
+                  <span className="font-mono bg-app-deepest border border-app-border px-1.5 py-0.5 rounded text-txt-primary">{isEn ? 'Double-Click' : 'Doppelklick'}</span>
+                </div>
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-txt-secondary">{t('tooltip.pickReject')}</span>
+                  <span className="font-mono bg-app-deepest border border-app-border px-1.5 py-0.5 rounded text-txt-primary">{isDarktable ? 'P / R,X / U' : 'P / X / U'}</span>
+                </div>
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-txt-secondary">{t('tooltip.rateImage')}</span>
+                  <span className="font-mono bg-app-deepest border border-app-border px-1.5 py-0.5 rounded text-txt-primary">1-5 / 0</span>
+                </div>
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-txt-secondary">{t('shortcuts.actions.focusPeaking', 'Focus Peaking')}</span>
+                  <span className="font-mono bg-app-deepest border border-app-border px-1.5 py-0.5 rounded text-txt-primary">{shiftSymbol}F</span>
+                </div>
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-txt-secondary">{t('shortcuts.actions.afPoints')}</span>
+                  <span className="font-mono bg-app-deepest border border-app-border px-1.5 py-0.5 rounded text-txt-primary">A</span>
+                </div>
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-txt-secondary">{t('shortcuts.actions.undoCulling')}</span>
+                  <span className="font-mono bg-app-deepest border border-app-border px-1.5 py-0.5 rounded text-txt-primary">{modSymbol}Z</span>
+                </div>
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-txt-secondary">{t('shortcuts.actions.grid')}</span>
+                  <span className="font-mono bg-app-deepest border border-app-border px-1.5 py-0.5 rounded text-txt-primary">G / C / Esc</span>
+                </div>
+              </>
+            ) : viewMode === 'loupe' ? (
               <>
                 <div className="flex justify-between items-center text-xs">
                   <span className="text-txt-secondary">{t('tooltip.zoomInOut')}</span>
                   <span className="font-mono bg-app-deepest border border-app-border px-1.5 py-0.5 rounded text-txt-primary">Scroll / Z</span>
+                </div>
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-txt-secondary">{t('tooltip.resetZoom')}</span>
+                  <span className="font-mono bg-app-deepest border border-app-border px-1.5 py-0.5 rounded text-txt-primary">{isEn ? 'Double-Click' : 'Doppelklick'}</span>
                 </div>
                 <div className="flex justify-between items-center text-xs">
                   <span className="text-txt-secondary">{t('tooltip.panImage')}</span>
@@ -205,6 +252,14 @@ export function HelpPopover({ viewMode }: HelpPopoverProps) {
                 <div className="flex justify-between items-center text-xs">
                   <span className="text-txt-secondary">{t('shortcuts.actions.compare', isEn ? 'Compare View' : 'Vergleichsansicht')}</span>
                   <span className="font-mono bg-app-deepest border border-app-border px-1.5 py-0.5 rounded text-txt-primary">C</span>
+                </div>
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-txt-secondary">{t('shortcuts.actions.quickSearch')}</span>
+                  <span className="font-mono bg-app-deepest border border-app-border px-1.5 py-0.5 rounded text-txt-primary">{modSymbol}F / /</span>
+                </div>
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-txt-secondary">{t('shortcuts.actions.exportSelected')}</span>
+                  <span className="font-mono bg-app-deepest border border-app-border px-1.5 py-0.5 rounded text-txt-primary">{modSymbol}{shiftSymbol}E</span>
                 </div>
                 <div className="flex justify-between items-center text-xs">
                   <span className="text-txt-secondary">{t('shortcuts.actions.deselectOrAllPhotos', 'Gesamtes Archiv / Deselect')}</span>

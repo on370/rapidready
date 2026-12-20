@@ -5,6 +5,29 @@ All notable changes to RapidReady will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.0] - 2026-12-20
+
+Major workflow release introducing **Side-by-Side Compare View (`C`)**, **Zero-Config EXIF Search Index, Quick Search (`⌘F` / `/`) & `Browse by` Facets**, **Culling Undo / Redo (`⌘Z` / `⇧⌘Z` / `Ctrl+Y`)**, **Direct Selection Export (`⇧⌘E`)**, **Second-Copy Import Backup**, **Progressive Wheel-Zoom & Double-Click Fit Reset**, a redesigned **Editorial In-App Help (DE & EN)**, and **macOS Intel (`x64`) DMG build support**.
+
+### Added & Improved
+- **Side-by-Side Compare View (`C`) (`CompareViewer.tsx`, `ZoomableImage.tsx`, `libraryUIStore.ts`, `SettingsView.tsx`):** Compare photos in `2`-up or `2×2` layouts (smart-defaulting to the active photo and neighbors or directly comparing 2–4 selected images) with synchronized 1:1 zoom & pan, `Tab` slot switching, optional Reference Pin (configurable default in *Settings → General*) and Swap (`⇄`), auto-advance on `X` (Reject), Focus Peaking, AF focus points, and filmstrip integration.
+- **Zero-Config EXIF Index, Quick Search (`⌘F` / `/`) & `Browse by` Sidebar (`metadata_resolver/mod.rs`, `archive_catalog.rs`, `archive_cmds.rs`, `searchQuery.ts`, `CullingToolbar.tsx`, `BrowseBySection.tsx`):**
+  - Compact toolbar search bar supporting AND-combined full-text search (ignoring archive root path prefix) and structured prefixes (`camera:`, `lens:`, `iso:`, `tag:`/`kw:`, `type:`, `rating:`, `date:`/`taken:`) with quoted multi-word values and contextual suggestions.
+  - Collapsible `Browse by` section at the bottom of the left sidebar showing cameras, lenses, file types, and tags with live photo counts (persisted collapsed/expanded state, single-click filter, `⌘/Ctrl+Click` combine).
+  - Cooperative background EXIF indexing pass into SQLite that automatically pauses during scrolling/interaction, respects archive switches and offline states, and shows a subtle progress indicator with percentage tooltip.
+- **Culling Undo / Redo (`⌘Z` / `⇧⌘Z` / `Ctrl+Y`) *(inspired by Draft PR #22 by @LoganNVegna)* (`cullingUndo.ts`, `undoStore.ts`, `menu.rs`, `lib.rs`, `useLibraryShortcuts.ts`):** Up to 100 steps for flags, star ratings, color labels, tags, and rotations across single images, multi-selections, and RAW+JPEG stacks — complete with write-queue race protection (`pendingWrites`), offline archive guard, skipped deleted files, and native macOS Edit menu routing (preserving native text undo inside inputs).
+- **Direct Selection Export (`⇧⌘E` / `Ctrl+Shift+E`) *(inspired by Draft PR #25 by @LoganNVegna)* (`collection_export.rs`, `collection_cmds.rs`, `exportSelection.ts`, `collectionsStore.ts`, `ExportCollectionModal.tsx`):** Export any selection directly without creating a collection first via right-click context menu, toolbar Share dropdown, or `⇧⌘E`. Exports in displayed grid order, automatically picks the single best JPEG/derivative per RAW+JPEG stack, and cleanly skips video files.
+- **Second-Copy Import Backup (`importer.rs`, `import_cmds.rs`, `BackupDestinationCard.tsx`):** Opt-in parallel mirror write to a second drive/folder during the same single-read pass from the SD card, with three folder modes (*Same as primary*, *Dated `Import YYYY-MM-DD`*, or *Custom token pattern* incl. `{type}` and `{ext}`), strict fault isolation (backup failures log warnings without aborting primary import), and pre-existing file protection.
+- **Progressive Wheel-Zoom, Double-Click Fit Reset & About Modal (`ZoomableImage.tsx`, `AboutModal.tsx`):** Finer progressive scroll-wheel zoom steps starting from actual `Fit` scale, left double-click to reset instantly to `Fit` (in Loupe, Full-Window, and Compare View), and a subtle "Star on GitHub" button in the About dialog.
+- **Editorial In-App Help Overhaul (DE & EN) (`HelpShared.tsx`, `HelpModal.tsx`, `HelpPopover.tsx`, `sections/*.tsx`):** Redesigned the entire bilingual In-App Help into a calm, single-column handbook layout (`max-w-2xl` reading column, clean `SubHeading`/`DocList`/`DocTable` typography, left-accent callouts) and documented all `v0.9.0` features, shortcuts, and search prefixes.
+- **macOS Intel (`x64`) Build Support (`scripts/build-dmg.sh`):** Added `--intel` (`x86_64-apple-darwin`) and `--universal` (`universal-apple-darwin`) flags to `build-dmg.sh` alongside the default Apple Silicon build, enabling a *Community-tested* `RapidReady_0.9.0_x64.dmg`.
+
+### Fixed
+- **macOS `"system"` Theme Switching (`theme.ts`):** Properly delegates window appearance back to the OS (`set_window_theme(null)`) when switching to System mode so WKWebView updates live.
+- **Large Bulk Tagging & Culling Stability (10,000+ Photos / NAS) (`InspectorTagsCard.tsx`, `InspectorEditorialCard.tsx`, `InspectorFileInfoCard.tsx`, `archive_catalog.rs`, `culling_cmds.rs`, `archive_cmds.rs`):** Replaced `O(N²)` scans with `O(1)` `imageIndexMap` lookups and single batch store updates, added single-transaction SQLite `update_culling_batch`, serialized concurrent batch runs via `BATCH_WRITE_LOCK`, batched file-watcher sidecar events (`sidecar-batch-updated`), added a subtle batch save progress indicator, and added a confirmation dialog for bulk tag edits affecting `>= 50` files.
+- **Native macOS Application Menu Name (`menu.rs`):** Explicitly labels `Hide RapidReady` / `Quit RapidReady` (and German equivalents) in the macOS app menu.
+- **Import Preview Tree Hover Jitter (`ImportPreviewStep.tsx`):** Fixed subtle row height/layer jitter when hovering items in Import Step 2.
+
 ## [0.8.1] - 2026-12-16
 
 Patch release fixing black previews on Lossless-JPEG DNGs (e.g., digiKam `.orf` → `.dng`), pixelated thumbnails/Loupe previews on micro-thumbnail DNGs (e.g., Leica M Typ 240 compressed & uncompressed), and persistence of `invertScrollZoom` & `autoAdvance` preferences.
