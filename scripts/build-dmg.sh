@@ -15,6 +15,9 @@
 # Usage:
 #   From terminal:
 #     ./scripts/build-dmg.sh
+#     ./scripts/build-dmg.sh --no-bump
+#     ./scripts/build-dmg.sh --intel --no-bump
+#     ./scripts/build-dmg.sh --universal --no-bump
 # ==============================================================================
 
 set -e
@@ -43,9 +46,33 @@ if [ -n "$MISE_BIN" ]; then
   eval "$("$MISE_BIN" env -s bash 2>/dev/null || true)"
 fi
 
-if [[ "$*" == *"--no-bump"* ]]; then
-  export NO_BUMP=1
-fi
+TARGET_TRIPLE=""
+for arg in "$@"; do
+  case "$arg" in
+    --no-bump)
+      export NO_BUMP=1
+      ;;
+    --intel)
+      if [ -n "$TARGET_TRIPLE" ]; then
+        echo "❌ [ERROR] Only one architecture flag (--intel or --universal) may be specified."
+        exit 1
+      fi
+      TARGET_TRIPLE="x86_64-apple-darwin"
+      ;;
+    --universal)
+      if [ -n "$TARGET_TRIPLE" ]; then
+        echo "❌ [ERROR] Only one architecture flag (--intel or --universal) may be specified."
+        exit 1
+      fi
+      TARGET_TRIPLE="universal-apple-darwin"
+      ;;
+    *)
+      echo "❌ [ERROR] Unknown option: $arg"
+      echo "    Usage: ./scripts/build-dmg.sh [--no-bump] [--intel | --universal]"
+      exit 1
+      ;;
+  esac
+done
 
 echo "🔨 [RapidReady] Building production release and macOS DMG..."
 
@@ -69,8 +96,31 @@ command -v cargo >/dev/null 2>&1 || {
   exit 1
 }
 
-npm run tauri build
+check_rustup_target() {
+  local target="$1"
+  if command -v rustup >/dev/null 2>&1; then
+    if ! rustup target list --installed | grep -qx "$target"; then
+      echo "❌ [ERROR] Rust target '$target' is not installed."
+      echo "    Install it with: rustup target add $target"
+      exit 1
+    fi
+  fi
+}
+
+if [ "$TARGET_TRIPLE" = "x86_64-apple-darwin" ]; then
+  check_rustup_target "x86_64-apple-darwin"
+  npm run tauri build -- --target x86_64-apple-darwin --bundles dmg
+  DMG_OUT_DIR="src-tauri/target/x86_64-apple-darwin/release/bundle/dmg/"
+elif [ "$TARGET_TRIPLE" = "universal-apple-darwin" ]; then
+  check_rustup_target "aarch64-apple-darwin"
+  check_rustup_target "x86_64-apple-darwin"
+  npm run tauri build -- --target universal-apple-darwin --bundles dmg
+  DMG_OUT_DIR="src-tauri/target/universal-apple-darwin/release/bundle/dmg/"
+else
+  npm run tauri build
+  DMG_OUT_DIR="src-tauri/target/release/bundle/dmg/"
+fi
 
 echo ""
 echo "🎉 [SUCCESS] macOS DMG successfully built!"
-echo "Check in: src-tauri/target/release/bundle/dmg/"
+echo "Check in: ${DMG_OUT_DIR}"
