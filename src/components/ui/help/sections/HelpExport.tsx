@@ -60,6 +60,27 @@ export function HelpExport() {
             ? 'For RAW+JPEG stacks, RapidReady automatically exports exactly one optimal JPEG/derivative per stack (never duplicates). Video files in the selection are skipped cleanly.'
             : 'Bei RAW+JPEG-Stapeln exportiert RapidReady automatisch genau ein optimales JPEG bzw. Derivat pro Stapel (keine Duplikate). Videos in der Auswahl werden sauber übersprungen.'}
         </DocListItem>
+        <DocListItem label={isEn ? 'Export with RapidRAW Edits:' : 'Export mit RapidRAW-Bearbeitungen:'}>
+          {isEn ? (
+            <>
+              With <strong>Apply RapidRAW edits</strong>, RapidRAW renders the photos with their edits in the
+              background, one photo at a time (for RAW+JPEG stacks, the RAW). Destination, size, JPEG quality
+              and naming work as usual; you can choose whether to keep the metadata. The option only appears
+              when RapidRAW (1.6.0 or newer) is set as your RAW developer and installed. If the export stops
+              because of a GPU error, set the processing backend in RapidRAW&apos;s settings to Auto and
+              restart RapidRAW.
+            </>
+          ) : (
+            <>
+              Mit <strong>„RapidRAW-Bearbeitungen übernehmen“</strong> rendert RapidRAW die Fotos im
+              Hintergrund nacheinander mit Deinen Bearbeitungen (bei RAW+JPEG-Stapeln das RAW). Zielordner,
+              Größe, JPEG-Qualität und Benennung funktionieren wie gewohnt, die Metadaten kannst Du wahlweise
+              behalten. Die Option erscheint nur, wenn RapidRAW (ab 1.6.0) als RAW-Entwickler eingestellt
+              und installiert ist. Bricht der Export wegen eines GPU-Fehlers ab, stelle in den
+              RapidRAW-Einstellungen das Verarbeitungs-Backend auf „Auto“ und starte RapidRAW neu.
+            </>
+          )}
+        </DocListItem>
       </DocList>
 
       <SubHeading title={isEn ? 'Naming, Presets & Quality' : 'Benennung, Größen & Qualität'} />
