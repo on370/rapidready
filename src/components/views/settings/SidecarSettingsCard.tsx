@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { isGermanLang } from "../../../i18n";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -32,7 +33,7 @@ interface SidecarSyncProgress {
 
 export function SidecarSettingsCard() {
   const { t, i18n } = useTranslation('settings');
-  const isEn = i18n.language?.startsWith('en');
+  const isEn = !isGermanLang(i18n);
   const { 
     sidecarMode, 
     setSidecarMode, 

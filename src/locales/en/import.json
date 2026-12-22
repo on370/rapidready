@@ -19,6 +19,7 @@
     "selectFolder": "Or select folder…",
     "scanning": "Scanning...",
     "readingCard": "Reading memory card...",
+    "scanningProgress": "{{current}} of {{total}} files",
     "readingCardDesc": "Analyzing metadata and hash verification...",
     "badgeSdCard": "SD CARD",
     "badgeFolder": "FOLDER",

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { isGermanLang } from '../../../i18n';
 import { 
   RotateCw, RotateCcw, Check, X, CircleSlash, Star, Rocket, 
   FolderOpen, FolderMinus, Bookmark, BookmarkPlus, ChevronRight, Plus, Download 
@@ -71,7 +72,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
   onCreateCollectionAndAdd,
 }) => {
   const { t, i18n } = useTranslation('library');
-  const isEn = i18n.language?.startsWith('en');
+  const isEn = !isGermanLang(i18n);
   const { shortcutPreset, rawDeveloper, customRawDeveloperPath } = useSettingsStore();
   const devName = getRawDeveloperDisplayName(rawDeveloper, customRawDeveloperPath, isEn);
   const menuRef = useRef<HTMLDivElement>(null);

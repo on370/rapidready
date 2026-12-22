@@ -4,6 +4,7 @@ import {
 } from "lucide-react";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { isGermanLang } from "../../../i18n";
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { useImportStore } from '../../../stores/importStore';
@@ -38,7 +39,7 @@ interface ImportExecuteStepProps {
 
 export function ImportExecuteStep({ onReset }: ImportExecuteStepProps) {
   const { t, i18n } = useTranslation('import');
-  const isEn = i18n.language?.startsWith('en');
+  const isEn = !isGermanLang(i18n);
   const { rawDeveloper, customRawDeveloperPath } = useSettingsStore();
   const devName = getRawDeveloperDisplayName(rawDeveloper, customRawDeveloperPath, isEn);
   const [isComplete, setIsComplete] = useState(false);

@@ -9,6 +9,7 @@ import {
   Layers, FolderTree, Search, SlidersHorizontal, Camera, Aperture, Gauge, FileImage, Download
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { isGermanLang } from '../../../../i18n';
 import { invoke } from '@tauri-apps/api/core';
 import { LibraryImage, useLibraryStore } from '../../../../stores/libraryStore';
 import { useLibraryUIStore } from '../../../../stores/libraryUIStore';
@@ -50,7 +51,7 @@ export const CullingToolbar = React.memo(function CullingToolbar({
   onExportSelected,
 }: CullingToolbarProps) {
   const { t, i18n } = useTranslation('library');
-  const isEn = i18n.language?.startsWith('en');
+  const isEn = !isGermanLang(i18n);
   const { shortcutPreset, rawDeveloper, customRawDeveloperPath } = useSettingsStore();
   const devName = getRawDeveloperDisplayName(rawDeveloper, customRawDeveloperPath, isEn);
 

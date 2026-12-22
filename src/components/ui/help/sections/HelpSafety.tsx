@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { isGermanLang } from '../../../../i18n';
 import { useSettingsStore, getRawDeveloperDisplayName } from '../../../../stores/settingsStore';
 import {
   SectionHeading,
@@ -12,7 +13,7 @@ import {
 
 export function HelpSafety() {
   const { i18n } = useTranslation();
-  const isEn = i18n.language?.startsWith('en');
+  const isEn = !isGermanLang(i18n);
   const { rawDeveloper, customRawDeveloperPath, shortcutPreset } = useSettingsStore();
   const devName = getRawDeveloperDisplayName(rawDeveloper, customRawDeveloperPath, isEn);
   const openKeys = shortcutPreset === 'darktable' ? ['Shift', 'R'] : ['R'];

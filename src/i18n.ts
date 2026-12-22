@@ -52,4 +52,10 @@ i18n
     }
   });
 
+export function isGermanLang(i18nInstance: { resolvedLanguage?: string; language?: string }): boolean {
+  return (i18nInstance.resolvedLanguage || i18nInstance.language || 'en')
+    .toLowerCase()
+    .startsWith('de');
+}
+
 export default i18n;

@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { isGermanLang } from "../../i18n";
 import { Settings, Folder, Plus, Globe, Settings2, Trash2, Edit2, Check, MapPin, Sparkles, RefreshCw, ArrowUpRight, CheckCircle2, AlertCircle, ChevronDown, Compass, ShieldAlert, FileCode2, Copyright, HardDrive } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -272,7 +273,7 @@ export function SettingsView({ isActive = true }: { isActive?: boolean }) {
             <Globe className="w-4 h-4 text-txt-tertiary flex-shrink-0" />
             <select 
               className="bg-app-card text-sm text-txt-primary focus:outline-none cursor-pointer appearance-none pr-6 font-medium"
-              value={i18n.language.startsWith('de') ? 'de' : 'en'}
+              value={isGermanLang(i18n) ? 'de' : 'en'}
               onChange={(e) => i18n.changeLanguage(e.target.value)}
             >
               <option value="en">English</option>

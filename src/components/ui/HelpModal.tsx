@@ -15,6 +15,7 @@ import {
   Settings,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { isGermanLang } from '../../i18n';
 import { listen } from '@tauri-apps/api/event';
 import { Kbd } from './help/HelpShared';
 
@@ -55,7 +56,7 @@ export function HelpModal() {
   const [activeSection, setActiveSection] = useState<SectionId>('shortcuts');
   const [searchQuery, setSearchQuery] = useState('');
   const { i18n } = useTranslation();
-  const isEn = i18n.language?.startsWith('en');
+  const isEn = !isGermanLang(i18n);
 
   const contentRef = useRef<HTMLElement>(null);
 

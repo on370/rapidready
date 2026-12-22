@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { isGermanLang } from '../../../../i18n';
 import { useSettingsStore, getRawDeveloperDisplayName } from '../../../../stores/settingsStore';
 import { SectionHeading, Kbd, TipBox } from '../HelpShared';
 import { isMac } from '../../../../utils/platform';
@@ -15,7 +16,7 @@ interface ShortcutGroup {
 
 export function HelpShortcuts() {
   const { i18n } = useTranslation();
-  const isEn = i18n.language?.startsWith('en');
+  const isEn = !isGermanLang(i18n);
   const { shortcutPreset, rawDeveloper, customRawDeveloperPath } = useSettingsStore();
   const isDarktable = shortcutPreset === 'darktable';
   const devName = getRawDeveloperDisplayName(rawDeveloper, customRawDeveloperPath, isEn);

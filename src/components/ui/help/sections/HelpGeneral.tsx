@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { isGermanLang } from '../../../../i18n';
 import {
   SectionHeading,
   SubHeading,
@@ -10,7 +11,7 @@ import {
 
 export function HelpGeneral() {
   const { i18n } = useTranslation();
-  const isEn = i18n.language?.startsWith('en');
+  const isEn = !isGermanLang(i18n);
 
   return (
     <div>

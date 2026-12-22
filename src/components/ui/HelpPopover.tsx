@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { Info } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { isGermanLang } from '../../i18n';
 import { modSymbol, shiftSymbol, revealLabel } from '../../utils/platform';
 import { useSettingsStore, getRawDeveloperDisplayName } from '../../stores/settingsStore';
 
@@ -12,7 +13,7 @@ export function HelpPopover({ viewMode }: HelpPopoverProps) {
   const [isOpen, setIsOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
   const { t, i18n } = useTranslation('help');
-  const isEn = i18n.language?.startsWith('en');
+  const isEn = !isGermanLang(i18n);
   const { shortcutPreset, rawDeveloper, customRawDeveloperPath } = useSettingsStore();
   const isDarktable = shortcutPreset === 'darktable';
   const devName = getRawDeveloperDisplayName(rawDeveloper, customRawDeveloperPath, isEn);

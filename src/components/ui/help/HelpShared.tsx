@@ -1,5 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import { isGermanLang } from '../../../i18n';
 import { isMac } from '../../../utils/platform';
 import { Command, ArrowBigUp, Lightbulb, Info } from 'lucide-react';
 
@@ -9,7 +10,7 @@ interface KbdProps {
 
 export function Kbd({ keys }: KbdProps) {
   const { i18n } = useTranslation();
-  const isEn = i18n.language?.startsWith('en');
+  const isEn = !isGermanLang(i18n);
 
   return (
     <span className="inline-flex items-center gap-1 mx-0.5 select-none">
@@ -61,7 +62,7 @@ interface TipBoxProps {
 
 export function TipBox({ title, children }: TipBoxProps) {
   const { i18n } = useTranslation();
-  const isEn = i18n.language?.startsWith('en');
+  const isEn = !isGermanLang(i18n);
   const defaultTitle = isEn ? 'Pro Tip' : 'Praxis-Tipp';
 
   return (
@@ -82,7 +83,7 @@ interface InfoBoxProps {
 
 export function InfoBox({ title, children }: InfoBoxProps) {
   const { i18n } = useTranslation();
-  const isEn = i18n.language?.startsWith('en');
+  const isEn = !isGermanLang(i18n);
   const defaultTitle = isEn ? 'Note' : 'Hinweis';
 
   return (

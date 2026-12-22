@@ -241,7 +241,7 @@ export const SourceDrivePicker = React.memo(function SourceDrivePicker() {
                       <RefreshCw className="w-3.5 h-3.5 animate-spin flex-shrink-0" />
                       <span>
                         {scanProgress && scanProgress.total > 0
-                          ? `${scanProgress.current} von ${scanProgress.total} Dateien`
+                          ? t('source.scanningProgress', { current: scanProgress.current, total: scanProgress.total })
                           : t('source.readingCard')}
                       </span>
                     </div>

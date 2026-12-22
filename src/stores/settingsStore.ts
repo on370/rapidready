@@ -10,7 +10,7 @@ export type RawDeveloperId = 'rapidraw' | 'darktable' | 'lightroom' | 'system' |
 export function getRawDeveloperDisplayName(
   rawDeveloper: RawDeveloperId,
   customPath: string | null,
-  isEn = false
+  isEn = true
 ): string {
   switch (rawDeveloper) {
     case 'rapidraw':
