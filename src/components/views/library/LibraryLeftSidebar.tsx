@@ -904,7 +904,7 @@ export function LibraryLeftSidebar() {
   }, [tree, expandedMap]);
 
   useEffect(() => {
-    if (!activeImageFolder || activeCollectionId || isViewingLastImport) return;
+    if (!activeImageFolder || activeCollectionId || isViewingLastImport || isEntireArchiveActive) return;
     const normTarget = normalizePath(activeImageFolder);
     // Kurz warten (60ms), damit TreeView evtl. eingeklappte Elternordner zuerst aufklappen kann
     const timer = setTimeout(() => {
@@ -916,7 +916,7 @@ export function LibraryLeftSidebar() {
       el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }, 60);
     return () => clearTimeout(timer);
-  }, [activeImageFolder, activeCollectionId, isViewingLastImport]);
+  }, [activeImageFolder, activeCollectionId, isViewingLastImport, isEntireArchiveActive]);
 
   const handleFolderClick = (e: React.MouseEvent, node: TreeNode) => {
     selectCollection(null);
@@ -968,13 +968,12 @@ export function LibraryLeftSidebar() {
     }
 
     // 3. Normal Click (no modifier key):
-    // If this node (and its descendants) is ALREADY the only selection, toggle back to root/all
+    // Keep the folder selected if it is already the only selection (no hidden toggle back to root)
     const isOnlySelection = subtreePaths.length === selectedFolderPaths.size &&
       subtreePaths.every(p => selectedFolderPaths.has(p));
 
     if (isOnlySelection) {
-      useLibraryStore.getState().setActiveFolderPath(rootPath || null);
-      lastClickedFolderRef.current = null;
+      lastClickedFolderRef.current = normNode;
     } else {
       useLibraryStore.getState().setSelectedFolderPaths(new Set(subtreePaths), node.path);
       lastClickedFolderRef.current = normNode;
