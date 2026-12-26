@@ -29,6 +29,7 @@
   },
   "bundle": {
     "active": true,
+    "category": "Photography",
     "targets": [
       "nsis",
       "dmg",
