@@ -589,6 +589,28 @@ fn clean_appimage_env(cmd: &mut std::process::Command) {
     }
 }
 
+/// First `xdg-open` in `path_var` that does not belong to the AppImage at `appdir`.
+///
+/// The AppImage puts its own `xdg-open` first in `PATH`. That copy (1.1.3) does not know
+/// Plasma 6: it opens nothing and still reports success.
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+fn find_system_xdg_open(path_var: &std::ffi::OsStr, appdir: Option<&Path>) -> Option<PathBuf> {
+    std::env::split_paths(path_var)
+        .filter(|dir| !appdir.is_some_and(|appdir| dir.starts_with(appdir)))
+        .map(|dir| dir.join("xdg-open"))
+        .find(|candidate| candidate.is_file())
+}
+
+/// `xdg-open` command for use inside an AppImage; falls back to the bundled copy.
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+fn system_xdg_open() -> std::process::Command {
+    let appdir = std::env::var_os("APPDIR").map(PathBuf::from);
+    let program = std::env::var_os("PATH")
+        .and_then(|path_var| find_system_xdg_open(&path_var, appdir.as_deref()))
+        .unwrap_or_else(|| PathBuf::from("xdg-open"));
+    std::process::Command::new(program)
+}
+
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
 fn spawn_detached_linux(cmd: &mut std::process::Command) -> std::io::Result<()> {
     clean_appimage_env(cmd);
@@ -619,7 +641,7 @@ fn open_system_default(file_path: &str) -> Result<(), String> {
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     {
         if std::env::var_os("APPIMAGE").is_some() {
-            let mut cmd = std::process::Command::new("xdg-open");
+            let mut cmd = system_xdg_open();
             cmd.arg(file_path);
             return spawn_detached_linux(&mut cmd).map_err(|e| e.to_string());
         }
@@ -1061,7 +1083,7 @@ fn reveal_in_file_manager_linux(paths: &[String]) -> Result<(), String> {
         };
         if opened.insert(target.clone()) {
             if std::env::var_os("APPIMAGE").is_some() {
-                let mut cmd = std::process::Command::new("xdg-open");
+                let mut cmd = system_xdg_open();
                 cmd.arg(&target);
                 spawn_detached_linux(&mut cmd)
                     .map_err(|e| format!("Failed to open file manager: {}", e))?;
@@ -1145,4 +1167,31 @@ pub async fn get_af_points(
     })
     .await
     .map_err(|e| format!("Task join error: {}", e))
+}
+
+#[cfg(all(test, not(any(target_os = "macos", target_os = "windows"))))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn system_xdg_open_skips_the_appimage_copy() {
+        let root = std::env::temp_dir().join(format!("rapidready-xdg-open-{}", std::process::id()));
+        let appdir = root.join("appdir");
+        let bundled = appdir.join("usr/bin");
+        let system = root.join("system");
+        for dir in [&bundled, &system] {
+            std::fs::create_dir_all(dir).unwrap();
+            std::fs::write(dir.join("xdg-open"), "").unwrap();
+        }
+        let path_var = std::env::join_paths([&bundled, &system]).unwrap();
+
+        assert_eq!(
+            find_system_xdg_open(&path_var, Some(&appdir)),
+            Some(system.join("xdg-open"))
+        );
+        // Only the bundled copy left: the caller falls back to it.
+        assert_eq!(find_system_xdg_open(bundled.as_os_str(), Some(&appdir)), None);
+
+        std::fs::remove_dir_all(&root).unwrap();
+    }
 }
