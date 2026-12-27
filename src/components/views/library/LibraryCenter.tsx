@@ -18,6 +18,7 @@ import { LoupeViewer } from "./components/LoupeViewer";
 import { CompareViewer } from "./components/CompareViewer";
 import { FullscreenViewer } from "./components/FullscreenViewer";
 import { useLibraryShortcuts } from "./hooks/useLibraryShortcuts";
+import { useRapidRawListSource } from "./hooks/useRapidRawListSource";
 import { AppErrorBoundary } from "../../ui/AppErrorBoundary";
 
 import { useLibraryUIStore } from "../../../stores/libraryUIStore";
@@ -1605,6 +1606,9 @@ export function LibraryCenter({
     handleRotate,
     onExportSelected: handleExportSelected,
   });
+
+  // Experimental: lets "open in RapidRAW" send the visible list (opt-in setting)
+  useRapidRawListSource(displayedImages, selectedPaths);
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden min-w-0">

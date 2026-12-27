@@ -17,5 +17,6 @@ pub mod collection_export;
 pub mod archive_catalog;
 pub mod chunk_cache;
 pub mod cache_settings;
+pub mod rapidraw_list;
 
 pub use chrono;

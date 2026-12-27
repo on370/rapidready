@@ -745,5 +745,11 @@
       "culling": "Culling",
       "rotation": "Drehung"
     }
+  },
+  "rapidrawList": {
+    "selection": "{{count}} ausgewählt",
+    "minStars": "≥ {{count}} ★",
+    "search": "„{{query}}“",
+    "sortedBy": "sortiert nach {{field}}"
   }
 }
