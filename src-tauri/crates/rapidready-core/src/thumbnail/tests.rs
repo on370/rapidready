@@ -1411,3 +1411,152 @@ fn test_header_orientation_ignores_ifd1_and_reads_ifd0() {
         "Normal JPEG with explicit IFD0 Orientation must NOT require sanitization"
     );
 }
+
+/// Builds a little-endian RGB TIFF: grey with a red top-left corner, optionally with an
+/// orientation tag, an ICC profile and a small JPEG thumbnail in a second directory.
+/// Writers put the directories either before or after the pixel data (`ifd_last`).
+fn build_test_tiff(
+    (w, h): (u32, u32),
+    bits: u16,
+    compression: u16,
+    orientation: Option<u16>,
+    icc: Option<&[u8]>,
+    with_thumb: bool,
+    ifd_last: bool,
+) -> Vec<u8> {
+    let mut pixels = Vec::new();
+    for y in 0..h {
+        for x in 0..w {
+            let rgb = if x < w / 4 && y < h / 4 { [230u8, 20, 20] } else { [128, 128, 128] };
+            for v in rgb {
+                pixels.extend(std::iter::repeat_n(v, bits as usize / 8));
+            }
+        }
+    }
+    let strip = match compression {
+        1 => pixels,
+        5 => {
+            // LZW with literal codes only; clearing the table early keeps every code at 9 bits
+            let codes = pixels.chunks(200).flat_map(|c| std::iter::once(256u32).chain(c.iter().map(|&b| b as u32)));
+            let (mut out, mut acc, mut n) = (Vec::new(), 0u32, 0);
+            for code in codes.chain([257, 0]) {
+                acc = (acc << 9) | code;
+                n += 9;
+                while n >= 8 {
+                    n -= 8;
+                    out.push((acc >> n) as u8);
+                }
+            }
+            out
+        }
+        8 => {
+            let mut enc = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::fast());
+            std::io::Write::write_all(&mut enc, &pixels).unwrap();
+            enc.finish().unwrap()
+        }
+        _ => unreachable!(),
+    };
+
+    let mut out = b"II\x2A\0\0\0\0\0".to_vec();
+    let mut pos = out.len();
+    out.resize(512, 0); // room for the directories
+    let mut append = |data: &[u8]| {
+        let off = out.len() as u32;
+        out.extend_from_slice(data);
+        out.resize(out.len().next_multiple_of(2), 0);
+        off
+    };
+    let strip_off = append(&strip);
+    let bits_off = append(&[bits; 3].map(u16::to_le_bytes).concat());
+    // (tag, type, count, value)
+    let mut ifd0 = vec![
+        (0x0100u16, 4u16, 1u32, w),
+        (0x0101, 4, 1, h),
+        (0x0102, 3, 3, bits_off),
+        (0x0103, 3, 1, compression as u32),
+        (0x0106, 3, 1, 2),
+        (0x0111, 4, 1, strip_off),
+        (0x0115, 3, 1, 3),
+        (0x0116, 4, 1, h),
+        (0x0117, 4, 1, strip.len() as u32),
+    ];
+    if let Some(o) = orientation {
+        ifd0.insert(6, (0x0112, 3, 1, o as u32));
+    }
+    if let Some(icc) = icc {
+        ifd0.push((0x8773, 7, icc.len() as u32, append(icc)));
+    }
+    let mut ifds = vec![ifd0];
+    if with_thumb {
+        let mut jpeg = Cursor::new(Vec::new());
+        image::RgbImage::from_pixel(160, 120, image::Rgb([20, 20, 230])).write_to(&mut jpeg, ImageFormat::Jpeg).unwrap();
+        let jpeg = jpeg.into_inner();
+        let off = append(&jpeg);
+        ifds.push(vec![(0x0103, 3, 1, 6), (0x0201, 4, 1, off), (0x0202, 4, 1, jpeg.len() as u32)]);
+    }
+    if ifd_last {
+        pos = out.len();
+        out.resize(pos + 512, 0);
+    }
+    let mut link = 4;
+    for ifd in ifds {
+        out[link..link + 4].copy_from_slice(&(pos as u32).to_le_bytes());
+        let mut bytes = (ifd.len() as u16).to_le_bytes().to_vec();
+        for (tag, kind, count, value) in ifd {
+            bytes.extend_from_slice(&tag.to_le_bytes());
+            bytes.extend_from_slice(&kind.to_le_bytes());
+            bytes.extend_from_slice(&count.to_le_bytes());
+            bytes.extend_from_slice(&value.to_le_bytes());
+        }
+        out[pos..pos + bytes.len()].copy_from_slice(&bytes);
+        link = pos + bytes.len();
+        pos = link + 4;
+    }
+    out
+}
+
+#[test]
+fn tiff_max_preview_is_a_full_size_upright_jpeg() {
+    let dir = std::env::temp_dir().join(format!("rapidready_tiff_preview_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+
+    let icc = [&[0u8; 16], b"RGB ".as_slice(), &[7u8; 108]].concat();
+    // Wider than the ~1000 px a system thumbnailer offers
+    let (w, h) = (1500, 1000);
+    // (name, bits, compression, orientation tag, requested orientation, thumbnail, directory last, corner that must be red)
+    let cases = [
+        ("rgb8.tif", 8, 1, None, None, false, false, (0, 0)),
+        ("rgb8_lzw.tiff", 8, 5, None, None, false, true, (0, 0)),
+        ("rgb8_deflate.tif", 8, 8, None, None, false, false, (0, 0)),
+        ("rgb16.TIF", 16, 1, None, None, false, true, (0, 0)),
+        ("rgb16_lzw.tif", 16, 5, None, None, false, false, (0, 0)),
+        ("rgb16_deflate.tif", 16, 8, None, None, false, true, (0, 0)),
+        ("thumb.tif", 8, 1, None, None, true, false, (0, 0)),
+        ("tag6_thumb.tif", 8, 1, Some(6), None, true, false, (1, 0)),
+        ("tag6_ifd_last.tif", 8, 1, Some(6), None, false, true, (1, 0)),
+        ("tag3.tif", 16, 1, Some(3), None, false, false, (1, 1)),
+        ("tag8.tif", 8, 1, Some(8), Some(8), false, false, (0, 1)),
+        ("tag6_turned_back.tif", 8, 1, Some(6), Some(1), false, false, (0, 0)),
+        ("rotated_in_app.tif", 8, 1, None, Some(6), false, false, (1, 0)),
+    ];
+    for (name, bits, compression, tag, requested, thumb, ifd_last, red_corner) in cases {
+        let path = dir.join(name);
+        std::fs::write(&path, build_test_tiff((w, h), bits, compression, tag, Some(&icc), thumb, ifd_last)).unwrap();
+
+        let jpeg = get_max_preview_jpeg_with_orient(&path, requested).unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert!(jpeg.starts_with(&[0xFF, 0xD8, 0xFF]), "{name}: must be a JPEG");
+        let turned = matches!(requested.or(tag.map(u32::from)), Some(6 | 8));
+        let expected = if turned { (h, w) } else { (w, h) };
+        assert_eq!(displayed_dimensions(&jpeg), expected, "{name}: size");
+        assert!(jpeg.windows(icc.len()).any(|b| b == icc), "{name}: colour profile must be kept");
+
+        let img = image::load_from_memory(&jpeg).unwrap().into_rgb8();
+        for corner in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+            let x = if corner.0 == 0 { 20 } else { img.width() - 20 };
+            let y = if corner.1 == 0 { 20 } else { img.height() - 20 };
+            let p = img.get_pixel(x, y);
+            assert_eq!(p[0] > 180 && p[1] < 80, corner == red_corner, "{name}: corner {corner:?} is {p:?}");
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
