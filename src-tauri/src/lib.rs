@@ -563,6 +563,7 @@ pub fn run() {
             commands::prune_collections_by_library,
             commands::export_collection,
             commands::export_photos,
+            commands::get_rapidraw_export_support,
             commands::cancel_collection_export,
             commands::warm_thumbnail_cache,
             commands::cancel_warmup_cache,

@@ -1584,8 +1584,11 @@ export function LibraryCenter({
     const { paths, selectedItemCount } = collectSelectionForExport(displayedImages, selection, {
       expandStacks: stackRawJpeg,
     });
+    const { paths: renderPaths } = collectSelectionForExport(displayedImages, selection, {
+      expandStacks: false,
+    });
     if (paths.length > 0) {
-      useCollectionsStore.getState().openSelectionExportModal(paths, selectedItemCount);
+      useCollectionsStore.getState().openSelectionExportModal(paths, selectedItemCount, renderPaths);
     }
   }, [isArchiveOffline, selectedPaths, activeImage, displayedImages, stackRawJpeg, t]);
 

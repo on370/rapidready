@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { invoke } from '@tauri-apps/api/core';
 import { normalizePath } from '../utils/image';
+import { useSettingsStore } from './settingsStore';
 
 export type AlbumItem = Album | AlbumGroup;
 
@@ -29,11 +30,18 @@ export type ExportResizeMode =
 
 export type ExportTarget =
   | { kind: 'collection'; album: Album }
-  | { kind: 'selection'; paths: string[]; selectedItemCount: number };
+  | {
+      kind: 'selection';
+      paths: string[];
+      /** Sources for RapidRAW renders: the RAW of each RAW+JPEG stack, since the edits belong to it */
+      renderPaths: string[];
+      selectedItemCount: number;
+    };
 
-export function getExportTargetPaths(target: ExportTarget | null): string[] {
+export function getExportTargetPaths(target: ExportTarget | null, renderEdits = false): string[] {
   if (!target) return [];
-  return target.kind === 'collection' ? target.album.images : target.paths;
+  if (target.kind === 'collection') return target.album.images;
+  return renderEdits ? target.renderPaths : target.paths;
 }
 
 export interface CollectionExportOptions {
@@ -46,6 +54,17 @@ export interface CollectionExportOptions {
   jpegQuality: number;
   synthesizeExifDates: boolean;
   isSequential: boolean;
+  /** Render each photo with its RapidRAW edits (only offered when RapidRAW is the configured editor and installed) */
+  applyRapidrawEdits: boolean;
+  keepMetadata: boolean;
+}
+
+export interface ExportSummary {
+  exported: number;
+  failed: number;
+  firstError: string | null;
+  /** RapidRAW's GPU processing failed and the export was stopped to avoid black images */
+  gpuFailure: boolean;
 }
 
 export interface ExportProgress {
@@ -84,9 +103,9 @@ interface CollectionsStore {
   sortCollectionByExif: (albumId: string) => Promise<void>;
 
   openExportModal: (collection: Album) => void;
-  openSelectionExportModal: (paths: string[], selectedItemCount?: number) => void;
+  openSelectionExportModal: (paths: string[], selectedItemCount?: number, renderPaths?: string[]) => void;
   closeExportModal: () => void;
-  runExport: (options: Omit<CollectionExportOptions, 'albumId'>) => Promise<number>;
+  runExport: (options: Omit<CollectionExportOptions, 'albumId'>) => Promise<ExportSummary>;
   cancelExport: () => Promise<void>;
 }
 
@@ -296,12 +315,13 @@ export const useCollectionsStore = create<CollectionsStore>((set, get) => ({
     set({ isExportModalOpen: true, exportTarget: { kind: 'collection', album: collection } });
   },
 
-  openSelectionExportModal: (paths: string[], selectedItemCount?: number) => {
+  openSelectionExportModal: (paths: string[], selectedItemCount?: number, renderPaths?: string[]) => {
     set({
       isExportModalOpen: true,
       exportTarget: {
         kind: 'selection',
         paths,
+        renderPaths: renderPaths ?? paths,
         selectedItemCount: selectedItemCount ?? paths.length,
       },
     });
@@ -316,14 +336,18 @@ export const useCollectionsStore = create<CollectionsStore>((set, get) => ({
     if (!target) {
       throw new Error('No export target active');
     }
+    const { rawDeveloper, customRawDeveloperPath } = useSettingsStore.getState();
+    const developerArgs = { developer: rawDeveloper, customPath: customRawDeveloperPath };
     if (target.kind === 'collection') {
-      return await invoke<number>('export_collection', {
+      return await invoke<ExportSummary>('export_collection', {
         options: { ...options, albumId: target.album.id },
+        ...developerArgs,
       });
     }
-    return await invoke<number>('export_photos', {
-      paths: target.paths,
+    return await invoke<ExportSummary>('export_photos', {
+      paths: getExportTargetPaths(target, options.applyRapidrawEdits),
       options,
+      ...developerArgs,
     });
   },
 

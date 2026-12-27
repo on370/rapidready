@@ -6,6 +6,8 @@ use rapidready_core::collections::{
     prune_paths_from_all_collections as core_prune_paths_from_all_collections,
     save_collections as core_save_collections,
 };
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+use rapidready_core::rapidraw_cli::find_rapidraw_binary;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
@@ -551,36 +553,6 @@ fn find_first_image_in_path(path_str: &str) -> String {
     path_str.to_string()
 }
 
-#[cfg(target_os = "macos")]
-fn find_rapidraw_binary() -> Option<std::path::PathBuf> {
-    let p1 = std::path::PathBuf::from("/Applications/RapidRAW.app/Contents/MacOS/RapidRAW");
-    if p1.exists() {
-        return Some(p1);
-    }
-    if let Ok(home) = std::env::var("HOME") {
-        let p2 = std::path::PathBuf::from(home).join("Applications/RapidRAW.app/Contents/MacOS/RapidRAW");
-        if p2.exists() {
-            return Some(p2);
-        }
-    }
-    if let Ok(out) = std::process::Command::new("mdfind")
-        .arg("kMDItemCFBundleIdentifier == 'io.github.CyberTimon.RapidRAW'")
-        .output()
-    {
-        let stdout = String::from_utf8_lossy(&out.stdout);
-        for line in stdout.lines() {
-            let trimmed = line.trim();
-            if !trimmed.is_empty() {
-                let bin = std::path::PathBuf::from(trimmed).join("Contents/MacOS/RapidRAW");
-                if bin.exists() {
-                    return Some(bin);
-                }
-            }
-        }
-    }
-    None
-}
-
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
 fn clean_appimage_env(cmd: &mut std::process::Command) {
     if std::env::var_os("APPIMAGE").is_some() {
@@ -834,25 +806,14 @@ pub fn open_in_rapidraw(
             }
             #[cfg(target_os = "windows")]
             {
-                let candidate_paths = [
-                    // User-Installation (Standard bei Tauri / Squirrel / NSIS)
-                    std::env::var("LOCALAPPDATA").map(|p| format!("{}\\Programs\\RapidRaw\\RapidRaw.exe", p)).ok(),
-                    std::env::var("LOCALAPPDATA").map(|p| format!("{}\\RapidRaw\\RapidRaw.exe", p)).ok(),
-                    // Systemweite Installation
-                    std::env::var("ProgramFiles").map(|p| format!("{}\\RapidRaw\\RapidRaw.exe", p)).ok(),
-                    std::env::var("ProgramFiles(x86)").map(|p| format!("{}\\RapidRaw\\RapidRaw.exe", p)).ok(),
-                ];
-
-                for candidate in candidate_paths.into_iter().flatten() {
-                    if std::path::Path::new(&candidate).exists() {
-                        let _ = std::process::Command::new(&candidate)
-                            .arg(&file_to_open)
-                            .stdin(std::process::Stdio::null())
-                            .stdout(std::process::Stdio::null())
-                            .stderr(std::process::Stdio::null())
-                            .spawn();
-                        return Ok(());
-                    }
+                if let Some(bin_path) = find_rapidraw_binary() {
+                    let _ = std::process::Command::new(&bin_path)
+                        .arg(&file_to_open)
+                        .stdin(std::process::Stdio::null())
+                        .stdout(std::process::Stdio::null())
+                        .stderr(std::process::Stdio::null())
+                        .spawn();
+                    return Ok(());
                 }
 
                 // Fallback: systemweites Öffnen
