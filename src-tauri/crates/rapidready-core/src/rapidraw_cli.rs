@@ -6,6 +6,7 @@ use std::ffi::OsString;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::Mutex;
 use anyhow::{anyhow, bail, Context, Result};
 
 /// RapidRAW's GPU processing failed (typically after it fell back to its OpenGL backend).
@@ -28,6 +29,15 @@ const GPU_FAILURE_MARKERS: [&str; 4] = [
     "Could not lock adapter context",
     "Falling back to OpenGL backend",
 ];
+
+/// Held while RapidRAW renders: two processes at once make the second one mistake the first one's
+/// GPU init flag for a crash.
+static RENDER_LOCK: Mutex<()> = Mutex::new(());
+
+/// A JPEG whose brightest channel value stays at or below this is treated as completely black.
+const BLACK_OUTPUT_MAX: u8 = 3;
+/// A source this dark (lens cap, dark frame) may legitimately render completely black.
+const DARK_SOURCE_MAX: u8 = 32;
 
 /// Returns the first stderr line that shows a RapidRAW GPU failure, if any.
 pub fn detect_gpu_failure(stderr: &str) -> Option<String> {
@@ -171,7 +181,8 @@ pub fn summarize_rapidraw_stderr(stderr: &str) -> Option<String> {
 /// Renders `source` with its RapidRAW edits into the JPEG file `output`.
 /// Waits for RapidRAW to finish: the process is never killed, since killing it during GPU init
 /// leaves RapidRAW's crash flag behind and makes it switch to its OpenGL fallback backend.
-/// Returns a [`RapidRawGpuFailure`] error if RapidRAW's log shows broken GPU processing.
+/// Returns a [`RapidRawGpuFailure`] error if RapidRAW's log shows broken GPU processing or the
+/// rendered image is completely black although the source is not.
 /// No output file is left behind when the render fails.
 pub fn render_with_rapidraw(
     binary: &Path,
@@ -180,11 +191,34 @@ pub fn render_with_rapidraw(
     quality: u8,
     keep_metadata: bool,
 ) -> Result<()> {
-    let result = run_headless_export(binary, source, output, quality, keep_metadata);
+    let _guard = RENDER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let result = run_headless_export(binary, source, output, quality, keep_metadata)
+        .and_then(|()| check_not_black(source, output));
     if result.is_err() {
         let _ = std::fs::remove_file(output);
     }
     result
+}
+
+/// Catches a broken GPU backend that left no known line in the log.
+fn check_not_black(source: &Path, output: &Path) -> Result<()> {
+    let bytes = std::fs::read(output).context("Failed to read rendered JPEG")?;
+    let rendered = image::load_from_memory(&bytes).context("RapidRAW wrote an unreadable JPEG")?;
+    if brightest_value(&rendered) > BLACK_OUTPUT_MAX {
+        return Ok(());
+    }
+    let source_image = crate::thumbnail::get_max_preview_jpeg(source)
+        .ok()
+        .and_then(|preview| image::load_from_memory(&preview).ok())
+        .or_else(|| image::open(source).ok());
+    match source_image {
+        Some(img) if brightest_value(&img) <= DARK_SOURCE_MAX => Ok(()),
+        _ => Err(RapidRawGpuFailure("the rendered image is completely black".to_string()).into()),
+    }
+}
+
+fn brightest_value(img: &image::DynamicImage) -> u8 {
+    img.to_rgb8().into_raw().into_iter().max().unwrap_or(0)
 }
 
 fn run_headless_export(binary: &Path, source: &Path, output: &Path, quality: u8, keep_metadata: bool) -> Result<()> {
@@ -206,9 +240,10 @@ fn run_headless_export(binary: &Path, source: &Path, output: &Path, quality: u8,
     // Drain stderr on a separate thread so RapidRAW's logging can never fill the pipe and block it
     let stderr_reader = child.stderr.take().map(|mut pipe| {
         std::thread::spawn(move || {
-            let mut buf = String::new();
-            let _ = pipe.read_to_string(&mut buf);
-            buf
+            // Bytes, not a String: one non-UTF-8 driver message must not discard the whole log
+            let mut buf = Vec::new();
+            let _ = pipe.read_to_end(&mut buf);
+            String::from_utf8_lossy(&buf).into_owned()
         })
     });
     let status = child.wait().context("Failed to wait for RapidRAW")?;

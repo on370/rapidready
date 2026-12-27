@@ -478,6 +478,14 @@ where
         // Synthetic timestamp for this index: base + index * 10 seconds
         let current_date = ctx.base_date + Duration::seconds((*index as i64) * 10);
         let result = match &ctx.render {
+            // The name was free when the export started; never overwrite a file added since then
+            _ if target_path.exists() => {
+                summary.failed += 1;
+                summary
+                    .first_error
+                    .get_or_insert_with(|| format!("{}: file already exists", target_path.display()));
+                continue;
+            }
             Some((binary, temp_dir)) => export_rendered(
                 src_path,
                 target_path,
@@ -491,6 +499,8 @@ where
         match result {
             Ok(()) => summary.exported += 1,
             Err(e) => {
+                // The target did not exist before, so anything there now is an incomplete copy
+                let _ = fs::remove_file(target_path);
                 summary.failed += 1;
                 summary
                     .first_error
@@ -667,6 +677,164 @@ mod tests {
         assert!(summary.first_error.unwrap().contains("Failed to start RapidRAW"));
 
         let _ = fs::remove_dir_all(&temp_dir);
+    }
+
+    /// Writes a script that stands in for RapidRAW: `{src}` and `{out}` are the source and output arguments.
+    fn fake_rapidraw(dir: &Path, name: &str, windows: &str, unix: &str) -> PathBuf {
+        if cfg!(windows) {
+            let path = dir.join(format!("{}.cmd", name));
+            let body = windows.replace("{src}", "\"%~2\"").replace("{out}", "\"%~4\"");
+            fs::write(&path, format!("@echo off\r\n{}\r\n", body.replace('\n', "\r\n"))).unwrap();
+            return path;
+        }
+        let path = dir.join(name);
+        let body = unix.replace("{src}", "\"$2\"").replace("{out}", "\"$4\"");
+        fs::write(&path, format!("#!/bin/sh\n{}\n", body)).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        path
+    }
+
+    #[test]
+    fn test_rendered_export_with_fake_rapidraw() {
+        let root = std::env::temp_dir().join(format!("rr_fake_render_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let mut sources = Vec::new();
+        // The same file name in two folders must not overwrite each other
+        for folder in ["one", "two"] {
+            let dir = root.join(folder);
+            fs::create_dir_all(&dir).unwrap();
+            let path = dir.join("photo.jpg");
+            image::RgbImage::from_pixel(40, 20, image::Rgb([90, 120, 150])).save(&path).unwrap();
+            sources.push(path.to_str().unwrap().to_string());
+        }
+        let black = root.join("black.jpg");
+        DynamicImage::new_rgb8(40, 20).save(&black).unwrap();
+        let black = black.to_str().unwrap().to_string();
+
+        let run = |binary: PathBuf, dest: &str, sources: &[String], resize_mode: ExportResizeMode| {
+            let dest = root.join(dest);
+            let opts = CollectionExportOptions {
+                album_id: String::new(),
+                destination_dir: dest.to_str().unwrap().into(),
+                filename_prefix: String::new(),
+                digits: 3,
+                preserve_original_name: true,
+                resize_mode,
+                jpeg_quality: 90,
+                synthesize_exif_dates: false,
+                is_sequential: false,
+                apply_rapidraw_edits: true,
+                keep_metadata: true,
+                rapidraw_binary: Some(binary),
+            };
+            let summary =
+                run_collection_export(sources, &opts, Arc::new(AtomicBool::new(false)), |_| {}).unwrap();
+            let mut files: Vec<String> = fs::read_dir(&dest)
+                .unwrap()
+                .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+                .collect();
+            files.sort();
+            (summary, files)
+        };
+
+        // Success, with and without re-encoding
+        let copy = fake_rapidraw(&root, "copy", "copy /y {src} {out} >nul", "cp {src} {out}");
+        let (summary, files) = run(copy.clone(), "ok", &sources, ExportResizeMode::Original);
+        assert_eq!((summary.exported, summary.failed), (2, 0), "{:?}", summary.first_error);
+        assert_eq!(files, ["photo.jpg", "photo_1.jpg"]);
+        let (summary, _) = run(copy.clone(), "small", &sources, ExportResizeMode::LongEdge(20));
+        assert_eq!(summary.exported, 2);
+        assert_eq!(image::open(root.join("small/photo.jpg")).unwrap().dimensions(), (20, 10));
+
+        // A failed render leaves nothing behind and does not stop the others
+        let fail = fake_rapidraw(
+            &root,
+            "fail",
+            "copy /y {src} {out} >nul\necho Headless export failed: test 1>&2\nexit /b 1",
+            "cp {src} {out}\necho 'Headless export failed: test' >&2\nexit 1",
+        );
+        let (summary, files) = run(fail, "fail", &sources, ExportResizeMode::Original);
+        assert_eq!((summary.exported, summary.failed, summary.gpu_failure), (0, 2, false));
+        assert!(summary.first_error.unwrap().contains("Headless export failed: test"));
+        assert!(files.is_empty());
+
+        // A black render with exit code 0 and a clean log stops the export
+        let blacken = fake_rapidraw(
+            &root,
+            "blacken",
+            &format!("copy /y \"{}\" {{out}} >nul", black),
+            &format!("cp '{}' {{out}}", black),
+        );
+        let (summary, files) = run(blacken.clone(), "black", &sources, ExportResizeMode::Original);
+        assert_eq!((summary.exported, summary.failed, summary.gpu_failure), (0, 1, true));
+        assert!(files.is_empty());
+        // ... unless the photo itself is black
+        let (summary, _) = run(blacken, "dark", &[black.clone()], ExportResizeMode::Original);
+        assert_eq!((summary.exported, summary.gpu_failure), (1, false));
+
+        // The GPU failure line is found even when the log is not valid UTF-8
+        fs::write(root.join("log.txt"), b"driver \xE9\xFF\nwgpu error: pipeline is invalid\n").unwrap();
+        let log = root.join("log.txt").to_str().unwrap().to_string();
+        let gpu = fake_rapidraw(
+            &root,
+            "gpu",
+            &format!("copy /y {{src}} {{out}} >nul\ntype \"{}\" 1>&2", log),
+            &format!("cp {{src}} {{out}}\ncat '{}' >&2", log),
+        );
+        let (summary, files) = run(gpu, "gpu", &sources, ExportResizeMode::Original);
+        assert_eq!((summary.exported, summary.failed, summary.gpu_failure), (0, 1, true));
+        assert!(files.is_empty());
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn test_failed_export_leaves_no_partial_file_and_cancel_stops() {
+        let root = std::env::temp_dir().join(format!("rr_export_partial_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        let broken = root.join("broken.png");
+        fs::write(&broken, b"not an image").unwrap();
+        let good = root.join("good.jpg");
+        DynamicImage::new_rgb8(10, 10).save(&good).unwrap();
+        let dest = root.join("dest");
+        let opts = CollectionExportOptions {
+            album_id: String::new(),
+            destination_dir: dest.to_str().unwrap().into(),
+            filename_prefix: String::new(),
+            digits: 3,
+            preserve_original_name: true,
+            resize_mode: ExportResizeMode::Original,
+            jpeg_quality: 90,
+            synthesize_exif_dates: false,
+            is_sequential: false,
+            apply_rapidraw_edits: false,
+            keep_metadata: false,
+            rapidraw_binary: None,
+        };
+        let paths = [broken.to_str().unwrap().to_string(), good.to_str().unwrap().to_string()];
+
+        let summary =
+            run_collection_export(&paths, &opts, Arc::new(AtomicBool::new(false)), |_| {}).unwrap();
+        assert_eq!((summary.exported, summary.failed), (1, 1));
+        assert!(!dest.join("broken.jpg").exists());
+        assert!(dest.join("good.jpg").exists());
+
+        // Cancel after the first photo: the second one is not started
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let flag = Arc::clone(&cancelled);
+        let paths = [paths[1].clone(), paths[1].clone()];
+        let summary =
+            run_collection_export(&paths, &opts, cancelled, |_| flag.store(true, Ordering::Relaxed)).unwrap();
+        assert_eq!((summary.exported, summary.failed), (1, 0));
+        assert!(dest.join("good_1.jpg").exists());
+        assert!(!dest.join("good_2.jpg").exists());
+
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
