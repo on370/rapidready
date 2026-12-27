@@ -750,6 +750,7 @@
   },
   "calendar": {
     "noDates": "Keines dieser Fotos hat ein Aufnahmedatum.",
+    "emptyRange": "Keine Fotos von {{from}} bis {{to}}",
     "undated_one": "1 Foto ohne Datum wird nicht angezeigt.",
     "undated_other": "{{count}} Fotos ohne Datum werden nicht angezeigt.",
     "dayTooltip_one": "1 Foto · Klick zeigt es im Raster, Doppelklick öffnet es",

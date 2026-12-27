@@ -134,13 +134,14 @@ export function HelpCulling() {
           {isEn ? (
             <>
               Press <Kbd keys={['M']} /> to see the photos in view month by month. Click a day to
-              select its photos and show them in the grid. Search and filters apply here too.
+              select its photos and show them in the grid, or double-click it to open the first one
+              in Loupe. Search and filters apply here too.
             </>
           ) : (
             <>
               Drücke <Kbd keys={['M']} />, um die Fotos der aktuellen Ansicht Monat für Monat zu
-              sehen. Ein Klick auf einen Tag wählt dessen Fotos aus und zeigt sie im Raster. Suche
-              und Filter gelten auch hier.
+              sehen. Ein Klick auf einen Tag wählt dessen Fotos aus und zeigt sie im Raster, ein
+              Doppelklick öffnet das erste in der Lupe. Suche und Filter gelten auch hier.
             </>
           )}
         </DocListItem>

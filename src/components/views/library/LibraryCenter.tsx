@@ -1731,12 +1731,12 @@ export function LibraryCenter({
             <CalendarView
               displayedImages={displayedImages}
               activePath={activeImage?.path}
-              onOpenDay={(paths, openLoupe) => {
+              onSelectDay={(paths) => {
                 setSelectedPaths(new Set(paths));
                 setSelectionAnchorPath(paths[0] ?? null);
                 setActiveImageIndex(Math.max(0, displayedImages.findIndex((img) => img.path === paths[0])));
-                setViewMode(openLoupe ? 'loupe' : 'grid');
               }}
+              onOpenSelection={setViewMode}
             />
           </div>
         )}

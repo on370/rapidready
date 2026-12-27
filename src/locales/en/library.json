@@ -750,6 +750,7 @@
   },
   "calendar": {
     "noDates": "None of these photos have a capture date.",
+    "emptyRange": "No photos from {{from}} to {{to}}",
     "undated_one": "1 photo without a date is not shown.",
     "undated_other": "{{count}} photos without a date are not shown.",
     "dayTooltip_one": "1 photo · click to show in grid, double-click to open",

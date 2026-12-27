@@ -4,25 +4,16 @@ import { CalendarDays } from 'lucide-react';
 import { LibraryImage } from '../../../../stores/libraryStore';
 import { useLibraryUIStore } from '../../../../stores/libraryUIStore';
 import { getRrImageUrl } from '../../../../utils/image';
+import { buildCalendarRows, dayKey } from '../../../../utils/calendarMonths';
 import { isGermanLang } from '../../../../i18n';
 
 interface CalendarViewProps {
   displayedImages: LibraryImage[];
   activePath?: string;
-  /** Selects the day's photos; `openLoupe` opens the first one instead of showing them in the grid. */
-  onOpenDay: (paths: string[], openLoupe: boolean) => void;
-}
-
-/** Local calendar day ("YYYY-MM-DD") a photo was taken on, from its capture date or file time. */
-function dayKey(img: LibraryImage): string | null {
-  const raw = img.date || img.date_modified || '';
-  const m = raw.match(/^(\d{4})[-:](\d{2})[-:](\d{2})/);
-  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
-  if (img.mtime) {
-    const d = new Date(img.mtime * 1000);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  }
-  return null;
+  /** Selects the day's photos and makes the first one active; the calendar stays open. */
+  onSelectDay: (paths: string[]) => void;
+  /** Leaves the calendar for the grid, or for the loupe on the active photo. */
+  onOpenSelection: (target: 'grid' | 'loupe') => void;
 }
 
 /** Up to `n` photos spread evenly over the day (photos are in display order). */
@@ -32,19 +23,21 @@ function sample<T>(items: T[], n: number): T[] {
 }
 
 const GAP = 6;
+/** How long a click waits for a possible double-click before it opens the grid. */
+const DOUBLE_CLICK_MS = 250;
 
 /**
- * Month-by-month calendar of the photos in view. Every month between the first and the last photo
- * is shown, in reading order, as a regular 7-column month. Each day shows up to four photos.
+ * Month-by-month calendar of the photos in view, in reading order, as regular 7-column months. Long
+ * stretches without photos are collapsed into one line. Each day shows up to four photos.
  */
-export function CalendarView({ displayedImages, activePath, onOpenDay }: CalendarViewProps) {
+export function CalendarView({ displayedImages, activePath, onSelectDay, onOpenSelection }: CalendarViewProps) {
   const { t, i18n } = useTranslation('library');
   const cellSize = useLibraryUIStore((s) => s.gridThumbnailSize);
   const scrollRef = useRef<HTMLDivElement>(null);
   const weekStartsMonday = isGermanLang(i18n);
   const lang = weekStartsMonday ? 'de' : 'en';
 
-  const { days, months, undated } = useMemo(() => {
+  const { days, rows, undated } = useMemo(() => {
     const days = new Map<string, LibraryImage[]>();
     let undated = 0;
     for (const img of displayedImages) {
@@ -57,22 +50,7 @@ export function CalendarView({ displayedImages, activePath, onOpenDay }: Calenda
       if (list) list.push(img);
       else days.set(key, [img]);
     }
-    const keys = [...days.keys()].sort();
-    const months: { year: number; month: number }[] = [];
-    if (keys.length) {
-      let [y, m] = keys[0].split('-').map(Number);
-      const [ly, lm] = keys[keys.length - 1].split('-').map(Number);
-      while (y < ly || (y === ly && m <= lm)) {
-        months.push({ year: y, month: m });
-        if (m === 12) {
-          y++;
-          m = 1;
-        } else {
-          m++;
-        }
-      }
-    }
-    return { days, months, undated };
+    return { days, rows: buildCalendarRows(days.keys()), undated };
   }, [displayedImages]);
 
   const activeDay = useMemo(() => {
@@ -81,14 +59,29 @@ export function CalendarView({ displayedImages, activePath, onOpenDay }: Calenda
   }, [displayedImages, activePath]);
 
   // Open on the month of the active photo, or the most recent month.
-  // Only when the view opens or the set of months changes, not on every selection change.
+  // Only when the view opens or the range of months changes, not on every selection change.
   const initialMonth = (activeDay ?? [...days.keys()].sort().pop() ?? '').slice(0, 7);
-  const monthRange = months.length ? `${months[0].year}-${months[0].month}/${months.length}` : '';
+  const monthRange = JSON.stringify([rows[0], rows[rows.length - 1], rows.length]);
   useEffect(() => {
     if (!initialMonth) return;
     scrollRef.current?.querySelector(`[data-month="${initialMonth}"]`)?.scrollIntoView({ block: 'start' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [monthRange]);
+
+  // Opening the grid right away would remove the day before a double-click can reach it, so the click
+  // selects the day at once (visible as the highlighted day) and only the switch waits.
+  const openTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(openTimer.current), []);
+  const handleDayClick = (paths: string[], clickCount: number) => {
+    if (clickCount > 1) return; // second click of a double-click
+    window.clearTimeout(openTimer.current);
+    onSelectDay(paths);
+    openTimer.current = window.setTimeout(() => onOpenSelection('grid'), DOUBLE_CLICK_MS);
+  };
+  const handleDayDoubleClick = () => {
+    window.clearTimeout(openTimer.current);
+    onOpenSelection('loupe');
+  };
 
   const monthFmt = useMemo(() => new Intl.DateTimeFormat(lang, { month: 'long', year: 'numeric' }), [lang]);
   const weekdays = useMemo(() => {
@@ -100,7 +93,7 @@ export function CalendarView({ displayedImages, activePath, onOpenDay }: Calenda
   // Nothing matches the filters: stay blank like the grid; the search shows its own message.
   if (displayedImages.length === 0) return null;
 
-  if (months.length === 0) {
+  if (rows.length === 0) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center gap-2 text-txt-tertiary text-sm">
         <CalendarDays className="w-8 h-8" />
@@ -117,11 +110,29 @@ export function CalendarView({ displayedImages, activePath, onOpenDay }: Calenda
         <p className="text-xs text-txt-tertiary text-center mb-3">{t('calendar.undated', { count: undated })}</p>
       )}
       <div className="flex flex-wrap justify-center gap-x-10 gap-y-8">
-        {months.map(({ year, month }) => {
+        {rows.map((row) => {
+          if (row.type === 'gap') {
+            const [from, to] = [row.from, row.to].map((m) => monthFmt.format(new Date(m.year, m.month - 1, 1)));
+            return (
+              <p
+                key={`gap-${row.from.year}-${row.from.month}`}
+                data-calendar-gap
+                className="basis-full flex items-center gap-3 text-xs text-txt-tertiary"
+              >
+                <span className="flex-1 h-px bg-app-border" />
+                {t('calendar.emptyRange', { from, to })}
+                <span className="flex-1 h-px bg-app-border" />
+              </p>
+            );
+          }
+          const { year, month } = row;
           const monthKey = `${year}-${String(month).padStart(2, '0')}`;
           const first = new Date(year, month - 1, 1);
           const offset = (first.getDay() - (weekStartsMonday ? 1 : 0) + 7) % 7;
           const daysInMonth = new Date(year, month, 0).getDate();
+          // Height of the unrendered month: title and weekday lines plus one row per week. It has to match,
+          // or the view opens scrolled past the month's title.
+          const monthHeight = 47 + Math.ceil((offset + daysInMonth) / 7) * (cellSize + GAP);
           let monthCount = 0;
           for (let d = 1; d <= daysInMonth; d++) monthCount += days.get(`${monthKey}-${String(d).padStart(2, '0')}`)?.length ?? 0;
 
@@ -129,7 +140,7 @@ export function CalendarView({ displayedImages, activePath, onOpenDay }: Calenda
             <section
               key={monthKey}
               data-month={monthKey}
-              style={{ width: monthWidth, contentVisibility: 'auto', containIntrinsicSize: `${monthWidth}px ${cellSize * 6}px` }}
+              style={{ width: monthWidth, contentVisibility: 'auto', containIntrinsicSize: `${monthWidth}px ${monthHeight}px` }}
             >
               <h3 className="flex items-baseline justify-between mb-2 px-0.5">
                 <span className={`text-sm font-semibold ${monthCount ? 'text-txt-primary' : 'text-txt-tertiary'}`}>
@@ -169,8 +180,8 @@ export function CalendarView({ displayedImages, activePath, onOpenDay }: Calenda
                       key={key}
                       type="button"
                       data-day={key}
-                      onClick={() => onOpenDay(photos.map((p) => p.path), false)}
-                      onDoubleClick={() => onOpenDay(photos.map((p) => p.path), true)}
+                      onClick={(e) => handleDayClick(photos.map((p) => p.path), e.detail)}
+                      onDoubleClick={handleDayDoubleClick}
                       title={t('calendar.dayTooltip', { count: photos.length })}
                       className={`relative rounded-lg overflow-hidden bg-app-card border cursor-pointer transition-colors ${
                         key === activeDay ? 'border-accent ring-1 ring-accent' : 'border-app-border hover:border-accent/60'
