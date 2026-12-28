@@ -144,13 +144,14 @@ export function LibraryCenter({
   const sortBy = useLibraryUIStore((s) => s.sortBy);
   const sortDirection = useLibraryUIStore((s) => s.sortDirection);
   const stackRawJpeg = useLibraryUIStore((s) => s.stackRawJpeg);
+  const autoAdvance = useLibraryUIStore((s) => s.autoAdvance);
 
   const viewMode = propViewMode || storeViewMode;
   const setViewMode = propSetViewMode || storeSetViewMode;
   const toggleInspector = propToggleInspector || storeToggleInspector;
 
   const { 
-    images, activeImageIndex, setActiveImageIndex, autoAdvance, 
+    images, activeImageIndex, setActiveImageIndex, 
     updateCullingState, updateBatchCullingState, updateImageCullings,
     selectedPaths, setSelectedPaths, selectAll,
     selectionAnchorPath, setSelectionAnchorPath,
