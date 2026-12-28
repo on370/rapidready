@@ -242,9 +242,6 @@ interface LibraryStore {
   searchQuery: string;
   setSearchQuery: (q: string) => void;
   
-  autoAdvance: boolean;
-  setAutoAdvance: (val: boolean) => void;
-  
   updateCullingState: (index: number, partialState: Partial<CullingState>) => void;
   updateImageCullingByPath: (path: string, culling: CullingState) => void;
   cullingVersion: number;
@@ -1596,12 +1593,6 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
   setSelectedTagFilter: (tag) => set({ selectedTagFilter: tag, activeImageIndex: 0 }),
   searchQuery: '',
   setSearchQuery: (q) => set({ searchQuery: q, activeImageIndex: 0 }),
-  
-  autoAdvance: useLibraryUIStore.getState().autoAdvance,
-  setAutoAdvance: (val) => {
-    useLibraryUIStore.getState().setAutoAdvance(val);
-    set({ autoAdvance: val });
-  },
   
   updateCullingState: (index, partialState) => set((state) => {
     if (!state.images[index]) return state;

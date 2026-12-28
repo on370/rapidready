@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { ChevronLeft, ChevronRight, Film, Info, Camera, Lock, Unlock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
@@ -9,6 +9,7 @@ import { useSettingsStore } from '../../../../stores/settingsStore';
 import { ZoomableImage } from '../ZoomableImage';
 import { FilmstripBar } from './FilmstripBar';
 import { getRrImageUrl, getPreferredStackVariantIndex, isRawFilename, isVideoFilename } from '../../../../utils/image';
+import { resolveActiveIndex } from '../../../../utils/librarySort';
 
 export interface LoupeViewerProps {
   activeImage: LibraryImage | undefined;
@@ -47,7 +48,8 @@ export const LoupeViewer = React.memo(function LoupeViewer({
   const [leftCount, setLeftCount] = useState<number>(0);
   const [rightCount, setRightCount] = useState<number>(0);
 
-  const [debouncedActiveIndex, setDebouncedActiveIndex] = useState(activeImageIndex);
+  const activePath = displayedImages[activeImageIndex]?.path;
+  const [debouncedActive, setDebouncedActive] = useState({ index: activeImageIndex, path: activePath });
   const prevActiveIndexRef = useRef(activeImageIndex);
   const directionRef = useRef<'next' | 'prev'>('next');
   const warmupTokenRef = useRef<number>(0);
@@ -92,22 +94,22 @@ export const LoupeViewer = React.memo(function LoupeViewer({
   // Reset active stack variant index to the configured default master when active image or setting changes
   useEffect(() => {
     setActiveStackVariantIndex(getPreferredStackVariantIndex(activeImage, stackDefaultMaster));
-  }, [activeImageIndex, activeImage?.path, stackDefaultMaster, setActiveStackVariantIndex]);
+  }, [activeImage?.path, stackDefaultMaster, setActiveStackVariantIndex]);
 
   // Debounce preloading and viewport image (100ms) so rapid key repeat skips intermediate frames,
   // while human culling rhythm (~300-800ms) displays immediately and preloads into RAM cache
   useEffect(() => {
     const timer = setTimeout(() => {
-      setDebouncedActiveIndex(activeImageIndex);
+      setDebouncedActive({ index: activeImageIndex, path: activePath });
     }, 100);
     return () => clearTimeout(timer);
-  }, [activeImageIndex]);
+  }, [activeImageIndex, activePath]);
 
   // Sprint 1: Directional RAM Viewport Caching in Loupe View
   // Proactively preloads +3 to +5 images (Scale 2 and Full-Res Embedded Preview) directly in Rust background thread
   useEffect(() => {
     // Absoluter Schutz: Niemals spekulatives Warmup während eines aktiven Scans!
-    if (debouncedActiveIndex !== activeImageIndex || displayedImages.length === 0 || scanState === 'scanning' || scanState === 'connecting') return;
+    if (debouncedActive.index !== activeImageIndex || displayedImages.length === 0 || scanState === 'scanning' || scanState === 'connecting') return;
 
     const idx0 = Math.min(activeImageIndex, displayedImages.length - 1);
     if (idx0 < 0) return;
@@ -177,12 +179,14 @@ export const LoupeViewer = React.memo(function LoupeViewer({
     return () => {
       warmupTokenRef.current = Date.now();
     };
-  }, [debouncedActiveIndex, activeImageIndex, displayedImages, scanState, stackDefaultMaster]);
+  }, [debouncedActive.index, activeImageIndex, displayedImages, scanState, stackDefaultMaster]);
 
   // Debounced image for the heavy main Loupe viewport to avoid intermediate thrashing during rapid navigation
-  const safeDebouncedIndex = displayedImages.length > 0 
-    ? Math.min(debouncedActiveIndex, displayedImages.length - 1) 
-    : 0;
+  // (resolved by path, so a re-sort does not briefly show the photo that took over the old slot)
+  const safeDebouncedIndex = useMemo(
+    () => resolveActiveIndex(displayedImages, debouncedActive.index, new Set(debouncedActive.path ? [debouncedActive.path] : [])),
+    [displayedImages, debouncedActive]
+  );
   const safeLoupeIndex = displayedImages.length === 0 ? 0 : Math.min(Math.max(activeImageIndex, 0), displayedImages.length - 1);
   const loupeActiveImage = displayedImages[safeDebouncedIndex] || activeImage || displayedImages[0];
 

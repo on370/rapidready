@@ -11,6 +11,7 @@ import { resolveAnchorIndex, computeRangeSelection } from "../../../utils/select
 import { collectSelectionForExport } from "../../../utils/exportSelection";
 import { setActiveStackMembersMap } from "../../../utils/stackRegistry";
 import { parseSearchQuery, matchesSearchQuery } from "../../../utils/searchQuery";
+import { sortByRating, resolveActiveIndex, findMovedActiveIndex, updateCullingPass, stepCullingPass, type CullingPass } from "../../../utils/librarySort";
 
 import { CullingToolbar } from "./components/CullingToolbar";
 import { LibraryGrid } from "./components/LibraryGrid";
@@ -143,13 +144,14 @@ export function LibraryCenter({
   const sortBy = useLibraryUIStore((s) => s.sortBy);
   const sortDirection = useLibraryUIStore((s) => s.sortDirection);
   const stackRawJpeg = useLibraryUIStore((s) => s.stackRawJpeg);
+  const autoAdvance = useLibraryUIStore((s) => s.autoAdvance);
 
   const viewMode = propViewMode || storeViewMode;
   const setViewMode = propSetViewMode || storeSetViewMode;
   const toggleInspector = propToggleInspector || storeToggleInspector;
 
   const { 
-    images, activeImageIndex, setActiveImageIndex, autoAdvance, 
+    images, activeImageIndex, setActiveImageIndex, 
     updateCullingState, updateBatchCullingState, updateImageCullings,
     selectedPaths, setSelectedPaths, selectAll,
     selectionAnchorPath, setSelectionAnchorPath,
@@ -361,17 +363,6 @@ export function LibraryCenter({
         if (dateKeyA != null && dateKeyB != null && dateKeyA !== dateKeyB) {
           return (dateKeyA < dateKeyB ? -1 : 1) * dirMul;
         }
-      } else if (sortBy === 'rating') {
-        const ratingA = a.culling.rating || 0;
-        const ratingB = b.culling.rating || 0;
-        if (ratingA !== ratingB) {
-          return (ratingA - ratingB) * dirMul;
-        }
-        const flagA = a.culling.flag || 0;
-        const flagB = b.culling.flag || 0;
-        if (flagA !== flagB) {
-          return (flagA - flagB) * dirMul;
-        }
       } else if (sortBy === 'size') {
         const sizeA = a.size || 0;
         const sizeB = b.size || 0;
@@ -380,7 +371,8 @@ export function LibraryCenter({
         }
       }
 
-      // Deterministic tie-breaker
+      // Deterministic tie-breaker (also the base order for the rating sort, which is
+      // applied live in sortedStackedImages because ratings change while culling)
       const nameCmp = numericCollator.compare(a.name, b.name);
       if (nameCmp !== 0) return nameCmp;
       return a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
@@ -580,8 +572,16 @@ export function LibraryCenter({
     return normRoot ? `${normRoot}/` : undefined;
   }, [rootPath]);
 
+  // Rating sort runs on current culling data (merged per RAW+JPEG stack), so the order
+  // follows rating/flag changes (including undo/redo) the same way filters do.
+  // Collections keep their manual order.
+  const sortedStackedImages = React.useMemo(() => {
+    if (sortBy !== 'rating' || activeCollectionId) return stackedScopedImages;
+    return sortByRating(stackedScopedImages, sortDirection);
+  }, [stackedScopedImages, sortBy, sortDirection, activeCollectionId]);
+
   const displayedImages = React.useMemo(() => {
-    return stackedScopedImages.filter(img => {
+    return sortedStackedImages.filter(img => {
       if (!parsedSearchQuery.isEmpty && !matchesSearchQuery(img, parsedSearchQuery, normRootPrefix)) {
         return false;
       }
@@ -602,7 +602,7 @@ export function LibraryCenter({
       }
       return true; // 'all'
     });
-  }, [stackedScopedImages, parsedSearchQuery, normRootPrefix, selectedTagFilter, selectedColorFilter, selectedRatingFilter, filterMode]);
+  }, [sortedStackedImages, parsedSearchQuery, normRootPrefix, selectedTagFilter, selectedColorFilter, selectedRatingFilter, filterMode]);
 
   const lastCountsRef = useRef<{ tags: { name: string; count: number }[]; colors: Map<string, number>; ratings: number[] }>({
     tags: [],
@@ -670,7 +670,10 @@ export function LibraryCenter({
     return counts;
   }, [cullingVersion, scanState, activeFolderPath, selectedFolderPaths, activeCollectionId, isViewingLastImport, rootPath]);
 
-  const safeActiveIndex = displayedImages.length === 0 ? 0 : Math.min(Math.max(activeImageIndex, 0), displayedImages.length - 1);
+  const safeActiveIndex = useMemo(
+    () => resolveActiveIndex(displayedImages, activeImageIndex, selectedPaths),
+    [displayedImages, activeImageIndex, selectedPaths]
+  );
 
   const activeImage = useMemo(() => {
     if (selectedPaths.size === 0) return undefined;
@@ -699,6 +702,25 @@ export function LibraryCenter({
     }
   }, [activeImage?.path, activeCollectionId]);
 
+  // Path of the active photo and the list it was resolved against, to keep focus on the
+  // same photo when a re-sort moves it (e.g. rating changed while sorting by rating)
+  const activeAnchorRef = useRef<{ list: LibraryImage[]; path: string | null; index: number }>({ list: displayedImages, path: null, index: -1 });
+
+  // While sorting by rating, Left/Right and auto-advance keep going through the order from before
+  // the re-sorts. Ends when focus moves some other way or when the sort, stacking, filter or folder changes.
+  const liveSort = sortBy === 'rating' && !activeCollectionId ? `${sortDirection}:${stackRawJpeg}` : null;
+  const passRef = useRef<{ pass: CullingPass | null; liveSort: string | null }>({ pass: null, liveSort });
+
+  const stepFocus = useCallback((delta: 1 | -1): number => {
+    const { pass } = passRef.current;
+    const idx = stepCullingPass(pass, displayedImages, activeImage?.path, delta);
+    if (pass === null || idx === null) {
+      return Math.max(0, Math.min(displayedImages.length - 1, safeActiveIndex + delta));
+    }
+    passRef.current.pass = { ...pass, focus: displayedImages[idx].path };
+    return idx;
+  }, [displayedImages, activeImage?.path, safeActiveIndex]);
+
   // When active folder or collection changes, always select and display the first image in the folder/collection
   const prevFolderRef = useRef(activeFolderPath);
   const prevFoldersKeyRef = useRef('');
@@ -724,6 +746,8 @@ export function LibraryCenter({
       prevLastImportRef.current = isViewingLastImport;
       prevCollectionIdRef.current = activeCollectionId;
       prevCollectionReadyRef.current = !!activeCollection;
+      activeAnchorRef.current.path = null; // start at the first photo instead of following the old one
+      passRef.current.pass = null;
       setGridScrollTop(0);
       
       const isPendingSelectAll = useLibraryStore.getState().pendingSelectAll;
@@ -746,6 +770,31 @@ export function LibraryCenter({
   // Safeguard: keep activeImageIndex and selection synchronized when displayedImages changes (e.g. filter change or deletes)
   useEffect(() => {
     if (displayedImages.length > 0) {
+      const anchor = activeAnchorRef.current;
+      if (anchor.list !== displayedImages) {
+        // With a multi-selection the stored index may now point at another selected photo;
+        // follow the previously active photo by path as long as it is still selected and
+        // nothing else (navigation, auto-advance) has moved focus in the meantime
+        const movedIdx = findMovedActiveIndex(displayedImages, anchor, activeImageIndex, selectedPaths);
+        const focus = displayedImages[movedIdx !== -1 ? movedIdx : safeActiveIndex]?.path;
+        passRef.current = {
+          pass: liveSort !== null && passRef.current.liveSort === liveSort
+            ? updateCullingPass(passRef.current.pass, anchor.list, displayedImages, focus)
+            : null,
+          liveSort,
+        };
+        anchor.list = displayedImages;
+        if (movedIdx !== -1 && movedIdx !== safeActiveIndex) {
+          anchor.index = movedIdx;
+          setActiveImageIndex(movedIdx);
+          return;
+        }
+      } else if (passRef.current.pass && passRef.current.pass.focus !== displayedImages[safeActiveIndex]?.path) {
+        passRef.current.pass = null; // focus was moved some other way
+      }
+      anchor.path = displayedImages[safeActiveIndex]?.path ?? null;
+      anchor.index = safeActiveIndex;
+
       if (activeImageIndex !== safeActiveIndex) {
         setActiveImageIndex(safeActiveIndex);
       }
@@ -789,7 +838,7 @@ export function LibraryCenter({
         setActiveImageIndex(0);
       }
     }
-  }, [displayedImages, activeImageIndex, safeActiveIndex, setActiveImageIndex, setSelectedPaths, viewMode, setViewMode, selectedPaths]);
+  }, [displayedImages, activeImageIndex, safeActiveIndex, setActiveImageIndex, setSelectedPaths, viewMode, setViewMode, selectedPaths, liveSort]);
 
   // In Grid or Fullscreen mode, keep activeDisplayedImage synced to activeImage (respecting stackDefaultMaster)
   const stackDefaultMaster = useSettingsStore((s) => s.stackDefaultMaster);
@@ -895,8 +944,11 @@ export function LibraryCenter({
     }
   }, [activeImage, selectedPaths, updateImageCullings, expandWithStackMembers, t]);
 
-  const handleCulling = useCallback((flag: number | null, rating: number) => {
+  // `undefined` keeps the current value, so rating a photo (flag undefined) differs from clearing its flag (null)
+  const handleCulling = useCallback((newFlag: number | null | undefined, newRating?: number) => {
     if (!activeImage) return;
+    const flag = newFlag === undefined ? (activeImage.culling.flag || null) : newFlag;
+    const rating = newRating ?? activeImage.culling.rating ?? 0;
     
     const initialPaths = selectedPaths.has(activeImage.path) && selectedPaths.size > 1
       ? Array.from(selectedPaths)
@@ -954,15 +1006,16 @@ export function LibraryCenter({
       });
     }
 
-    // Auto-advance only for single selection (even when expanded to stack members); CompareViewer handles its own reject auto-advance
-    if (viewMode !== 'compare' && autoAdvance && flag !== null && initialPaths.length === 1 && activeImageIndex < displayedImages.length - 1) {
-      const nextIdx = activeImageIndex + 1;
-      setActiveImageIndex(nextIdx);
-      if (displayedImages[nextIdx]) {
+    // Auto-advance after a rating, pick or reject, but not after clearing the flag.
+    // Only for single selection (even when expanded to stack members); CompareViewer handles its own reject auto-advance
+    if (viewMode !== 'compare' && autoAdvance && newFlag !== null && initialPaths.length === 1) {
+      const nextIdx = stepFocus(1);
+      if (nextIdx !== safeActiveIndex && displayedImages[nextIdx]) {
+        setActiveImageIndex(nextIdx);
         setSelectedPaths(new Set([displayedImages[nextIdx].path]));
       }
     }
-  }, [activeImage, selectedPaths, images, viewMode, autoAdvance, activeImageIndex, displayedImages, updateBatchCullingState, updateCullingState, setActiveImageIndex, setSelectedPaths, expandWithStackMembers, t]);
+  }, [activeImage, selectedPaths, images, viewMode, autoAdvance, safeActiveIndex, stepFocus, displayedImages, updateBatchCullingState, updateCullingState, setActiveImageIndex, setSelectedPaths, expandWithStackMembers, t]);
 
   const handleSetColor = useCallback((newColor: string | null) => {
     if (!activeImage) return;
@@ -1598,6 +1651,7 @@ export function LibraryCenter({
     viewMode,
     setActiveImageIndex,
     setSelectedPaths,
+    stepFocus,
     selectAll,
     setViewMode,
     handleCulling,
@@ -1815,7 +1869,7 @@ export function LibraryCenter({
           currentColor={activeImage?.culling?.color || null}
           onClose={() => setContextMenu(null)}
           onRotate={(dir) => handleRotate(dir)}
-          onCulling={(flag, rating) => handleCulling(flag !== undefined ? flag : (activeImage?.culling.flag ?? null), rating ?? activeImage?.culling.rating ?? 0)}
+          onCulling={handleCulling}
           onSetColor={(color) => handleSetColor(color)}
           onOpenInRapidRaw={() => {
             if (activeImage) openInConfiguredRawDeveloper(activeImage.path);

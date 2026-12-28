@@ -20,7 +20,7 @@ export interface FullscreenViewerProps {
   selectedPaths: Set<string>;
   setActiveImageIndex: (index: number) => void;
   setSelectedPaths: (paths: Set<string>) => void;
-  handleCulling?: (flag: number | null, rating: number) => void;
+  handleCulling?: (flag: number | null | undefined, rating?: number) => void;
   handleSetColor?: (color: string | null) => void;
   handleRotate?: (direction: 'cw' | 'ccw') => void;
   onContextMenu?: (e: React.MouseEvent, path: string, index: number) => void;
