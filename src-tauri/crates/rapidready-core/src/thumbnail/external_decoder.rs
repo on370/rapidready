@@ -90,10 +90,22 @@ fn find_in_path(name: &str) -> Option<PathBuf> {
         })
 }
 
+/// Command for an external tool, without the library paths an AppImage sets.
+///
+/// Inside an AppImage `LD_LIBRARY_PATH` points at the bundled libraries. A system `ffmpeg`
+/// or `heif-dec` that inherits it loads those instead of its own and fails to start.
+fn tool_command(program: &Path) -> Command {
+    let mut cmd = Command::new(program);
+    if std::env::var_os("APPIMAGE").is_some() {
+        cmd.env_remove("LD_LIBRARY_PATH").env_remove("LD_PRELOAD");
+    }
+    cmd
+}
+
 fn probe_heif_tool() -> Option<HeifTool> {
     let path = find_in_path("heif-dec").or_else(|| find_in_path("heif-convert"))?;
     // Feature-detect optional flags from --help (older libheif versions reject unknown options).
-    let help = Command::new(&path)
+    let help = tool_command(&path)
         .arg("--help")
         .stdin(Stdio::null())
         .output()
@@ -268,7 +280,7 @@ fn open_output(dir: &Path, expected: &Path) -> Option<DynamicImage> {
 
 fn decode_with_heif_tool(tool: &HeifTool, path: &Path, dir: &Path) -> Option<DynamicImage> {
     let out = dir.join("out.jpg");
-    let mut cmd = Command::new(&tool.path);
+    let mut cmd = tool_command(&tool.path);
     if tool.supports_quiet {
         cmd.arg("--quiet");
     }
@@ -304,7 +316,7 @@ fn decode_with_ffmpeg(
     let mut input = std::ffi::OsString::from("file:");
     input.push(path.as_os_str());
 
-    let mut cmd = Command::new(ffmpeg);
+    let mut cmd = tool_command(ffmpeg);
     cmd.args(["-nostdin", "-hide_banner", "-loglevel", "error", "-y"]);
     if let Some(ss) = seek {
         cmd.args(["-ss", ss]);
