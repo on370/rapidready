@@ -6,7 +6,7 @@ import { modSymbol, shiftSymbol, revealLabel } from '../../utils/platform';
 import { useSettingsStore, getRawDeveloperDisplayName } from '../../stores/settingsStore';
 
 interface HelpPopoverProps {
-  viewMode: 'grid' | 'loupe' | 'compare' | 'fullscreen';
+  viewMode: 'grid' | 'calendar' | 'loupe' | 'compare' | 'fullscreen';
 }
 
 export function HelpPopover({ viewMode }: HelpPopoverProps) {
@@ -169,6 +169,10 @@ export function HelpPopover({ viewMode }: HelpPopoverProps) {
                   <span className="font-mono bg-app-deepest border border-app-border px-1.5 py-0.5 rounded text-txt-primary">C</span>
                 </div>
                 <div className="flex justify-between items-center text-xs">
+                  <span className="text-txt-secondary">{t('shortcuts.actions.calendar')}</span>
+                  <span className="font-mono bg-app-deepest border border-app-border px-1.5 py-0.5 rounded text-txt-primary">M</span>
+                </div>
+                <div className="flex justify-between items-center text-xs">
                   <span className="text-txt-secondary">{t('shortcuts.actions.grid')}</span>
                   <span className="font-mono bg-app-deepest border border-app-border px-1.5 py-0.5 rounded text-txt-primary">G / Esc</span>
                 </div>
@@ -253,6 +257,10 @@ export function HelpPopover({ viewMode }: HelpPopoverProps) {
                 <div className="flex justify-between items-center text-xs">
                   <span className="text-txt-secondary">{t('shortcuts.actions.compare', isEn ? 'Compare View' : 'Vergleichsansicht')}</span>
                   <span className="font-mono bg-app-deepest border border-app-border px-1.5 py-0.5 rounded text-txt-primary">C</span>
+                </div>
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-txt-secondary">{t('shortcuts.actions.calendar')}</span>
+                  <span className="font-mono bg-app-deepest border border-app-border px-1.5 py-0.5 rounded text-txt-primary">M</span>
                 </div>
                 <div className="flex justify-between items-center text-xs">
                   <span className="text-txt-secondary">{t('shortcuts.actions.quickSearch')}</span>

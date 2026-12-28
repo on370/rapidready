@@ -13,9 +13,9 @@ const resetOsFullscreenIfActive = async () => {
 };
 
 interface LibraryUIStore {
-  viewMode: 'grid' | 'loupe' | 'compare' | 'fullscreen';
-  previousViewMode: 'grid' | 'loupe' | 'compare';
-  setViewMode: (mode: 'grid' | 'loupe' | 'compare' | 'fullscreen') => void;
+  viewMode: 'grid' | 'calendar' | 'loupe' | 'compare' | 'fullscreen';
+  previousViewMode: 'grid' | 'calendar' | 'loupe' | 'compare';
+  setViewMode: (mode: 'grid' | 'calendar' | 'loupe' | 'compare' | 'fullscreen') => void;
   enterFullscreen: () => void;
   exitFullscreen: () => void;
   toggleFullscreen: () => void;
@@ -292,7 +292,7 @@ export const useLibraryUIStore = create<LibraryUIStore>((set) => ({
     }
     set((state) => {
       if (mode === 'fullscreen') {
-        const prev = (state.viewMode === 'fullscreen' ? state.previousViewMode : state.viewMode) as 'grid' | 'loupe' | 'compare';
+        const prev = (state.viewMode === 'fullscreen' ? state.previousViewMode : state.viewMode) as 'grid' | 'calendar' | 'loupe' | 'compare';
         return {
           viewMode: 'fullscreen',
           previousViewMode: prev || 'grid',
@@ -319,7 +319,7 @@ export const useLibraryUIStore = create<LibraryUIStore>((set) => ({
   enterFullscreen: () => {
     useSettingsStore.getState().setLastLibraryViewMode('fullscreen');
     set((state) => {
-      const prev = (state.viewMode === 'fullscreen' ? state.previousViewMode : state.viewMode) as 'grid' | 'loupe' | 'compare';
+      const prev = (state.viewMode === 'fullscreen' ? state.previousViewMode : state.viewMode) as 'grid' | 'calendar' | 'loupe' | 'compare';
       return {
         viewMode: 'fullscreen',
         previousViewMode: prev || 'grid',
