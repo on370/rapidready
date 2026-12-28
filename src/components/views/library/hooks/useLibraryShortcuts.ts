@@ -19,7 +19,7 @@ interface UseLibraryShortcutsProps {
   setActiveImageIndex: (index: number) => void;
   setSelectedPaths: (paths: Set<string>) => void;
   selectAll: (displayedImages: LibraryImage[]) => void;
-  handleCulling: (flag: number | null, rating: number) => void;
+  handleCulling: (flag: number | null | undefined, rating?: number) => void;
   handleSetColor: (color: string | null) => void;
   handleRotate: (direction: 'cw' | 'ccw') => void;
   onExportSelected?: () => void;
@@ -315,7 +315,7 @@ export function useLibraryShortcuts({
           case '3':
           case '4':
           case '5':
-            handleCulling(activeImage?.culling.flag || null, parseInt(e.key));
+            handleCulling(undefined, parseInt(e.key));
             break;
           case '6':
             handleSetColor(activeImage?.culling.color === 'red' ? null : 'red');

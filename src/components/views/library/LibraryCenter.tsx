@@ -919,8 +919,11 @@ export function LibraryCenter({
     }
   }, [activeImage, selectedPaths, updateImageCullings, expandWithStackMembers, t]);
 
-  const handleCulling = useCallback((flag: number | null, rating: number) => {
+  // `undefined` keeps the current value, so rating a photo (flag undefined) differs from clearing its flag (null)
+  const handleCulling = useCallback((newFlag: number | null | undefined, newRating?: number) => {
     if (!activeImage) return;
+    const flag = newFlag === undefined ? (activeImage.culling.flag || null) : newFlag;
+    const rating = newRating ?? activeImage.culling.rating ?? 0;
     
     const initialPaths = selectedPaths.has(activeImage.path) && selectedPaths.size > 1
       ? Array.from(selectedPaths)
@@ -978,8 +981,9 @@ export function LibraryCenter({
       });
     }
 
-    // Auto-advance only for single selection (even when expanded to stack members); CompareViewer handles its own reject auto-advance
-    if (viewMode !== 'compare' && autoAdvance && flag !== null && initialPaths.length === 1 && activeImageIndex < displayedImages.length - 1) {
+    // Auto-advance after a rating, pick or reject, but not after clearing the flag.
+    // Only for single selection (even when expanded to stack members); CompareViewer handles its own reject auto-advance
+    if (viewMode !== 'compare' && autoAdvance && newFlag !== null && initialPaths.length === 1 && activeImageIndex < displayedImages.length - 1) {
       const nextIdx = activeImageIndex + 1;
       setActiveImageIndex(nextIdx);
       if (displayedImages[nextIdx]) {
@@ -1839,7 +1843,7 @@ export function LibraryCenter({
           currentColor={activeImage?.culling?.color || null}
           onClose={() => setContextMenu(null)}
           onRotate={(dir) => handleRotate(dir)}
-          onCulling={(flag, rating) => handleCulling(flag !== undefined ? flag : (activeImage?.culling.flag ?? null), rating ?? activeImage?.culling.rating ?? 0)}
+          onCulling={handleCulling}
           onSetColor={(color) => handleSetColor(color)}
           onOpenInRapidRaw={() => {
             if (activeImage) openInConfiguredRawDeveloper(activeImage.path);

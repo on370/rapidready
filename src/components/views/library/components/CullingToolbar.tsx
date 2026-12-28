@@ -28,7 +28,7 @@ export interface CullingToolbarProps {
   colorCounts: Map<string, number>;
   ratingCounts: number[];
   rejectedCount: number;
-  handleCulling: (flag: number | null, rating: number) => void;
+  handleCulling: (flag: number | null | undefined, rating?: number) => void;
   handleSetColor: (color: string | null) => void;
   handleRotate: (direction: 'cw' | 'ccw') => void;
   handleDeleteRejected: () => void;
@@ -1258,7 +1258,7 @@ export const CullingToolbar = React.memo(function CullingToolbar({
         {/* Stars */}
         <div className="flex items-center gap-0.5 flex-shrink-0">
           {[1, 2, 3, 4, 5].map(s => (
-            <button key={s} onClick={() => handleCulling(activeImage?.culling.flag || null, activeImage?.culling.rating === s ? 0 : s)} className="w-5 h-5 flex items-center justify-center hover:scale-110 transition-all cursor-pointer">
+            <button key={s} onClick={() => handleCulling(undefined, activeImage?.culling.rating === s ? 0 : s)} className="w-5 h-5 flex items-center justify-center hover:scale-110 transition-all cursor-pointer">
               <Star className={`w-3.5 h-3.5 ${(activeImage?.culling.rating || 0) >= s ? 'text-warning fill-warning' : 'text-txt-tertiary'}`} />
             </button>
           ))}
