@@ -53,7 +53,10 @@ pub fn compute_cache_key(
     orientation: u32,
 ) -> String {
     let norm_path = crate::archive_catalog::normalize_canonical_path(&path.to_string_lossy());
-    let raw = format!("{}_{}_{}_scale{}_rot{}_v2", norm_path, file_size, mtime, scale, orientation);
+    // Full-size TIFF previews cached before v3 are only about 1000 px
+    let is_tiff = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("tif") || e.eq_ignore_ascii_case("tiff"));
+    let version = if is_tiff && scale >= 100 { 3 } else { 2 };
+    let raw = format!("{}_{}_{}_scale{}_rot{}_v{}", norm_path, file_size, mtime, scale, orientation, version);
     blake3::hash(raw.as_bytes()).to_hex().to_string()
 }
 

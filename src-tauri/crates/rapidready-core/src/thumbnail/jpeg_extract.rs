@@ -1,6 +1,7 @@
 use std::path::Path;
 use std::io::{Cursor, Read, Seek, SeekFrom};
-use image::ImageFormat;
+use image::{ImageDecoder, ImageEncoder, ImageFormat};
+use image::metadata::Orientation;
 use super::header_parser::{
     extract_jpeg_app1_thumbnail, find_cr3_thumbnail_in_slice, get_effective_orientation,
     parse_header_orientation, parse_tiff_header_slice, read_exif_orientation,
@@ -515,6 +516,48 @@ pub fn extract_embedded_thumbnail(path: &Path, target_orient: Option<u32>) -> Op
     } else {
         Some(inject_orientation_into_jpeg(&raw_bytes, eff_orient as u16))
     }
+}
+
+/// Longest edge a JPEG can have.
+const MAX_JPEG_EDGE: u32 = 65_535;
+
+/// Memory limit for decoding a TIFF. The image crate's default (512 MiB) is too low for
+/// 16-bit panoramas; no limit at all would let a damaged header request any amount.
+const MAX_TIFF_DECODE_BYTES: u64 = 4 * 1024 * 1024 * 1024;
+
+/// Encodes a TIFF as a JPEG in its original size, since browsers can't show TIFFs.
+/// The pixels are turned to `target_orient`, or to the file's own orientation tag if `None`.
+pub fn encode_tiff_as_full_jpeg(path: &Path, target_orient: Option<u32>) -> Option<Vec<u8>> {
+    let mut reader = image::ImageReader::open(path).ok()?.with_guessed_format().ok()?;
+    let mut limits = image::Limits::default();
+    limits.max_alloc = Some(MAX_TIFF_DECODE_BYTES);
+    reader.limits(limits);
+    let mut decoder = reader.into_decoder().ok()?;
+    if decoder.total_bytes() > MAX_TIFF_DECODE_BYTES {
+        return None;
+    }
+
+    // Keep the colour profile (Adobe RGB, ProPhoto, ...), otherwise the colours come out dull
+    let icc = decoder.icc_profile().ok().flatten().filter(|p| p.get(16..20) == Some(b"RGB ".as_slice()));
+    let orientation = target_orient
+        .and_then(|o| Orientation::from_exif(o as u8))
+        .or_else(|| decoder.orientation().ok())
+        .unwrap_or(Orientation::NoTransforms);
+
+    let mut img = image::DynamicImage::from_decoder(decoder).ok()?;
+    if img.width().max(img.height()) > MAX_JPEG_EDGE {
+        img = img.thumbnail(MAX_JPEG_EDGE, MAX_JPEG_EDGE);
+    }
+    let mut img = image::DynamicImage::ImageRgb8(img.into_rgb8());
+    img.apply_orientation(orientation);
+
+    let mut jpeg = Vec::new();
+    let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 92);
+    if let Some(icc) = icc {
+        encoder.set_icc_profile(icc).ok()?;
+    }
+    img.write_with_encoder(encoder).ok()?;
+    Some(jpeg)
 }
 
 pub fn extract_raster_thumbnail(

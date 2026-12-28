@@ -895,6 +895,15 @@ pub fn get_max_preview_jpeg_with_orient_and_hints(
         return Ok(out_bytes);
     }
 
+    // TIFF: decode it ourselves, the system thumbnailer only offers about 1000 px on Windows.
+    if ext == "tif" || ext == "tiff" {
+        let orient = explicit_orient.or_else(|| get_effective_orientation(path));
+        if let Some(bytes) = encode_tiff_as_full_jpeg(path, orient) {
+            record_thumbnail_cache(&cache_key, blake3_key.as_deref(), 100, &bytes);
+            return Ok(bytes);
+        }
+    }
+
     // 0. Linux: HEIC/HEIF/AVIF stills and video poster frames via optional external decoders.
     //    Runs before the embedded-JPEG scan, which would otherwise return a tiny EXIF thumbnail.
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
