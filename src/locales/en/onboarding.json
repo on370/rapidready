@@ -42,6 +42,10 @@
       "title": "Step 2: Set Archive Destination",
       "body": "Choose the permanent home for your photos on your hard drive or NAS.\n\nSave frequently used destinations as archive locations for 1-click access."
     },
+    "importBackup": {
+      "title": "Second Copy (Backup)",
+      "body": "Optionally write a parallel **backup copy** to a second SSD or NAS during import — in the same single-read pass to spare your SD card.\n\nChoose from **3 folder modes** (same as primary, `Import YYYY-MM-DD`, or custom pattern). Backup errors are strictly isolated and never abort your primary import."
+    },
     "importStructure": {
       "title": "Folder Structure & Live Preview",
       "body": "Choose how photos are organized within your destination — e.g. by **shooting date**, **project name**, or **flat**.\n\nThe interactive **live preview** instantly shows the exact target path for your files."
@@ -58,13 +62,25 @@
       "title": "Collections & Virtual Albums",
       "body": "Curate photos into **virtual albums** — independent of physical disk folders. One photo can live in many albums without duplicating files.\n\n**Drag & drop** photos onto an album. Reorder freely inside any album — this custom order forms the basis for photo book exports."
     },
+    "librarySearchBrowse": {
+      "title": "Quick Search & Browse by",
+      "body": "Open **Quick Search** anytime with `⌘F` or `/` for AND-combined full-text search and structured prefixes like `camera:`, `lens:`, `iso:`, `tag:`, `type:`, `rating:`, and `date:`.\n\nAt the bottom of the left sidebar you'll find the collapsible **Browse by** section: click to filter, or `⌘/Ctrl+Click` to combine multiple filters."
+    },
     "libraryGrid": {
       "title": "Photo Grid & Zoom Slider",
-      "body": "Your photos appear in a responsive, virtualized grid — smoothly handling archives with tens of thousands of images.\n\nUse the **zoom slider** at the bottom to scale thumbnails from compact overview to large previews. Press **G** for Grid, **E** for Loupe."
+      "body": "Your photos appear in a responsive, virtualized grid — smoothly handling archives with tens of thousands of images.\n\nUse the **zoom slider** at the top toolbar to scale thumbnails smoothly. Toggle **RAW+JPG stacking** with `Alt+S`. Press **G** for Grid, **E** for Loupe."
     },
     "libraryLoupe": {
       "title": "Loupe View & Rapid Culling",
-      "body": "Press **E** or double-click a photo to enter Loupe view with the filmstrip below. Press **Z** for instant 1:1 pixel zoom.\n\nCull at speed: **P** = Pick, **X** = Reject, **1–5** = Star Rating, **6–9** = Color Labels. All ratings are saved non-destructively in `.rrdata` sidecars."
+      "body": "Press **E** or double-click a photo to enter Loupe view with the filmstrip below. Press **Z** for instant 1:1 pixel zoom, or **double-click** to reset zoom instantly.\n\nCull at speed: **P** = Pick, **X** = Reject, **1–5** = Star Rating, **6–9** = Color Labels, `⌘Z` / `⇧⌘Z` = Undo/Redo. All changes are saved non-destructively in **`.rrdata` and `.xmp` sidecars**."
+    },
+    "libraryCompare": {
+      "title": "Side-by-Side Compare View",
+      "body": "Press **C** to compare **2** or **4** photos (`2×2`) side by side with synchronized **1:1 zoom & pan**.\n\nSwitch the active slot with `Tab`, pin a reference photo, and swap slots with `⇄`. Pressing **X** (Reject) automatically advances to the next photo."
+    },
+    "libraryAfPeaking": {
+      "title": "AF Focus Points & Focus Peaking",
+      "body": "**AF Focus Points (`A`)** display real camera focus frames (Sony, Canon, Nikon, Fujifilm, OM System, Lumix, Ricoh/Pentax) directly over the image.\n\n**Focus Peaking (`⇧F`)** highlights sharp edges immediately with customizable color and sensitivity."
     },
     "libraryInspector": {
       "title": "Inspector: Metadata & GPS",
@@ -74,9 +90,13 @@
       "title": "Photo Book Export — The Clever Trick",
       "body": "Right-click any album → **Export**. Files are copied in your curated drag & drop order with sequential numbering (`001_Photo.jpg`).\n\nThe clever trick: **Linear EXIF timestamp synthesis** (+10s per photo) guarantees your exact order is preserved in *every* photo book software and cloud album."
     },
+    "libraryExportUndo": {
+      "title": "Direct Export & Undo / Redo",
+      "body": "Export any **selection directly** without creating an album first — via the Share menu, right-click context menu, or `⇧⌘E`.\n\nUndo or redo up to **100 culling steps** (flags, stars, colors, tags, rotations) anytime with `⌘Z` / `⇧⌘Z`."
+    },
     "helpAndSettings": {
-      "title": "Help, Settings & RapidRAW",
-      "body": "Press **F1** or **⌘/** anytime for the full shortcut reference and documentation.\n\n**Settings** configures startup behavior, archive locations, and presets.\n\nPress **R** on any photo to open it in **RapidRAW** for professional editing.\n\n*You're all set — happy shooting! 📷*"
+      "title": "Help, Settings & RAW Developers",
+      "body": "Press **F1** or **⌘/** anytime for the full shortcut reference and documentation.\n\nIn **Settings**, configure Appearance (**Dark / Light / System**), the configurable **Disk Cache**, archive locations, and import presets.\n\nPress **R** on any photo to open it in **RapidRAW**, **darktable**, **Lightroom**, or your **Custom App**.\n\n*You're all set — happy shooting! 📷*"
     }
   }
 }

@@ -75,7 +75,9 @@ export function ImportSourceStep() {
           </div>
 
           {/* 2b. Optional Second Copy (Backup Destination) */}
-          <BackupDestinationCard />
+          <div data-tour="import-backup">
+            <BackupDestinationCard />
+          </div>
 
           {/* 3. Folder Structuring Options & Live Preview */}
           <div data-tour="import-structure">

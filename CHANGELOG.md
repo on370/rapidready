@@ -5,6 +5,20 @@ All notable changes to RapidReady will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.1] - 2026-12-28
+
+Patch release adding **full-size TIFF previews**, **Linux AppImage system tool compatibility**, an updated **Guided Tour (`v2`)**, and targeted fixes for **IFD1 thumbnail orientation / WebKit JPEG sanitization**, **non-German localization fallbacks**, and **sidebar folder tree navigation**.
+
+### Added & Improved
+- **Full-Size TIFF Previews *(PR #75 by @LoganNVegna)*:** `.tif`/`.tiff` files are now decoded in full original resolution for Loupe, Compare, and Full-Window views (`encode_tiff_as_full_jpeg` with 4 GiB alloc limit, RGB ICC profile preservation for Adobe RGB / ProPhoto, proper EXIF orientation handling, and an isolated `v3` cache key only for TIFF `scale >= 100` so existing caches stay intact; 13 new unit tests).
+- **Updated Guided Tour (`v2`) (`tourSteps.ts`, `ImportSourceStep.tsx`, `CullingToolbar.tsx`, `de/onboarding.json`, `en/onboarding.json`):** Bumped `CURRENT_ONBOARDING_VERSION` to `2` with refreshed bilingual (DE/EN) descriptions and 5 new *"What's New"* steps covering the second-copy backup destination on import, quick search & `Browse by` sidebar, side-by-side compare view, AF focus points & focus peaking, and direct selection export & culling undo/redo.
+
+### Fixed
+- **Linux AppImage System Tools & Desktop Metadata *(PR #73 by @alirexha, closes #67)*:** Clears `LD_LIBRARY_PATH` and `LD_PRELOAD` for `ffmpeg` and `heif-dec`/`heif-convert` inside AppImages, prefers the host system's `xdg-open` over the bundled AppImage copy (fixing KDE Plasma 6 external open / reveal in file manager), and sets `"category": "Photography"` in `tauri.conf.json`.
+- **IFD1 Thumbnail Orientation & WebKit JPEG Sanitization (`header_parser.rs`, `thumbnail/mod.rs`, `lib.rs`, `af_points.rs`):** Ignores orphaned `IFD1` thumbnail orientation tags when `IFD0` has no orientation tag and sanitizes affected JPEG `APP1` headers before serving to WKWebView, fixing 90°/180° grid-vs-loupe orientation mismatches on older camera JPEGs (e.g. Sony DSC-T100).
+- **English / Non-German Localization Fixes (`i18n.ts`, `SourceDrivePicker.tsx`, `settingsStore.ts`, Help/Settings/Toolbar/ContextMenu):** Introduced a shared `isGermanLang()` helper so all non-German OS locales (e.g. `fr`, `nl`, `es`, `pl`, `ja`) fall back cleanly to English instead of German across 19 components, defaulted `getRawDeveloperDisplayName` to English, and localized the hardcoded German import scan progress string.
+- **Sidebar Folder Tree Navigation UX (`LibraryLeftSidebar.tsx`):** Removed the hidden second-click toggle that unexpectedly jumped back to *Entire Archive* when clicking an already-selected folder, and suppressed unsolicited tree auto-scrolling while *Entire Archive* is active.
+
 ## [0.9.0] - 2026-12-20
 
 Major workflow release introducing **Side-by-Side Compare View (`C`)**, **Zero-Config EXIF Search Index, Quick Search (`⌘F` / `/`) & `Browse by` Facets**, **Culling Undo / Redo (`⌘Z` / `⇧⌘Z` / `Ctrl+Y`)**, **Direct Selection Export (`⇧⌘E`)**, **Second-Copy Import Backup**, **Progressive Wheel-Zoom & Double-Click Fit Reset**, a redesigned **Editorial In-App Help (DE & EN)**, and **macOS Intel (`x64`) DMG build support**.

@@ -319,7 +319,7 @@ export const CullingToolbar = React.memo(function CullingToolbar({
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
           {/* Uncluttered Quick Search (Icon -> Expandable Input + Query Prefix Dropdown) */}
-          <div ref={searchBoxRef} className="relative">
+          <div ref={searchBoxRef} data-tour="library-search" className="relative">
             {!searchExpanded ? (
               <button
                 type="button"
@@ -568,6 +568,7 @@ export const CullingToolbar = React.memo(function CullingToolbar({
               <span>{t('toolbar.viewLoupe', 'Lupe')}</span>
             </button>
             <button
+              data-tour="library-compare"
               className={`px-2.5 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5 transition-all duration-150 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${viewMode === 'compare' ? 'bg-accent/15 text-accent' : 'text-txt-tertiary hover:text-txt-secondary'}`}
               onClick={() => setViewMode('compare')}
               disabled={displayedImages.length === 0}
@@ -588,6 +589,8 @@ export const CullingToolbar = React.memo(function CullingToolbar({
 
           <div className="w-px h-5 bg-app-border mx-0.5"></div>
 
+          {/* Focus Peaking & AF Focus Points Overlay */}
+          <div data-tour="library-af-peaking" className="flex items-center gap-2">
           {/* Focus Peaking Button & Settings Dropdown */}
           <div className="relative" ref={focusMenuRef}>
             <div className={`flex items-center rounded-lg p-0.5 border transition-all ${
@@ -719,6 +722,7 @@ export const CullingToolbar = React.memo(function CullingToolbar({
             <Crosshair className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">{t('toolbar.afPoints', 'AF')}</span>
           </button>
+          </div>
 
           <div className="w-px h-5 bg-app-border mx-1"></div>
           <HelpPopover viewMode={viewMode} />
@@ -1363,6 +1367,7 @@ export const CullingToolbar = React.memo(function CullingToolbar({
         {/* Share / Export Popover */}
         <div className="relative flex-shrink-0" ref={shareMenuRef}>
           <button
+            data-tour="library-share-export"
             disabled={!activeImage}
             onClick={() => setIsShareOpen(!isShareOpen)}
             className={`px-2.5 py-1 rounded-md border text-xs font-medium transition-all duration-150 flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-sm ${

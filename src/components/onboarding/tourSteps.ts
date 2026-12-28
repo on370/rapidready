@@ -13,7 +13,7 @@ export interface TourStepDef {
   beforeShow?: () => void | Promise<void>;
 }
 
-export const CURRENT_ONBOARDING_VERSION = 1;
+export const CURRENT_ONBOARDING_VERSION = 2;
 
 export const ALL_TOUR_STEPS: TourStepDef[] = [
   {
@@ -51,6 +51,14 @@ export const ALL_TOUR_STEPS: TourStepDef[] = [
     i18nKey: 'steps.importDestination',
   },
   {
+    id: 'import-backup',
+    sinceVersion: 2,
+    targetSelector: '[data-tour="import-backup"]',
+    targetView: 'import',
+    placement: 'left',
+    i18nKey: 'steps.importBackup',
+  },
+  {
     id: 'import-structure',
     sinceVersion: 1,
     targetSelector: '[data-tour="import-structure"]',
@@ -86,6 +94,17 @@ export const ALL_TOUR_STEPS: TourStepDef[] = [
     i18nKey: 'steps.libraryCollections',
   },
   {
+    id: 'library-search-browse',
+    sinceVersion: 2,
+    targetSelector: '[data-tour="library-search"]',
+    targetView: 'library',
+    placement: 'bottom',
+    i18nKey: 'steps.librarySearchBrowse',
+    beforeShow: () => {
+      useLibraryUIStore.getState().setViewMode('grid');
+    },
+  },
+  {
     id: 'library-grid',
     sinceVersion: 1,
     targetSelector: '[data-tour="library-grid"]',
@@ -108,6 +127,28 @@ export const ALL_TOUR_STEPS: TourStepDef[] = [
     },
   },
   {
+    id: 'library-compare',
+    sinceVersion: 2,
+    targetSelector: '[data-tour="library-compare"]',
+    targetView: 'library',
+    placement: 'bottom',
+    i18nKey: 'steps.libraryCompare',
+    beforeShow: () => {
+      useLibraryUIStore.getState().setViewMode('grid');
+    },
+  },
+  {
+    id: 'library-af-peaking',
+    sinceVersion: 2,
+    targetSelector: '[data-tour="library-af-peaking"]',
+    targetView: 'library',
+    placement: 'bottom',
+    i18nKey: 'steps.libraryAfPeaking',
+    beforeShow: () => {
+      useLibraryUIStore.getState().setViewMode('grid');
+    },
+  },
+  {
     id: 'library-inspector',
     sinceVersion: 1,
     targetSelector: '[data-tour="library-inspector"]',
@@ -125,6 +166,17 @@ export const ALL_TOUR_STEPS: TourStepDef[] = [
     targetView: 'library',
     placement: 'right',
     i18nKey: 'steps.collectionExport',
+    beforeShow: () => {
+      useLibraryUIStore.getState().setViewMode('grid');
+    },
+  },
+  {
+    id: 'library-export-undo',
+    sinceVersion: 2,
+    targetSelector: '[data-tour="library-share-export"]',
+    targetView: 'library',
+    placement: 'bottom',
+    i18nKey: 'steps.libraryExportUndo',
     beforeShow: () => {
       useLibraryUIStore.getState().setViewMode('grid');
     },

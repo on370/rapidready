@@ -42,6 +42,10 @@
       "title": "Schritt 2: Archiv-Ziel festlegen",
       "body": "Wähle den dauerhaften Speicherort für deine Fotos auf der Festplatte oder dem NAS.\n\nHäufig genutzte Archiv-Ziele kannst du als praktische Standorte für den Schnellzugriff speichern."
     },
+    "importBackup": {
+      "title": "Zweite Sicherungskopie (Backup)",
+      "body": "Erstelle optional schon beim Import eine parallele **Sicherungskopie** auf einer zweiten SSD oder einem NAS — im selben Lesevorgang, was Deine SD-Karte schont.\n\nWähle zwischen **3 Ordner-Modi** (wie Hauptziel, `Import YYYY-MM-DD` oder eigenes Muster). Fehler am Backup-Ziel sind strikt isoliert und brechen den Haupt-Import niemals ab."
+    },
     "importStructure": {
       "title": "Ordnerstruktur & Live-Vorschau",
       "body": "Bestimme, wie deine Fotos unterhalb des Ziels abgelegt werden — z. B. nach **Aufnahmedatum**, **Projektname** oder **flach**.\n\nDie interaktive **Live-Vorschau** zeigt dir sofort den exakten Zielpfad für deine Dateien an."
@@ -58,13 +62,25 @@
       "title": "Sammlungen & Alben",
       "body": "Stelle Fotos in **virtuelle Alben** zusammen — unabhängig von Festplatten-Ordnern. Ein Foto kann in beliebig vielen Alben vorkommen, ohne zusätzlichen Speicherplatz zu verbrauchen.\n\n**Ziehe** Fotos aus dem Raster auf ein Album. Sortiere frei innerhalb jedes Albums — diese manuelle Reihenfolge ist die Grundlage für den Fotobuch-Export."
     },
+    "librarySearchBrowse": {
+      "title": "Schnellsuche & Durchsuchen nach",
+      "body": "Öffne die **Schnellsuche** jederzeit mit `⌘F` oder `/` — für UND-verknüpften Volltext sowie Präfixe wie `camera:`, `lens:`, `iso:`, `tag:`, `type:`, `rating:` und `date:`.\n\nUnten in der linken Seitenleiste findest Du die einklappbare Sektion **„Durchsuchen nach“**: Ein Klick filtert sofort, `⌘/Strg+Klick` kombiniert mehrere Filter."
+    },
     "libraryGrid": {
       "title": "Foto-Raster & Zoom-Slider",
-      "body": "Deine Fotos erscheinen in einem responsiven, virtualisierten Raster — flüssig auch bei Archiven mit Zehntausenden von Bildern.\n\nNutze den **Zoom-Slider** unten, um Thumbnails von kompakter Übersicht bis große Vorschau zu skalieren. **G** = Rasteransicht, **E** = Lupenansicht."
+      "body": "Deine Fotos erscheinen in einem responsiven, virtualisierten Raster — flüssig auch bei Archiven mit Zehntausenden von Bildern.\n\nNutze den **Zoom-Slider** oben in der Werkzeugleiste, um Thumbnails flexibel zu skalieren. Mit `Alt+S` schaltest Du die **RAW+JPG-Stapelung** um. **G** = Rasteransicht, **E** = Lupenansicht."
     },
     "libraryLoupe": {
       "title": "Lupenansicht & Schnelles Bewerten",
-      "body": "Drücke **E** oder Doppelklick für die Lupenansicht mit Filmstreifen. **Z** = sofortige 1:1-Pixelansicht.\n\nBlitzschnell bewerten: **P** = Auswahl, **X** = Abgelehnt, **1–5** = Sternbewertung, **6–9** = Farblabel. Alle Bewertungen werden als nicht-destruktive `.rrdata`-Sidecars gespeichert — Deine Originale bleiben unberührt."
+      "body": "Drücke **E** oder Doppelklick für die Lupenansicht mit Filmstreifen. **Z** = sofortige 1:1-Pixelansicht, **Doppelklick** setzt den Zoom sofort zurück.\n\nBlitzschnell bewerten: **P** = Auswahl, **X** = Abgelehnt, **1–5** = Sternbewertung, **6–9** = Farblabel, `⌘Z` / `⇧⌘Z` = Rückgängig/Wiederholen. Alle Änderungen werden nicht-destruktiv in **`.rrdata`- und `.xmp`-Sidecars** gespeichert."
+    },
+    "libraryCompare": {
+      "title": "Side-by-Side Vergleichsansicht",
+      "body": "Drücke **C**, um **2** oder **4** Fotos (`2×2`) direkt nebeneinander zu vergleichen — mit synchronisiertem **1:1-Zoom & Pan**.\n\nWechsle den aktiven Slot mit `Tab`, pinne eine Referenz und tausche sie mit `⇄`. Ein **X** (Abgelehnt) rückt automatisch auf das nächste Foto nach."
+    },
+    "libraryAfPeaking": {
+      "title": "AF-Messfelder & Focus Peaking",
+      "body": "**AF-Messfelder (`A`)** zeigen echte Kamera-Fokuspunkte (Sony, Canon, Nikon, Fujifilm, OM System, Lumix, Ricoh/Pentax) live über dem Bild.\n\n**Focus Peaking (`⇧F`)** hebt scharfe Kanten in wählbarer Farbe und Empfindlichkeit sofort hervor."
     },
     "libraryInspector": {
       "title": "Inspektor: Metadaten & GPS",
@@ -74,9 +90,13 @@
       "title": "Fotobuch-Export — Der geniale Trick",
       "body": "Rechtsklick auf ein Album → **Exportieren**. Dateien werden in Deiner manuellen Drag & Drop-Reihenfolge kopiert und fortlaufend nummeriert (`001_Foto.jpg`).\n\nDer Clou: **Lineare EXIF-Zeitsynthese** (+10s pro Foto) garantiert, dass Deine exakte Reihenfolge in *jeder* Fotobuch-Software und jedem Cloud-Album erhalten bleibt."
     },
+    "libraryExportUndo": {
+      "title": "Direkt-Export & Undo / Redo",
+      "body": "Exportiere jede beliebige **Bildauswahl direkt** ohne vorheriges Album — über das Teilen-Menü, Rechtsklick oder `⇧⌘E`.\n\nBis zu **100 Culling-Schritte** (Flags, Sterne, Farben, Tags, Drehungen) kannst Du jederzeit mit `⌘Z` / `⇧⌘Z` rückgängig machen oder wiederholen."
+    },
     "helpAndSettings": {
-      "title": "Hilfe, Einstellungen & RapidRAW",
-      "body": "Drücke jederzeit **F1** oder **⌘/** für die vollständige Tastaturkürzel-Referenz und Dokumentation.\n\n**Einstellungen** konfiguriert Startverhalten, Archiv-Standorte und Import-Presets.\n\nDrücke **R** auf jedem Foto, um es sofort im RAW-Entwickler **RapidRAW** zur nahtlosen Bearbeitung zu öffnen.\n\n*Du bist startklar — viel Spaß beim Fotografieren! 📷*"
+      "title": "Hilfe, Einstellungen & RAW-Entwickler",
+      "body": "Drücke jederzeit **F1** oder **⌘/** für die vollständige Tastaturkürzel-Referenz und Dokumentation.\n\nIn den **Einstellungen** wählst Du das Erscheinungsbild (**Dunkel / Hell / System**), den konfigurierbaren **Festplatten-Cache**, Archiv-Standorte und Import-Presets.\n\nDrücke **R**, um ein Foto sofort in **RapidRAW**, **darktable**, **Lightroom** oder Deiner **Eigenen App** zu öffnen.\n\n*Du bist startklar — viel Spaß beim Fotografieren! 📷*"
     }
   }
 }
