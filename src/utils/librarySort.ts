@@ -88,3 +88,50 @@ export function findNextInPreviousOrder(
   }
   return null;
 }
+
+/**
+ * A culling pass through a list that re-sorts itself. `order` is the order from before the
+ * first re-sort, `focus` the photo the pass is at. "Next" and "previous" go through `order`,
+ * so photos that jumped away after being rated are not visited again.
+ */
+export interface CullingPass {
+  order: readonly PathItem[];
+  focus: string;
+}
+
+/**
+ * Starts or continues a pass after the list changed from `previous` to `items`. Returns null
+ * if there is nothing to follow, or if `items` has photos the pass doesn't know (filter
+ * removed, new photos).
+ */
+export function updateCullingPass(
+  pass: CullingPass | null,
+  previous: readonly PathItem[],
+  items: readonly PathItem[],
+  focus: string | undefined
+): CullingPass | null {
+  if (focus === undefined) return null;
+  const sameOrder = previous.length === items.length && previous.every((item, i) => item.path === items[i].path);
+  if (sameOrder) return pass?.focus === focus ? pass : null;
+  // Keep the first order, also when the focused photo was filtered out and focus had to move on
+  const continues = pass !== null && (pass.focus === focus || !items.some((item) => item.path === pass.focus));
+  const order = continues ? pass.order : previous;
+  const known = new Set(order.map((item) => item.path));
+  return items.every((item) => known.has(item.path)) ? { order, focus } : null;
+}
+
+/**
+ * Index in `items` of the next (`delta` 1) or previous (-1) photo of the pass that is still
+ * shown, or of `path` itself at either end. Returns null if `path` is not where the pass is at;
+ * callers then step by position.
+ */
+export function stepCullingPass(pass: CullingPass | null, items: readonly PathItem[], path: string | undefined, delta: 1 | -1): number | null {
+  if (pass === null || pass.focus !== path) return null;
+  const indexByPath = new Map(items.map((item, i) => [item.path, i]));
+  const start = pass.order.findIndex((item) => item.path === path);
+  for (let i = start + delta; start !== -1 && i >= 0 && i < pass.order.length; i += delta) {
+    const idx = indexByPath.get(pass.order[i].path);
+    if (idx !== undefined) return idx;
+  }
+  return indexByPath.get(path) ?? null;
+}

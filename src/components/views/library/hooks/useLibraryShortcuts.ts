@@ -18,6 +18,8 @@ interface UseLibraryShortcutsProps {
   setViewMode: (mode: 'grid' | 'loupe' | 'compare' | 'fullscreen') => void;
   setActiveImageIndex: (index: number) => void;
   setSelectedPaths: (paths: Set<string>) => void;
+  /** Index of the next/previous photo, which can differ from the neighbour after a re-sort. */
+  stepFocus: (delta: 1 | -1) => number;
   selectAll: (displayedImages: LibraryImage[]) => void;
   handleCulling: (flag: number | null | undefined, rating?: number) => void;
   handleSetColor: (color: string | null) => void;
@@ -34,6 +36,7 @@ export function useLibraryShortcuts({
   setViewMode,
   setActiveImageIndex,
   setSelectedPaths,
+  stepFocus,
   selectAll,
   handleCulling,
   handleSetColor,
@@ -259,12 +262,12 @@ export function useLibraryShortcuts({
         if (viewMode === 'compare' && e.key === 'ArrowRight') return;
         e.preventDefault();
         if (displayedImages.length === 0) return;
-        moveTo(Math.min(displayedImages.length - 1, activeImageIndex + 1), e.shiftKey);
+        moveTo(e.shiftKey ? Math.min(displayedImages.length - 1, activeImageIndex + 1) : stepFocus(1), e.shiftKey);
       } else if (e.key === 'ArrowLeft' || e.key === 'k') {
         if (viewMode === 'compare' && e.key === 'ArrowLeft') return;
         e.preventDefault();
         if (displayedImages.length === 0) return;
-        moveTo(Math.max(0, activeImageIndex - 1), e.shiftKey);
+        moveTo(e.shiftKey ? Math.max(0, activeImageIndex - 1) : stepFocus(-1), e.shiftKey);
       } else if (e.key === 'ArrowDown') {
         e.preventDefault();
         if (
@@ -372,27 +375,11 @@ export function useLibraryShortcuts({
             if (viewMode === 'fullscreen') {
               if (!e.shiftKey) {
                 useLibraryUIStore.getState().toggleSlideshowPlaying();
-              } else {
-                if (activeImageIndex > 0) {
-                  const prev = activeImageIndex - 1;
-                  setActiveImageIndex(prev);
-                  if (displayedImages[prev]) setSelectedPaths(new Set([displayedImages[prev].path]));
-                }
+              } else if (displayedImages.length > 0) {
+                moveTo(stepFocus(-1), false);
               }
-            } else {
-              if (e.shiftKey) {
-                if (activeImageIndex > 0) {
-                  const prev = activeImageIndex - 1;
-                  setActiveImageIndex(prev);
-                  if (displayedImages[prev]) setSelectedPaths(new Set([displayedImages[prev].path]));
-                }
-              } else {
-                if (activeImageIndex < displayedImages.length - 1) {
-                  const next = activeImageIndex + 1;
-                  setActiveImageIndex(next);
-                  if (displayedImages[next]) setSelectedPaths(new Set([displayedImages[next].path]));
-                }
-              }
+            } else if (displayedImages.length > 0) {
+              moveTo(stepFocus(e.shiftKey ? -1 : 1), false);
             }
             break;
         }
@@ -428,5 +415,5 @@ export function useLibraryShortcuts({
       window.removeEventListener('rapidready:culling-undo', handleMenuUndo);
       window.removeEventListener('rapidready:culling-redo', handleMenuRedo);
     };
-  }, [activeImage, activeImageIndex, displayedImages, handleCulling, handleSetColor, handleRotate, onExportSelected, viewMode, setViewMode, numColumns, selectAll, setSelectedPaths, setActiveImageIndex]);
+  }, [activeImage, activeImageIndex, displayedImages, handleCulling, handleSetColor, handleRotate, onExportSelected, viewMode, setViewMode, numColumns, selectAll, setSelectedPaths, setActiveImageIndex, stepFocus]);
 }

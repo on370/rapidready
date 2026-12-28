@@ -1,4 +1,7 @@
-import { sortByRating, resolveActiveIndex, findMovedActiveIndex, findNextInPreviousOrder } from './librarySort.ts';
+import {
+  sortByRating, resolveActiveIndex, findMovedActiveIndex, findNextInPreviousOrder,
+  updateCullingPass, stepCullingPass, type CullingPass,
+} from './librarySort.ts';
 
 function assert(condition: boolean, msg?: string) {
   if (!condition) throw new Error(msg || 'Assertion failed');
@@ -91,6 +94,65 @@ console.log('Testing library sort...');
   assert.strictEqual(findNextInPreviousOrder(before, [img('b', 3, -1), img('d', 1)], 'b', new Set()), 'd', 'skips filtered-out photos');
   assert.strictEqual(findNextInPreviousOrder(before, after, 'b', new Set(['a', 'c', 'd'])), null);
   assert.strictEqual(findNextInPreviousOrder(before, after, 'gone', new Set()), null);
+}
+
+// 9. Rating one unflagged photo after another visits each photo once, in the original order.
+//    Same steps as the library: auto-advance picks the next photo before the re-sort, Right after it.
+{
+  const start = ['a', 'b', 'c', 'd', 'e', 'f'];
+  const run = (direction: 'asc' | 'desc', autoAdvance: boolean, isShown: (rating: number) => boolean = () => true) => {
+    const ratings = new Map(start.map((p) => [p, 0]));
+    const list = () => sortByRating(start.map((p) => img(p, ratings.get(p)!)), direction).filter((i) => isShown(i.culling.rating));
+    let items = list();
+    let pass: CullingPass | null = null;
+    let focus = items[0].path;
+    const step = () => {
+      const pos = items.findIndex((i) => i.path === focus);
+      const idx = stepCullingPass(pass, items, focus, 1) ?? Math.min(items.length - 1, pos + 1);
+      focus = items[idx].path;
+      if (pass) pass = { ...pass, focus };
+    };
+    const visited: string[] = [];
+    for (let n = 0; n < start.length; n++) {
+      visited.push(focus);
+      const slot = items.findIndex((i) => i.path === focus);
+      ratings.set(focus, (n % 5) + 1);
+      if (autoAdvance) step();
+      const previous = items;
+      items = list();
+      if (items.length === 0) break;
+      const filteredOut = !items.some((i) => i.path === focus);
+      if (filteredOut) focus = items[Math.min(slot, items.length - 1)].path;
+      pass = updateCullingPass(pass, previous, items, focus);
+      if (!autoAdvance && !filteredOut) step();
+    }
+    return { visited: visited.join(','), focus };
+  };
+  for (const direction of ['asc', 'desc'] as const) {
+    for (const autoAdvance of [true, false]) {
+      const name = `${direction}, auto-advance ${autoAdvance}`;
+      const all = run(direction, autoAdvance);
+      assert.strictEqual(all.visited, 'a,b,c,d,e,f', name);
+      assert.strictEqual(all.focus, 'f', `${name}: stops at the last photo instead of starting over`);
+      assert.strictEqual(run(direction, autoAdvance, (r) => r === 0).visited, 'a,b,c,d,e,f', `${name}, rated photos hidden`);
+    }
+  }
+}
+
+// 10. A pass ends when it no longer fits
+{
+  const before = [img('a', 0), img('b', 0), img('c', 0)];
+  const after = [img('b', 4), img('a', 0), img('c', 0)];
+  const pass = updateCullingPass(null, before, after, 'b')!;
+  assert.strictEqual(stepCullingPass(pass, after, 'b', 1), 2, 'next: c');
+  assert.strictEqual(stepCullingPass(pass, after, 'b', -1), 1, 'previous: a');
+  assert.strictEqual(stepCullingPass(pass, after, 'a', 1), null, 'focus was moved some other way');
+  assert.strictEqual(stepCullingPass(null, after, 'b', 1), null);
+  assert.strictEqual(updateCullingPass(pass, after, [...after, img('new', 0)], 'b'), null, 'unknown photo');
+  assert.strictEqual(updateCullingPass(pass, after, [...after], 'b'), pass, 'same order keeps the pass');
+  assert.strictEqual(updateCullingPass(null, before, [...before], 'b'), null, 'no re-sort, no pass');
+  assert.strictEqual(updateCullingPass(pass, after, before, 'a')!.order, after, 'new focus starts a new pass');
+  assert.strictEqual(updateCullingPass(pass, after, after, undefined), null);
 }
 
 console.log('All library sort tests passed.');
